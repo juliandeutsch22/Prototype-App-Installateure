@@ -21,6 +21,8 @@
     .zeile-stand .lager-masslinie > .messlatte { order: 3; flex: 1 0 100%; }
     .zeile-stand .lager-stand-regal { order: 4; flex: 1 0 100%; margin-top: 0; line-height: 1.125rem; }
   }
+  /* Auch der Stempel am Namen zählt mit: in 12 px wäre er die dritte Größe der Zeile. */
+  :is(.lager-seite, .anf-seite) .zeile-nr { padding-inline: 0.25rem; font-size: var(--groesse-begleit); }
   .lager-stand { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
   .lager-stand-soll { font-family: var(--schrift-text); font-size: var(--groesse-begleit); color: var(--text-muted); white-space: nowrap; }
   .lager-stand-regal { display: block; margin-top: 0.25rem; font-family: var(--schrift-text); font-size: var(--groesse-begleit); color: var(--text-muted); }

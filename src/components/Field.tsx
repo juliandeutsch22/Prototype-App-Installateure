@@ -50,7 +50,7 @@ const fieldBase =
  * Prüfung des Browsers käme mit eigenen Meldungen in einer anderen Sprache
  * und einer anderen Reihenfolge als die der App.
  */
-function Beschriftung({ label, pflicht, id }: { label: string; pflicht?: boolean; id: string }) {
+export function Beschriftung({ label, pflicht, id }: { label: string; pflicht?: boolean; id: string }) {
   return (
     <span className="flex items-baseline gap-1">
       {/* Beschriftungen begleiten den Wert; Überschriften gliedern das Formular. */}

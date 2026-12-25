@@ -116,7 +116,7 @@ export function VerkaufspreiseFenster({ open, onClose, onGesetzt }: {
             <List>
               {stand.zeilen.map((z) => {
                 const angaben = <Angaben teile={[z.artikelnummer && <Nummer>{z.artikelnummer}</Nummer>, z.einheit && `je ${z.einheit}`]} />;
-                const wert = <span className="font-mono">{euroPreis(z.alt)} → {euroPreis(z.neu)} ({mitVorzeichen(z.prozent)})</span>;
+                const wert = <Nummer>{euroPreis(z.alt)} → {euroPreis(z.neu)} ({mitVorzeichen(z.prozent)})</Nummer>;
                 return feste ? (
                   <ListRow
                     key={z.id}

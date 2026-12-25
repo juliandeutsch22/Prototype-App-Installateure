@@ -2266,5 +2266,128 @@
     "text": "Baustelle anlegen",
     "seit": "2026-11-29",
     "grund": "heißt „Einplanen“, an derselben Stelle (D2-C6)"
+  },
+  {
+    "datei": "src/features/materials/KatalogImport.tsx",
+    "art": "knopf",
+    "text": "Weiteren Katalog einspielen",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-12: der Knopf steht im Blatt neben „Offene zuordnen“ und heißt „Weiterer Katalog“ — so passen beide am Handy in eine Zeile."
+  },
+  {
+    "datei": "src/features/orders/AdminOrdersView.tsx",
+    "art": "hinweis",
+    "text": "Bestellung abschließen?",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B6: dieselbe Rückfrage heißt „Anforderung abschließen?“."
+  },
+  {
+    "datei": "src/features/orders/AdminOrdersView.tsx",
+    "art": "name",
+    "text": "Bestellungen nach Baustelle filtern",
+    "ziel": "SelectField",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B6/D3-16: der Filter steht im Blatt und heißt „Anforderungen nach Baustelle filtern“."
+  },
+  {
+    "datei": "src/features/orders/Einkaufsliste.tsx",
+    "art": "knopf",
+    "text": "+ Material",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B14: im Kartenkopf der runde Plusknopf (`NeuKnopf`) „Eigenes Material dazusetzen“."
+  },
+  {
+    "datei": "src/features/orders/LagerDialoge.tsx",
+    "art": "beschriftung",
+    "text": "Notiz (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B9: „Notiz (freiwillig)“."
+  },
+  {
+    "datei": "src/features/orders/LagerDialoge.tsx",
+    "art": "hinweis",
+    "text": "Inventur: {…}",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B7: derselbe Dialog heißt „Bestand berichtigen: <Artikel>“."
+  },
+  {
+    "datei": "src/features/orders/LagerorteFenster.tsx",
+    "art": "beschriftung",
+    "text": "Anschrift oder Regal (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B9: „Anschrift oder Regal (freiwillig)“."
+  },
+  {
+    "datei": "src/features/orders/MaterialCatalog.tsx",
+    "art": "knopf",
+    "text": "Änderungen speichern|Material anlegen",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D2-B4: beim Bearbeiten heißt er „Speichern“, beim Anlegen weiter „Material anlegen“."
+  },
+  {
+    "datei": "src/features/orders/StockView.tsx",
+    "art": "eintrag",
+    "text": "Inventur …",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B7: der Eintrag heißt „Bestand berichtigen …“."
+  },
+  {
+    "datei": "src/features/orders/StockView.tsx",
+    "art": "knopf",
+    "text": "Inventur",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B7: der Knopf im Artikelfenster heißt „Berichtigen“."
+  },
+  {
+    "datei": "src/features/orders/Zaehllisten.tsx",
+    "art": "beschriftung",
+    "text": "Bezeichnung (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B9: „(optional)“ heißt „(freiwillig)“ — Bezeichnung (freiwillig)."
+  },
+  {
+    "datei": "src/features/orders/Zaehllisten.tsx",
+    "art": "beschriftung",
+    "text": "Nur Artikel mit (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B9: „(optional)“ heißt „(freiwillig)“ — Nur Artikel mit (freiwillig)."
+  },
+  {
+    "datei": "src/features/orders/Zaehllisten.tsx",
+    "art": "beschriftung",
+    "text": "Warengruppe (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B9: „(optional)“ heißt „(freiwillig)“ — Warengruppe (freiwillig)."
+  },
+  {
+    "datei": "src/features/orders/Zaehllisten.tsx",
+    "art": "hinweis",
+    "text": "Neue Zählliste",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), §9.1a: das Formular steht im Blatt (BottomSheet) statt in einem Dialog; Felder und Knopf unverändert."
+  },
+  {
+    "datei": "src/features/orders/ZaehllisteView.tsx",
+    "art": "beschriftung",
+    "text": "Grund für {…} (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), D3-B9: „(optional)“ heißt „(freiwillig)“ — Grund für {…} (freiwillig)."
+  },
+  {
+    "datei": "src/features/orders/ZaehllisteView.tsx",
+    "art": "hinweis",
+    "text": "Artikel hinzufügen",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "Paket 16 (25.12.2026), §9.1a: die Suche steht im Blatt (BottomSheet) statt in einem Dialog."
   }
 ]

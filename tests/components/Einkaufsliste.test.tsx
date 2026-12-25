@@ -59,8 +59,11 @@ vi.mock('@/lib/db/einkauf', () => ({
 }));
 /** N-M-1: freie Posten mit dem Namen eines Artikels — die Liste schlägt den Namen nach. */
 const nachNamen = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
+/** D3-C13: der Artikel, mit dem „Nachbestellen“ aus dem Lager kommt. */
+const nachIds = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
 vi.mock('@/lib/db/materials', () => ({
   katalogNachNamen: (...a: unknown[]) => nachNamen(...a),
+  katalogNachIds: (...a: unknown[]) => nachIds(...a),
 }));
 const pdfBauen = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => ({ output: () => new Blob(['%PDF-']) }));
 vi.mock('@/features/orders/bestellungPdf', () => ({
@@ -578,7 +581,7 @@ describe('Einkaufsliste — Material dazusetzen', () => {
     suchen.mockResolvedValue([KATALOGARTIKEL]);
     vorschlag.mockResolvedValue('gh1');
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Eck');
     await userEvent.click(await screen.findByRole('button', { name: /Eckventil 1\/2/ }));
     await waitFor(() => expect(screen.getByLabelText('Großhändler')).toHaveValue('gh1'));
@@ -598,7 +601,7 @@ describe('Einkaufsliste — Material dazusetzen', () => {
 
   it('nimmt freien Text, wenn der Katalog nichts findet', async () => {
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Sonderteil XY');
     expect(await screen.findByText(/Nicht im Katalog/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Einheit'), 'Stk'); // feste Auswahl seit U5
@@ -613,19 +616,19 @@ describe('Einkaufsliste — Material dazusetzen', () => {
   it('wählt den einzigen Großhändler vor — wie bei „Nicht auf Lager“', async () => {
     // Prüflauf 24.09.2026, L6: sonst landete die Zeile unter „Ohne Grosshändler".
     zeige([], [HOLTER]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     expect(screen.getByLabelText('Großhändler')).toHaveValue('gh1');
   });
 
   it('wählt bei mehreren Großhändlern nichts vor', async () => {
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     expect(screen.getByLabelText('Großhändler')).toHaveValue('');
   });
 
   it('weist eine Menge von null ab und legt nichts an', async () => {
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Muffe');
     await userEvent.clear(screen.getByLabelText(/^Menge/));
     await userEvent.type(screen.getByLabelText(/^Menge/), '0');
@@ -670,7 +673,7 @@ describe('Einkaufsliste — Nummer des Großhändlers und Grund des Vorschlags (
     vorschlag.mockResolvedValue('gh2');
     vorschlagGrund.mockResolvedValue({ supplierId: 'gh2', grund: 'guenstigster', einkaufspreis: 9.9, stand: '2026-11-01' });
     zeige([], [HOLTER, FRAUENTHAL], [], true);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Eck');
     await userEvent.click(await screen.findByRole('button', { name: /Eckventil 1\/2/ }));
     expect(await screen.findByText(/Vorgeschlagen: günstigster vergleichbarer Einkaufspreis/)).toHaveTextContent('Stand 01.11.2026');
@@ -683,7 +686,7 @@ describe('Einkaufsliste — Nummer des Großhändlers und Grund des Vorschlags (
     suchen.mockResolvedValue([ARTIKEL]);
     vorschlag.mockResolvedValue('gh2');
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Eck');
     await userEvent.click(await screen.findByRole('button', { name: /Eckventil 1\/2/ }));
     await waitFor(() => expect(screen.getByLabelText('Großhändler')).toHaveValue('gh2'));
@@ -705,7 +708,7 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
   it('mit Katalogartikel ist die Einheit gesperrt — darunter die Packungen', async () => {
     suchen.mockResolvedValue([MIT_VE]);
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Eck');
     await userEvent.click(await screen.findByRole('button', { name: /Eckventil 1\/2/ }));
     const feld = await screen.findByLabelText('Einheit');
@@ -720,7 +723,7 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
 
   it('Gleichbleiben: ohne Katalogartikel bleibt die Einheit frei wählbar', async () => {
     zeige([]);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
     await userEvent.type(screen.getByLabelText(/^Artikel/), 'Sonderteil');
     expect(screen.getByLabelText('Einheit')).not.toBeDisabled();
   });
@@ -812,7 +815,7 @@ describe('Material dazusetzen — die Kennung', () => {
     postenAnlegen.mockRejectedValueOnce(new Error('Failed to fetch'));
     zeige([]);
     const eintragen = async (name: string) => {
-      await userEvent.click(await screen.findByRole('button', { name: '+ Material' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Eigenes Material dazusetzen' }));
       await userEvent.type(screen.getByLabelText(/^Artikel/), name);
       await userEvent.selectOptions(screen.getByLabelText('Einheit'), 'Stk');
       await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
@@ -967,5 +970,71 @@ describe('Einkaufsliste — die Bestellung als Beleg (M-9)', () => {
     expect(gh).not.toHaveTextContent('ohne E-Mail');
     await userEvent.click(screen.getByRole('button', { name: 'Material dazusetzen' }));
     expect(await screen.findByLabelText(/^Artikel/)).toBeInTheDocument();
+  });
+});
+
+/*
+  NACHBESTELLEN AUS DEM LAGER (D3-C13, Paket 16). Gegenprobe: ohne die Übernahme
+  öffnet sich kein Formular, der Artikel wäre noch einmal zu suchen (rot).
+*/
+describe('Aus dem Lager nachbestellt', () => {
+  const posten = (menge: number, rest: Partial<WithId<EinkaufPosten>> = {}) => ({
+    id: `p${menge}`, companyId: 'perl', materialId: 'm1', materialName: 'Eckventil 1/2', menge, einheit: 'Stk', supplierId: 'gh1', ...rest,
+  }) as WithId<EinkaufPosten>;
+  const oeffnen = (fertig: () => void, { frei = 5 as number | null, lagerPosten = [] as WithId<EinkaufPosten>[], postenFehlen = false } = {}) => render(
+    <ToastProvider>
+      <Einkaufsliste
+        company={company} meinUid="u-vera" meinName="Petra Büro" anforderungen={[]} lagerPosten={lagerPosten}
+        grosshaendler={[HOLTER, FRAUENTHAL]} onGrosshaendlerGeaendert={vi.fn()} onLagerGeaendert={lagerGeaendert}
+        onVeraltet={veraltet} nachbestellen={{ id: 'm1', frei }} postenFehlen={postenFehlen} onNachbestellt={fertig}
+      />
+    </ToastProvider>,
+  );
+  const artikel = { id: 'm1', companyId: 'perl', name: 'Eckventil 1/2', unit: 'Stk', stock: 5, sollbestand: 20, mindestmenge: 10 };
+
+  it('Artikel, Einheit, fehlende Menge und Großhändler stehen schon da; die Adresse wird aufgeräumt', async () => {
+    nachIds.mockResolvedValueOnce([artikel]);
+    vorschlag.mockResolvedValue('gh1');
+    const fertig = vi.fn();
+    oeffnen(fertig);
+    await waitFor(() => expect(screen.getByLabelText(/^Artikel/)).toHaveValue('Eckventil 1/2'));
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('15');
+    expect(screen.getByLabelText('Einheit')).toHaveValue('Stk');
+    expect(screen.getByLabelText('Großhändler')).toHaveValue('gh1');
+    expect(screen.queryByText(/schon auf der Liste/)).toBeNull();
+    expect(fertig).toHaveBeenCalled();
+    // Bestellt ist damit noch nichts.
+    expect(postenAnlegen).not.toHaveBeenCalled();
+  });
+
+  /* Gegenprobe: vorher rechnete der Artikel Soll − frei und schlug dieselben 15 ein zweites Mal vor (rot). */
+  it('was schon auf der Liste steht oder bestellt ist, wird abgezogen — fehlt nichts, bleibt die Menge leer', async () => {
+    nachIds.mockResolvedValueOnce([artikel]);
+    oeffnen(vi.fn(), { lagerPosten: [posten(5), posten(10, { bestelltAm: 1 })] });
+    expect(await screen.findByText(/^15\s+Stk stehen schon auf der Liste oder sind bestellt — es fehlt nichts\.$/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
+    expect(await screen.findByText('Bitte eine Menge eintragen.')).toBeInTheDocument();
+    expect(postenAnlegen).not.toHaveBeenCalled();
+  });
+
+  it('nur der Rest wird vorgeschlagen; Geliefertes und andere Artikel zählen nicht', async () => {
+    nachIds.mockResolvedValueOnce([artikel]);
+    oeffnen(vi.fn(), { lagerPosten: [posten(1), posten(7, { geliefertAm: 1 }), posten(8, { materialId: 'm2' })] });
+    expect(await screen.findByText(/^1\s+Stk steht schon auf der Liste oder ist bestellt\.$/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('14');
+  });
+
+  it('ließen sich die Posten nicht laden, rät das Formular keine Menge', async () => {
+    nachIds.mockResolvedValueOnce([artikel]);
+    oeffnen(vi.fn(), { postenFehlen: true });
+    expect(await screen.findByText(/Was schon bestellt ist, konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('');
+  });
+
+  it('gibt es den Artikel nicht mehr, steht der Grund da statt eines leeren Formulars', async () => {
+    nachIds.mockResolvedValueOnce([]);
+    oeffnen(vi.fn());
+    expect(await screen.findByText('Den Artikel gibt es im Katalog nicht mehr.')).toBeInTheDocument();
   });
 });

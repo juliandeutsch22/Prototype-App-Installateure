@@ -41,14 +41,14 @@ export function abweichungText(n: number | null | undefined, einheit: string, mi
 }
 
 const ERGEBNIS: Record<InventurErgebnis, string> = {
-  gebucht: 'gebucht',
-  ueberholt: 'überholt — danach einzeln inventiert',
-  nicht_gezaehlt: 'nicht gezählt — Bestand unverändert',
+  gebucht: 'Gebucht',
+  ueberholt: 'Überholt — danach einzeln gezählt',
+  nicht_gezaehlt: 'Nicht gezählt — Bestand unverändert',
 };
 
 export function ergebnisText(z: Pick<ZaehllistenZeile, 'ergebnis' | 'abweichung'>): string {
   if (!z.ergebnis) return '';
-  if (z.ergebnis === 'gebucht') return z.abweichung ? 'Abweichung gebucht' : 'stimmt';
+  if (z.ergebnis === 'gebucht') return z.abweichung ? 'Abweichung gebucht' : 'Stimmt';
   return ERGEBNIS[z.ergebnis];
 }
 
@@ -86,7 +86,7 @@ export function protokollTabelle(zeilen: readonly ZaehllistenZeile[]): string[][
     z.gezaehlt == null ? '' : fmtMenge(z.gezaehlt),
     z.ergebnis === 'gebucht' ? abweichungText(z.abweichung, z.einheit, '-') : '',
     z.bestandNachher == null ? '' : fmtMenge(z.bestandNachher),
-    [ergebnisText(z), z.grund].filter(Boolean).join(' · '),
+    z.grund ? `${ergebnisText(z)}: ${z.grund}` : ergebnisText(z),
   ]);
 }
 

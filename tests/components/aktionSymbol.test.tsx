@@ -32,4 +32,9 @@ describe('aktionSymbol', () => {
     expect(aktionSymbol(<Button>Abschließen</Button>)).toBeNull();
     expect(aktionSymbol(<Button>planen</Button>)).toBeNull();
   });
+
+  // Paket 16 (D3-P7): am Handy der runde Knopf statt eines Balkens. Gegenprobe: mit der Regel davor null (rot).
+  it('„Material anfordern“ legt eine Anforderung an', () => {
+    expect(aktionSymbol(<Button>Material anfordern</Button>)).toBe('plus');
+  });
 });

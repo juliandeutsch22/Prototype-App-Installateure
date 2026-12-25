@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { handlung } from './handlung';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Material, Role } from '@/types';
 import type { WithId } from '@/lib/db/core';
@@ -113,9 +114,11 @@ vi.mock('@/app/AuthContext', () => ({ useAuth: () => angemeldet }));
 
 function zeige() {
   return render(
-    <ToastProvider>
-      <MaterialCatalog />
-    </ToastProvider>,
+    <MemoryRouter>
+      <ToastProvider>
+        <MaterialCatalog />
+      </ToastProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -206,7 +209,7 @@ describe('Der Einkaufspreis', () => {
 
     await ersterArtikel(nutzer);
     await nutzer.type(screen.getByLabelText(/Kategorie/), 'Sanitär');
-    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    await nutzer.click(handlung({ name: 'Speichern' }));
 
     await waitFor(() => expect(aendern).toHaveBeenCalled());
     const daten = aendern.mock.calls[0][1] as Record<string, unknown>;
@@ -229,7 +232,7 @@ describe('Der Einkaufspreis beim Bearbeiten durch die Geschäftsführung (B1)', 
     zeige();
     await ersterArtikel(nutzer);
     await waitFor(() => expect((screen.getByLabelText(/Einkaufspreis/) as HTMLInputElement).value).toBe('3,50'));
-    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    await nutzer.click(handlung({ name: 'Speichern' }));
     await waitFor(() => expect(aendern).toHaveBeenCalled());
     expect(aendern.mock.calls[0][1]).toMatchObject({ einkaufspreis: 3.5 });
   });
@@ -242,7 +245,7 @@ describe('Der Einkaufspreis beim Bearbeiten durch die Geschäftsführung (B1)', 
     zeige();
     await ersterArtikel(nutzer);
     expect(screen.getByLabelText(/Einkaufspreis/)).toBeDisabled();
-    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    await nutzer.click(handlung({ name: 'Speichern' }));
     await waitFor(() => expect(aendern).toHaveBeenCalled());
     expect(Object.keys(aendern.mock.calls[0][1] as Record<string, unknown>)).not.toContain('einkaufspreis');
   });
@@ -255,7 +258,7 @@ describe('Der Einkaufspreis beim Bearbeiten durch die Geschäftsführung (B1)', 
     zeige();
     await ersterArtikel(nutzer);
     expect(await screen.findByText(/konnte nicht geladen werden/)).toBeInTheDocument();
-    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    await nutzer.click(handlung({ name: 'Speichern' }));
     await waitFor(() => expect(aendern).toHaveBeenCalled());
     expect(Object.keys(aendern.mock.calls[0][1] as Record<string, unknown>)).not.toContain('einkaufspreis');
   });
@@ -275,7 +278,7 @@ describe('Der Bestand beim Bearbeiten', () => {
 
     await ersterArtikel(nutzer);
     await nutzer.type(screen.getByLabelText(/Kategorie/), 'Sanitär');
-    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    await nutzer.click(handlung({ name: 'Speichern' }));
 
     await waitFor(() => expect(aendern).toHaveBeenCalled());
     const daten = aendern.mock.calls[0][1] as Record<string, unknown>;
@@ -294,7 +297,9 @@ describe('Der Bestand beim Bearbeiten', () => {
 
     await ersterArtikel(nutzer);
     expect(screen.queryByRole('textbox', { name: /Lagerbestand|Anfangsbestand/ })).toBeNull();
-    expect(screen.getByText(/über Wareneingang oder Inventur/)).toBeInTheDocument();
+    // Womit er sich ändert, steht hinter dem „i“ am Etikett.
+    await nutzer.click(screen.getByRole('button', { name: /der Lagerbestand/ }));
+    expect(await screen.findByText(/„Wareneingang“ oder „Bestand berichtigen“/)).toBeInTheDocument();
   });
 
   it('steht beim Anlegen immer drin — als Anfangsbestand', async () => {
@@ -413,9 +418,9 @@ describe('Materialkatalog — seitenweise vom Server (19.10.2026)', () => {
   it('„knapp“ im Kopf kommt aus der Zählung über alle Lagerartikel, nicht aus der gezeigten Seite', async () => {
     materialien = viele(25);
     render(
-      <ToastProvider>
+      <MemoryRouter><ToastProvider>
         <MaterialCatalog knappImLager={1} />
-      </ToastProvider>,
+      </ToastProvider></MemoryRouter>,
     );
     await screen.findByText('Artikel 00');
     expect(screen.getByText('1 knapp')).toBeInTheDocument();
@@ -436,9 +441,9 @@ describe('Materialkatalog — seitenweise vom Server (19.10.2026)', () => {
     const fern = { id: 'fern', companyId: 'perl', name: 'Zylinder fern', stock: 0, lagerartikel: false } as WithId<Material>;
     const nutzer = userEvent.setup();
     render(
-      <ToastProvider>
+      <MemoryRouter><ToastProvider>
         <MaterialCatalog zuBearbeiten={fern} />
-      </ToastProvider>,
+      </ToastProvider></MemoryRouter>,
     );
     await nutzer.click(await waitFor(() => handlung({ name: 'Material löschen …' })));
     expect(await screen.findByText(/Zylinder fern/)).toBeInTheDocument();
@@ -459,10 +464,10 @@ describe('Ausgelaufene Artikel im Katalog', () => {
     zeige();
 
     const alt = (await screen.findByText('Eckventil alt')).closest('li') as HTMLElement;
-    expect(within(alt).getByText('ausgelaufen')).toBeInTheDocument();
+    expect(within(alt).getByText('Ausgelaufen')).toBeInTheDocument();
 
     const neu = screen.getByText('Eckventil neu').closest('li') as HTMLElement;
-    expect(within(neu).queryByText('ausgelaufen')).toBeNull();
+    expect(within(neu).queryByText('Ausgelaufen')).toBeNull();
   });
 });
 
@@ -506,13 +511,13 @@ describe('Im Lager führen', () => {
     zeige();
     await ersterArtikel(nutzer);
     expect(screen.getByLabelText('Im Lager führen')).toBeDisabled();
-    expect(screen.getByText(/erst, wenn die Inventur den Bestand auf null/)).toBeInTheDocument();
+    expect(screen.getByText(/abschalten geht erst, wenn der Bestand auf null berichtigt ist/)).toBeInTheDocument();
   });
 
   it('zeigt einen Katalogartikel als „nur Katalog“, nicht mit Bestand', async () => {
     materialien = [{ id: 'k1', companyId: 'perl', name: 'Pressfitting', stock: 0, lagerartikel: false } as WithId<Material>];
     zeige();
-    expect(await screen.findByText('nur Katalog')).toBeInTheDocument();
+    expect(await screen.findByText('Nur Katalog')).toBeInTheDocument();
   });
 });
 
@@ -795,7 +800,7 @@ describe('Treffer über die Nummer eines Großhändlers (M03a)', () => {
       gefundenUeber: { nummer: 'B-7788', art: 'lieferant', lieferant: 'Beta' },
     } as WithId<Material>];
     zeige();
-    expect((await screen.findByText(/Nr\. B-7788 bei Beta/)).closest('li')).toHaveTextContent(/Art\.-Nr\. A-1 · Nr\. B-7788 bei Beta/);
+    expect((await screen.findByText(/Nr\. B-7788 bei Beta/)).closest('li')).toHaveTextContent(/A-1\s*Nr\. B-7788 bei Beta/);
   });
 });
 
@@ -904,7 +909,7 @@ describe('Die Einheit ändern (M-3)', () => {
     zeige();
     await ersterArtikel(nutzer);
     await nutzer.selectOptions(screen.getByLabelText('Einheit'), 'm');
-    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    await nutzer.click(handlung({ name: 'Speichern' }));
     const d = within(await screen.findByRole('dialog', { name: 'Einheit von „Stk“ auf „m“ ändern?' }));
     expect(d.getByText('20 Stk im Lager')).toBeInTheDocument();
     expect(d.getByText('Mindestmenge 5 Stk')).toBeInTheDocument();
@@ -922,7 +927,7 @@ describe('Die Einheit ändern (M-3)', () => {
     zeige();
     await ersterArtikel(nutzer);
     await nutzer.selectOptions(screen.getByLabelText('Einheit'), 'm');
-    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    await nutzer.click(handlung({ name: 'Speichern' }));
     const d = within(await screen.findByRole('dialog', { name: /Einheit von/ }));
     await nutzer.click(d.getByRole('button', { name: 'Abbrechen' }));
     expect(aendern).not.toHaveBeenCalled();
@@ -935,7 +940,7 @@ describe('Die Einheit ändern (M-3)', () => {
     zeige();
     await ersterArtikel(nutzer);
     await nutzer.type(screen.getByLabelText(/Kategorie/), 'Rohre');
-    await nutzer.click(handlung({ name: 'Änderungen speichern' }));
+    await nutzer.click(handlung({ name: 'Speichern' }));
     await waitFor(() => expect(aendern).toHaveBeenCalledWith('m1', expect.objectContaining({ unit: 'Stk', category: 'Rohre' })));
     expect(einheitAendern).not.toHaveBeenCalled();
   });

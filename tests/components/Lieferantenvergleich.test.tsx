@@ -72,10 +72,10 @@ describe('Der Vergleich', () => {
   it('kennzeichnet den günstigsten mit Wort, nicht mit Farbe allein', async () => {
     zeige();
     const beta = (await screen.findByText('Beta')).closest('details')!;
-    expect(within(beta).getByText('günstigster')).toHaveClass('stand');
+    expect(within(beta).getByText('Günstigster')).toHaveClass('stand');
     expect(within(beta).getByText('€ 9,00')).toBeInTheDocument();
     expect(within(beta).getByText(/als derselbe Artikel bestätigt \(Gerda Chefin, 02\.11\.2026\)/)).toBeInTheDocument();
-    expect(within(screen.getByText('Alpha').closest('details')!).queryByText('günstigster')).toBeNull();
+    expect(within(screen.getByText('Alpha').closest('details')!).queryByText('Günstigster')).toBeNull();
   });
 
   it('sagt bei „nicht vergleichbar“ den Grund und warum es keinen günstigsten gibt', async () => {
@@ -87,7 +87,7 @@ describe('Der Vergleich', () => {
     };
     zeige();
     const beta = (await screen.findByText('Beta')).closest('details')!;
-    expect(within(beta).getByText('nicht vergleichbar')).toBeInTheDocument();
+    expect(within(beta).getByText('Nicht vergleichbar')).toBeInTheDocument();
     expect(within(beta).getByText('nicht vergleichbar: Einheit m statt Stk')).toBeInTheDocument();
     expect(screen.getByText(/Kein „günstigster“: Nicht alle Lieferanten sind vergleichbar/)).toBeInTheDocument();
   });
@@ -96,7 +96,7 @@ describe('Der Vergleich', () => {
     vergleich = { ...vergleich, zeilen: [zeile({ zuordnung: 'bestand', zuPruefen: true, verifiziertDurch: null,
       vergleichbar: false, grund: 'Bestand, zu prüfen: derselbe Artikel?' })] };
     zeige();
-    expect(await screen.findByText('zu prüfen')).toBeInTheDocument();
+    expect(await screen.findByText('Zu prüfen')).toBeInTheDocument();
   });
 });
 
@@ -149,7 +149,7 @@ describe('Der Preisverlauf', () => {
     await userEvent.click(within(beta).getByRole('button', { name: 'Preisverlauf zeigen' }));
     const liste = await within(beta).findByRole('list', { name: 'Preisverlauf Beta' });
     const punkte = within(liste).getAllByRole('listitem');
-    expect(punkte[0]).toHaveTextContent('€ 9,90 · +10 %');
+    expect(punkte[0]).toHaveTextContent('€ 9,90 +10 %');
     expect(punkte[0]).toHaveTextContent('01.11.2026');
     expect(punkte[1]).toHaveTextContent('01.10.2026 bis 31.10.2026');
     expect(verlauf).toHaveBeenCalledWith('m1', 's2', 200);

@@ -87,8 +87,8 @@ export default function Lieferantenvergleich({
           setFehler(null);
         }
       })
-      .catch((e: Error) => {
-        if (!weg) setFehler(e.message);
+      .catch((e: unknown) => {
+        if (!weg) setFehler(grundAus(e, 'Die Lieferanten konnten nicht geladen werden.'));
       });
     return () => {
       weg = true;
@@ -113,16 +113,15 @@ export default function Lieferantenvergleich({
   }
 
   if (fehler) return <ErrorState message={fehler} onRetry={laden} />;
-  if (!vergleich) return <SkeletonList rows={2} />;
+  if (!vergleich) return <SkeletonList rows={3} />;
 
   const { zeilen } = vergleich;
   return (
     <section aria-label="Lieferanten" className="space-y-3">
-      <h3 className="section-label">Lieferanten ({zeilen.length})</h3>
+      <h3 className="section-label">Lieferanten</h3>
       {zeilen.length === 0 ? (
         <p className="text-meta text-ink-muted">
-          Für diesen Artikel liegt von keinem Großhändler ein Preis vor — er wurde von Hand angelegt
-          oder sein Katalog noch nicht eingespielt.
+          Noch kein Preis eines Großhändlers — er kommt mit dem Einspielen seines Katalogs.
         </p>
       ) : (
         <div>
@@ -133,15 +132,15 @@ export default function Lieferantenvergleich({
                 <span className="flex flex-wrap items-center gap-x-2">
                   <span>{z.lieferant}</span>
                   {z.guenstigster ? (
-                    <Zustand stand="gut">günstigster</Zustand>
+                    <Zustand stand="gut">Günstigster</Zustand>
                   ) : z.ausgelaufen ? (
-                    <Zustand stand="ruht">ausgelaufen</Zustand>
+                    <Zustand stand="ruht">Ausgelaufen</Zustand>
                   ) : !z.vergleichbar ? (
                     <Zustand stand={z.zuPruefen ? 'achtung' : 'offen'}>
-                      {z.zuPruefen ? 'zu prüfen' : 'nicht vergleichbar'}
+                      {z.zuPruefen ? 'Zu prüfen' : 'Nicht vergleichbar'}
                     </Zustand>
                   ) : z.veraltet ? (
-                    <Zustand stand="achtung">veraltet</Zustand>
+                    <Zustand stand="achtung">Veraltet</Zustand>
                   ) : null}
                 </span>
               }
@@ -301,8 +300,10 @@ function Verlauf({ materialId, supplierId, lieferant }: { materialId: string; su
           titel: (
             <span className="tabular-nums">
               {v.einkaufspreis != null ? euroPreis(v.einkaufspreis) : v.listenpreis != null ? `Liste ${euroPreis(v.listenpreis)}` : 'ohne Preis'}
-              {v.aenderungProzent != null &&
-                (v.aenderungProzent === 0 ? ' · unverändert' : ` · ${v.aenderungProzent > 0 ? '+' : '−'}${fmtMenge(Math.abs(v.aenderungProzent))} %`)}
+              {/* „Unverändert“ ist der Normalfall und steht nicht da; die Änderung steht mit Abstand, ohne Punkt. */}
+              {!!v.aenderungProzent && (
+                <span className="angaben-abstand"> {v.aenderungProzent > 0 ? '+' : '−'}{fmtMenge(Math.abs(v.aenderungProzent))} %</span>
+              )}
             </span>
           ),
           zeit: `${datumAT(v.gueltigAb)}${v.gueltigBis ? ` bis ${datumAT(v.gueltigBis)}` : ''}`,

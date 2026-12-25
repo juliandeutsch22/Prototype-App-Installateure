@@ -319,3 +319,24 @@ describe('Was nach der Übernahme bleibt', () => {
     await expect(dn.laufVerwerfen(zweiter)).rejects.toThrow(/nicht mehr offen/);
   });
 });
+
+/*
+  D3-C8 (Paket 16): die Vorschau sagt, was der Katalog heute zu den ersten
+  Artikeln der Datei sagt. Gegenprobe: ohne die Abfrage gibt es sie nicht.
+*/
+describe('Was der Katalog heute sagt (Vorschau vor dem Einspielen)', () => {
+  it('Einheit und jüngster Preis je Nummer; Unbekanntes fehlt', async () => {
+    const z = zeile({ preis: 12.5 });
+    await einspielen([z]);
+    await einspielen([{ ...z, preis: 13.75 }]);
+    const heute = await dn.bisherigeArtikel(BETRIEB, lieferant, [z.artikelnummer, 'GIBT-ES-NICHT']);
+    expect([...heute.keys()]).toEqual([z.artikelnummer]);
+    expect(heute.get(z.artikelnummer)).toEqual({ einheit: 'Stk', listenpreis: null, einkaufspreis: 13.75 });
+  });
+
+  it('ein fremder Betrieb liest nichts davon', async () => {
+    const z = zeile();
+    await einspielen([z]);
+    expect((await dn.bisherigeArtikel(BETRIEB, lieferant, [z.artikelnummer], fremdChef.client)).size).toBe(0);
+  });
+});

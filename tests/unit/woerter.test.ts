@@ -53,7 +53,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: 'Speichern',
     trifft: muster(/^Änderung(en)? speichern$/),
     heute: {
-      'src/features/orders/MaterialCatalog.tsx': 1,
     },
     falsch: ['Änderung speichern', 'Änderungen speichern'],
     richtig: ['Speichern', 'Sperrfrist speichern'],
@@ -62,7 +61,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Baustelle anlegen“',
     trifft: muster(/^(Anlegen|Eingang erfassen)$/),
     heute: {
-      'src/features/materials/OffeneLieferantenartikel.tsx': 1,
     },
     falsch: ['Anlegen', 'Eingang erfassen'],
     richtig: ['Baustelle anlegen', 'Neue Baustelle'],
@@ -90,7 +88,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„Anforderung“; „Bestellung“ nur für das, was beim Großhändler bestellt ist',
     trifft: muster(/Bestellung/, /orders\/(AdminOrdersView|OrderView)\.tsx$|^neu/),
     heute: {
-      'src/features/orders/AdminOrdersView.tsx': 5,
     },
     bleibt: {
       'src/features/orders/AdminOrdersView.tsx': [1, '„Bestellung storniert“ im Verlauf: die Bestellung beim Großhändler (M4)'],
@@ -103,20 +100,17 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/Inventur(?!protokoll)/),
     heute: {
       // V11: der Reiter steht seither in der Navigation statt im Lager selbst.
-      'src/app/navigation.ts': 1,
-      'src/features/orders/LagerDialoge.tsx': 1,
-      'src/features/orders/MaterialCatalog.tsx': 3,
       // Seit V11 auch als Titel: der folgt dem Reiter.
-      'src/features/orders/StockView.tsx': 5,
-      'src/features/orders/ZaehllisteView.tsx': 4,
       'src/features/recht/auskunftDatei.ts': 1,
-      'src/lib/module.ts': 1,
     },
     bleibt: {
+      // V11: der Reiter und der Titel, der ihm folgt — die Inventur ist der Anlass, dessentwegen man hingeht.
+      'src/app/navigation.ts': [1, 'der Reiter: so heißt der Anlass, darin stehen „Zähllisten“'],
+      'src/features/orders/StockView.tsx': [1, 'der Titel des Reiters „Inventur“'],
       'src/features/orders/bewegungsprotokoll.ts': [1, 'die Art der Bewegung im ausgeführten Protokoll — Export, bleibt Byte für Byte'],
       'src/features/orders/inventur.ts': [1, 'Vorschlag für den Namen einer Zählliste zum Stichtag; er wird gespeichert'],
       'src/features/orders/LagerDialoge.tsx': [2, 'Beispiel für einen Grund („Inventur 31.12.“): so heißt der Anlass, nicht die Funktion'],
-      'src/features/orders/ZaehllisteView.tsx': [1, 'Beispiel für einen Grund („Inventur 31.12.“): so heißt der Anlass, nicht die Funktion'],
+      'src/features/orders/ZaehllisteView.tsx': [2, 'Beispiel für einen Grund („Inventur 31.12.“) und der Name der Bewegung im Protokoll'],
       'src/features/orders/Zaehllisten.tsx': [1, 'Beispiel „Jahresinventur 2026“: so heißt der Anlass, nicht die Funktion'],
     },
     falsch: ['Inventur', 'Inventur …', 'Zur Inventur'],
@@ -139,10 +133,6 @@ const REGELN: Record<string, Wortregel> = {
     trifft: muster(/\(optional\)|, optional\)|^optional$/i),
     heute: {
       'src/features/assignments/EinsatzFormular.tsx': 2,
-      'src/features/orders/LagerDialoge.tsx': 1,
-      'src/features/orders/LagerorteFenster.tsx': 1,
-      'src/features/orders/ZaehllisteView.tsx': 1,
-      'src/features/orders/Zaehllisten.tsx': 3,
       'src/features/settings/ZeitfelderView.tsx': 3,
     },
     falsch: ['Notiz (optional)', 'optional', 'Pause (Minuten, optional)'],
@@ -189,7 +179,6 @@ const REGELN: Record<string, Wortregel> = {
       'src/features/muster/MusterMonat.tsx': [1, VERAENDERUNG],
       'src/features/orders/FahrzeugAuffuellen.tsx': [1, VERAENDERUNG],
       'src/features/orders/LagerDialoge.tsx': [1, VERAENDERUNG],
-      'src/features/orders/ZaehllisteView.tsx': [1, VERAENDERUNG],
       'src/features/quotes/AngebotView.tsx': [1, ANNEHMEN],
       'src/features/quotes/QuotesView.tsx': [2, ANNEHMEN],
       'src/features/time/verlaufText.ts': [2, VERAENDERUNG],
@@ -202,11 +191,7 @@ const REGELN: Record<string, Wortregel> = {
     sagt: 'groß wie im `StatusBadge`: „Knapp“, „Zugeordnet“, „Deaktiviert“',
     trifft: (t) => /^\p{Ll}/u.test(t.text) && istZustandswort(t.knoten),
     heute: {
-      'src/features/materials/Lieferantenvergleich.tsx': 3,
-      'src/features/materials/OffeneLieferantenartikel.tsx': 2,
       'src/features/nachrichten/NachrichtenEinstellungen.tsx': 2,
-      'src/features/orders/LagerorteFenster.tsx': 2,
-      'src/features/orders/StockView.tsx': 3,
       'src/features/papierkorb/PapierkorbView.tsx': 1,
       'src/features/settings/EinstellungenUebersicht.tsx': 8,
       'src/features/settings/FahrzeugeView.tsx': 1,

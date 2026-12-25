@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { imLager, istKnapp, knappGrenze } from './lagerartikel';
 import { aufschlagFuer, verkaufspreisVorschlag } from '@/lib/aufschlag';
@@ -23,9 +24,9 @@ import { einkaufspreise } from '@/lib/db/kosten';
 import type { WithId } from '@/lib/db/core';
 import type { Material } from '@/types';
 import Card from '@/components/Card';
-import Angaben, { Nummer } from '@/components/Angaben';
+import Angaben from '@/components/Angaben';
 import Button from '@/components/Button';
-import { Marke, Warnung } from '@/components/Badge';
+import { Warnung, Zustand } from '@/components/Badge';
 import BottomSheet from '@/components/BottomSheet';
 import { Listenleiste, MehrAnzeigen, WeitereAngaben } from '@/components/LotBausteine';
 import ConfirmDialog from '@/components/ConfirmDialog';
@@ -36,7 +37,7 @@ import { fmtMenge } from '@/lib/belegLayout';
 import InfoHint from '@/components/InfoHint';
 import { useToast } from '@/components/Toast';
 import { ErrorState, EmptyState, SkeletonList } from '@/components/States';
-import { leseZahl, preisAlsText, zahlOder } from '@/lib/zahl';
+import { leseZahl, preisAlsText, zahlAlsText, zahlOder } from '@/lib/zahl';
 import { grundAus } from '@/lib/fehlerGrund';
 import { bestellFehler } from './bestellvorschlag';
 import ZahlFeld from '@/components/ZahlFeld';
@@ -127,6 +128,8 @@ export default function MaterialCatalog({
 } = {}) {
   const { user, company } = useAuth();
   const aufschlag = company?.rates?.materialaufschlag;
+  /** „Knapp ohne Mindestmenge“ des Betriebs (M-15) — auch der Platzhalter der Mindestmenge nennt sie, nicht fest „5“. */
+  const grenze = knappGrenze(company);
   /*
     DEN EINKAUFSPREIS SIEHT die Leitung — oder die Verwaltung mit Freigabe
     „Einkaufspreise sehen“ oder „Katalog einspielen“; SETZEN darf ihn die
@@ -249,7 +252,7 @@ export default function MaterialCatalog({
         setGeholt(true);
         setLadeFehler(null);
       })
-      .catch((e: Error) => { if (!weg) setLadeFehler(e.message); })
+      .catch((e: unknown) => { if (!weg) setLadeFehler(grundAus(e, 'Der Katalog konnte nicht geladen werden.')); })
       .finally(() => { if (!weg) setLoading(false); });
     return () => { weg = true; };
   }, [user, begriff, gezeigt, katalogStand]);
@@ -328,10 +331,10 @@ export default function MaterialCatalog({
       verkaufspreis: m.verkaufspreis != null ? preisAlsText(m.verkaufspreis) : '',
       einkaufspreis: '',
       lagerartikel: imLager(m),
-      mindestmenge: m.mindestmenge != null ? String(m.mindestmenge).replace('.', ',') : '',
+      mindestmenge: m.mindestmenge != null ? zahlAlsText(m.mindestmenge) : '',
       warengruppe: m.warengruppe ?? '',
-      sollbestand: m.sollbestand != null ? String(m.sollbestand).replace('.', ',') : '',
-      verpackungseinheit: m.verpackungseinheit != null ? String(m.verpackungseinheit).replace('.', ',') : '',
+      sollbestand: m.sollbestand != null ? zahlAlsText(m.sollbestand) : '',
+      verpackungseinheit: m.verpackungseinheit != null ? zahlAlsText(m.verpackungseinheit) : '',
     });
   }
   /**
@@ -476,6 +479,9 @@ export default function MaterialCatalog({
 
   if (!user) return null;
 
+  /** Solange etwas im Regal liegt, bleibt der Artikel im Lager — sonst stünde ein Bestand in keiner Lagerliste (M30). */
+  const lagerFest = !!editId && form.lagerartikel && zahlOder(form.stock, 0) !== 0;
+
   return (
     <div className="space-y-6">
       {/*
@@ -496,7 +502,8 @@ export default function MaterialCatalog({
               mitten in der Kopfzeile. `mr-auto` rückt ihn an den Titel und
               den Knopf an den rechten Rand.
             */}
-            {lowStock > 0 ? <span className="mr-auto"><Warnung>{lowStock} knapp</Warnung></span> : null}
+            {/* Mit demselben Sprung wie die Kennzahl im Bestand (D3-T12): sie steht hier nicht mehr. */}
+            {lowStock > 0 ? <Link to="/lager?filter=knapp" className="link-still mr-auto"><Warnung>{lowStock} knapp</Warnung></Link> : null}
             <NeuKnopf label="Neues Material" onClick={neu} />
           </>
         }
@@ -536,7 +543,7 @@ export default function MaterialCatalog({
               titel={leererKatalog ? 'Noch kein Material im Katalog' : 'Keine passenden Artikel.'}
               action={
                 leererKatalog ? (
-                  <Button onClick={neu}>
+                  <Button variant="secondary" onClick={neu}>
                     Erstes Material anlegen
                   </Button>
                 ) : (
@@ -554,34 +561,37 @@ export default function MaterialCatalog({
             <List>
               {visible.map((m) => {
                 const lager = imLager(m);
-                const low = lager && istKnapp(m.stock ?? 0, m, knappGrenze(company));
+                const low = lager && istKnapp(m.stock ?? 0, m, grenze);
+                const bestand = `${fmtMenge(m.stock ?? 0)} ${m.unit ?? 'Stk'}`;
                 return (
                   <ListRow
                     key={m.id}
                     title={m.name}
+                    nummer={m.articleNumber || undefined}
                     onOeffnen={() => startEdit(m)}
                     subtitle={
                       // M03a: über die Nummer eines Großhändlers gefunden — dann steht sie dabei.
-                      m.category || m.articleNumber || gefundenUeberText(m)
-                        ? <Angaben teile={[m.category, m.articleNumber && <>Art.-Nr. <Nummer>{m.articleNumber}</Nummer></>, gefundenUeberText(m)]} />
+                      m.category || gefundenUeberText(m)
+                        ? <Angaben teile={[m.category, gefundenUeberText(m)]} />
                         : undefined
                     }
+                    wert={lager && !low ? bestand : undefined}
                     pfeil
                   >
                     {/*
                       „Ausgelaufen" steht VOR dem Bestand: es erklärt, warum
                       der Artikel in der Materialerfassung nicht mehr
                       auftaucht, und das ist die Frage, mit der jemand hier
-                      nachsieht.
+                      nachsieht. Ohne Warnzeichen: es ist ein Zustand, zu tun
+                      ist nichts.
                     */}
-                    {m.ausgelaufen && <Warnung>ausgelaufen</Warnung>}
+                    {m.ausgelaufen && <Zustand stand="ruht">Ausgelaufen</Zustand>}
                     {!lager ? (
                       // Nur im Katalog (M30): kein Bestand, den jemand prüfen müsste.
-                      <span className="text-meta text-ink-muted">nur Katalog</span>
-                    ) : low ? (
-                      <Warnung>{m.stock ?? 0} {m.unit ?? 'Stk'}</Warnung>
-                    ) : (
-                      <Marke>{m.stock ?? 0} {m.unit ?? 'Stk'}</Marke>
+                      <span className="text-meta text-ink-muted">Nur Katalog</span>
+                    ) : low && (
+                      // Das Zeichen braucht sein Wort (D3-14): „⚠ 4 Stk“ sagte nicht, was daran warnt.
+                      <Warnung>{bestand} knapp</Warnung>
                     )}
                   </ListRow>
                 );
@@ -635,50 +645,56 @@ export default function MaterialCatalog({
                 was es will, und eine Abmessung ist dort das Naheliegendste.
                 Jetzt schlägt es die üblichen Einheiten vor und erklärt sich.
               */}
-              <div>
-                <EinheitFeld id="munit" value={form.unit || 'Stk'} onChange={(unit) => setForm({ ...form, unit })} />
-                <p className="mt-1 flex flex-wrap items-center gap-1 text-meta text-ink-muted">
-                  Das Wort hinter der Zahl — „100 Stk“, „30 m“.
-                  <InfoHint about="die Einheit">
-                    Sie beschriftet nur die Menge: im Katalog, im Lager und beim Wareneingang.
-                    Auf Rechnungen und Angeboten wirkt sie nicht — dort trägt jede Position ihre
-                    eigene Einheit. <strong>Eine Abmessung gehört nicht hierher</strong>: aus „20cm“
-                    wird im Bestand „100 20cm frei“. Die Größe gehört in die Bezeichnung
-                    („Kupferrohr 20 cm“) oder in die Artikelnummer.
-                  </InfoHint>
-                </p>
+              <div className="feld-mit-hilfe">
+                <div className="grow">
+                  <EinheitFeld id="munit" value={form.unit || 'Stk'} onChange={(unit) => setForm({ ...form, unit })} />
+                </div>
+                <InfoHint about="die Einheit">
+                  Das Wort hinter der Zahl — „100 Stk“, „30 m“. Sie beschriftet nur die Menge: im Katalog, im Lager und beim Wareneingang.
+                  Auf Rechnungen und Angeboten wirkt sie nicht — dort trägt jede Position ihre
+                  eigene Einheit. <strong>Eine Abmessung gehört nicht hierher</strong>: aus „20cm“
+                  wird im Bestand „100 20cm frei“. Die Größe gehört in die Bezeichnung
+                  („Kupferrohr 20 cm“) oder in die Artikelnummer.
+                </InfoHint>
               </div>
             </FormGrid>
             {/*
               KATALOG UND LAGER GETRENNT (Testbericht 30.09.2026, M30). Nicht jeder
-              Katalogartikel liegt im Regal; erst dieser Haken führt ihn im Lager.
-              Abschalten geht nur bei Bestand null — sonst stünde ein Bestand in
-              keiner Lagerliste.
+              Katalogartikel liegt im Regal; erst dieser Schalter führt ihn im Lager.
             */}
             <div className="space-y-1">
               <Schalter
                 id="mlager"
                 label="Im Lager führen"
                 an={form.lagerartikel}
-                gesperrt={!!editId && form.lagerartikel && zahlOder(form.stock, 0) !== 0}
+                gesperrt={lagerFest}
                 onChange={(wert) => setForm({ ...form, lagerartikel: wert })}
+                aria-describedby={lagerFest ? 'mlager-fest' : undefined}
+                zusatz={
+                  <InfoHint about="Im Lager führen">
+                    Aus steht der Artikel nur im Katalog: anforderbar und verrechenbar, aber in keiner
+                    Lagerliste.
+                  </InfoHint>
+                }
               />
-              <p className="text-meta text-ink-muted">
-                {!!editId && form.lagerartikel && zahlOder(form.stock, 0) !== 0
-                  ? 'Liegt im Lager — abschalten geht erst, wenn die Inventur den Bestand auf null gesetzt hat.'
-                  : 'Ohne Haken steht der Artikel nur im Katalog: anforderbar und verrechenbar, aber in keiner Lagerliste.'}
-              </p>
+              {lagerFest && (
+                <p id="mlager-fest" className="text-meta text-ink-muted">
+                  Liegt im Lager — abschalten geht erst, wenn der Bestand auf null berichtigt ist.
+                </p>
+              )}
             </div>
             <FormGrid cols={1}>
               {!form.lagerartikel ? null : editId ? (
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-meta font-normal text-ink">Lagerbestand</span>
-                  <p className="text-fliess text-ink">
-                    {form.stock} {form.unit || 'Stk'}
+                  <p className="flex flex-wrap items-center gap-1 text-meta text-ink-muted">
+                    Lagerbestand
+                    <InfoHint about="der Lagerbestand">
+                      Er ändert sich im Lager beim Artikel: über „Wareneingang“ oder „Bestand berichtigen“,
+                      beides mit Eintrag im Bewegungsprotokoll.
+                    </InfoHint>
                   </p>
-                  <p className="text-meta text-ink-muted">
-                    Ändert sich über Wareneingang oder Inventur im Bereich „Bestand“ — mit Grund im
-                    Bewegungsprotokoll.
+                  <p className="text-fliess text-ink">
+                    {fmtMenge(zahlOder(form.stock, 0))} {form.unit || 'Stk'}
                   </p>
                 </div>
               ) : (
@@ -686,7 +702,7 @@ export default function MaterialCatalog({
                   onChange={(t) => setForm({ ...form, stock: t })} required pflicht />
               )}
               {form.lagerartikel && (
-                <ZahlFeld id="mmin" label="Mindestmenge" placeholder="leer = knapp ab höchstens 5 frei"
+                <ZahlFeld id="mmin" label="Mindestmenge" placeholder={grenze === null ? 'leer = keine Warnung' : `leer = knapp ab ${fmtMenge(grenze)} frei`}
                   value={form.mindestmenge} onChange={(t) => setForm({ ...form, mindestmenge: t })} />
               )}
             </FormGrid>
@@ -778,7 +794,7 @@ export default function MaterialCatalog({
             {/* U4: Unumkehrbares („Material löschen …“) im ⋯, nicht neben „Speichern“. */}
             <Fensteraktionen
               about="Material"
-              haupt={<Button type="submit" loading={saving}>{editId ? 'Änderungen speichern' : 'Material anlegen'}</Button>}
+              haupt={<Button type="submit" loading={saving}>{editId ? 'Speichern' : 'Material anlegen'}</Button>}
               zweit={<Button type="button" variant="ghost" onClick={reset}>Abbrechen</Button>}
               weitere={editId ? [{
                 label: 'Material löschen …',
@@ -851,7 +867,7 @@ export default function MaterialCatalog({
             )}
             <p className="text-meta text-ink-muted">
               Nichts wird umgerechnet — die Zahlen bleiben, nur die Einheit wechselt. Stimmt eine Zahl in
-              der neuen Einheit nicht, danach im Lager zählen (Inventur).
+              der neuen Einheit nicht, danach im Lager den Bestand berichtigen.
             </p>
           </div>
         )}

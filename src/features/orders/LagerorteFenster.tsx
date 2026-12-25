@@ -95,7 +95,7 @@ export default function LagerorteFenster({
           {entwurf.art === 'lager' && (
             <InputField
               id="lagerort-anschrift"
-              label="Anschrift oder Regal (optional)"
+              label="Anschrift oder Regal (freiwillig)"
               value={entwurf.anschrift}
               onChange={(e) => setEntwurf({ ...entwurf, anschrift: e.target.value })}
             />
@@ -130,7 +130,7 @@ export default function LagerorteFenster({
                 key={o.id}
                 title={o.bezeichnung}
                 subtitle={o.anschrift || 'weiteres Lager'}
-                zustand={o.aktiv ? undefined : <Zustand stand="erledigt">stillgelegt</Zustand>}
+                zustand={o.aktiv ? undefined : <Zustand stand="erledigt">Stillgelegt</Zustand>}
                 onOeffnen={() => setEntwurf({
                   id: o.id, art: 'lager', bezeichnung: o.bezeichnung, anschrift: o.anschrift ?? '', aktiv: o.aktiv,
                 })}
@@ -142,7 +142,7 @@ export default function LagerorteFenster({
                 key={o.id}
                 title={`Fahrzeug ${o.bezeichnung}`}
                 subtitle="Fahrzeuglager — gepflegt unter Einstellungen › Fahrzeuge"
-                zustand={o.aktiv ? undefined : <Zustand stand="erledigt">stillgelegt</Zustand>}
+                zustand={o.aktiv ? undefined : <Zustand stand="erledigt">Stillgelegt</Zustand>}
               />
             ))}
           </List>

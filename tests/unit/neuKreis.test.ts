@@ -16,7 +16,6 @@ import ts from 'typescript';
 import { attribut, elemente, ergebnisse, ort, tagName, tsxDateien } from './bedienregelnQuelle';
 
 const AUSNAHMEN: Record<string, string> = {
-  '+ Material': 'src/features/orders/Einkaufsliste.tsx — Paket 16',
 };
 /** Stand unter seiner Liste ohne „+“: die allgemeine Regel sah ihn nicht. Seit Paket 20 ist er der Kreis im Kopf (E-N). */
 const OHNE_WAECHTER = { datei: 'src/features/settings/MaterialaufschlagKarte.tsx', text: 'Warengruppe hinzufügen' };

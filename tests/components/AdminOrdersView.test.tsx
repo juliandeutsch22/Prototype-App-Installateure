@@ -148,12 +148,16 @@ const abholFragen = vi.fn<(ids: string[]) => Promise<Map<string, unknown>>>(asyn
 const annehmen = vi.fn<(...a: unknown[]) => Promise<boolean>>(async () => true);
 
 const retoureAnlegen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'r1');
+/** Was im Hauptlager frei ist (D3-C7) — und ein Versprechen, das die Antwort aufhält. */
+let freiImLager: Map<string, unknown> = new Map();
+let freiWarten: Promise<void> | null = null;
 vi.mock('@/lib/db/materials', async (echt) => ({
   ...(await echt<typeof import('@/lib/db/materials')>()),
+  lagerFrei: async () => { await freiWarten; return freiImLager; },
   sucheKatalog: async () => [{ id: 'm1', companyId: 'perl', name: 'Kupferrohr 15mm', unit: 'm', stock: 3 }],
   // V11: der vorbelegte Artikel kommt als ganzer Datensatz nach.
   katalogNachIds: async (_c: string, ids: readonly string[]) =>
-    ids.includes('m1') ? [{ id: 'm1', companyId: 'perl', name: 'Kupferrohr 15mm', unit: 'm', stock: 3 }] : [],
+    ids.includes('m1') ? [{ id: 'm1', companyId: 'perl', name: 'Kupferrohr 15mm', unit: 'm', stock: 3, sollbestand: 20 }] : [],
 }));
 vi.mock('@/lib/db/projects', async (echt) => ({
   ...(await echt<typeof import('@/lib/db/projects')>()),
@@ -259,6 +263,8 @@ beforeEach(() => {
   lagerFehler = false;
   lagerHalten = false;
   belegschaft = null;
+  freiImLager = new Map();
+  freiWarten = null;
 });
 
 afterEach(() => {
@@ -553,20 +559,23 @@ describe('Anforderungen — Reiter und Abzeichen widersprechen sich nicht', () =
 });
 
 /*
-  DIE LISTENLEISTE WIE ÜBER JEDER LISTE (Testbericht Runde 6, G6; E26).
-  Gegenprobe: mit der alten Anordnung (Bereiche gestreckt über der Seite,
-  Suche erst ab zehn Anforderungen, Baustelle allein in der Karte) schlagen
-  die ersten drei fehl; die beiden letzten halten fest, was gleich bleibt.
+  DIE LISTENLEISTE WIE ÜBER JEDER LISTE (Testbericht Runde 6, G6; E26), seit
+  Paket 16 IM BLATT (D3-B14): die Bereiche zuerst, Suche und Baustelle in der
+  Karte, die sie filtern. Gegenprobe: mit der Leiste über der Karte liegt das
+  Feld in keiner Karte und die Bereiche folgen ihm — rot.
 */
 describe('Anforderungen — eine Listenleiste (Runde 6, G6)', () => {
-  it('Bereiche, Suche und Baustelle stehen in einer Leiste, die Bereiche links', async () => {
+  it('die Bereiche stehen über dem Blatt, Suche und Baustelle in einer Leiste darin (D3-B14)', async () => {
     anforderungen = [anforderung({ id: 'o1', projectNumber: '2026-042' })];
     const { container } = zeige();
-    const feld = await screen.findByRole('combobox', { name: 'Bestellungen nach Baustelle filtern' });
+    const feld = await screen.findByRole('combobox', { name: 'Anforderungen nach Baustelle filtern' });
     const leiste = feld.closest('.listenleiste')!;
     expect(leiste).not.toBeNull();
-    expect(leiste.firstElementChild).toHaveClass('listenleiste-reiter');
-    expect(within(leiste as HTMLElement).getByRole('group', { name: 'Bereich' })).toBeInTheDocument();
+    const blatt = leiste.closest('.karte');
+    expect(blatt).not.toBeNull();
+    const bereiche = screen.getByRole('group', { name: 'Bereich' });
+    expect(blatt!.contains(bereiche)).toBe(false);
+    expect(bereiche.compareDocumentPosition(leiste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(leiste as HTMLElement).getByRole('searchbox', { name: 'Suche' })).toBeInTheDocument();
     expect(feld.closest('.listenleiste-zusatz')).not.toBeNull();
     expect(container.querySelectorAll('.listenleiste')).toHaveLength(1);
@@ -601,7 +610,7 @@ describe('Anforderungen — eine Listenleiste (Runde 6, G6)', () => {
     expect(await screen.findByText('Zu bestellen')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Bereich' })).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).toBeNull();
-    expect(screen.queryByRole('combobox', { name: 'Bestellungen nach Baustelle filtern' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Anforderungen nach Baustelle filtern' })).toBeNull();
   });
 
   it('gleich geblieben: bei den Retouren keine Auswahl der Baustelle', async () => {
@@ -612,18 +621,18 @@ describe('Anforderungen — eine Listenleiste (Runde 6, G6)', () => {
     zeige();
     await userEvent.click(await bereich('Retouren'));
     expect(await screen.findByRole('searchbox', { name: 'Suche' })).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Bestellungen nach Baustelle filtern' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Anforderungen nach Baustelle filtern' })).toBeNull();
   });
 });
 
 /*
-  DER ZUSTAND IN DER FESTEN SPALTE (E27; Runde 6, G6): unter „Erledigt“
-  standen „Eil“ und die Herkunft hinter dem Zustand und schoben ihn je Zeile
-  hin und her. Gegenprobe: mit den Marken rechts hinter dem Zustand folgt
-  ihm nicht der Pfeil, und „aus Lager“ steht nicht im Namen.
+  DIE ZEILE UNTER „ERLEDIGT“ (E27; Runde 6, G6; seit Paket 16 D3-P7): vor dem
+  Pfeil steht in jeder Zeile dasselbe, die Menge — Eil und Herkunft darunter
+  schieben nichts hin und her. Der Name steht allein: mit Marken im Titel war
+  er gekürzt. Gegenprobe: mit den Marken im Namen ist der erste Vergleich rot.
 */
-describe('Anforderungen — „Erledigt“ mit dem Zustand an fester Stelle', () => {
-  it('rechts nur der Zustand vor dem Pfeil, Eil und Herkunft beim Namen', async () => {
+describe('Anforderungen — „Erledigt“ mit Name, Menge und Herkunft an fester Stelle', () => {
+  it('der Name steht allein, rechts die Menge vor dem Pfeil, Eil und Herkunft darunter', async () => {
     anforderungen = [
       anforderung({ id: 'a', materialName: 'Kugelhahn', status: 'Erledigt', isUrgent: true, beschaffung: 'lager' }),
       anforderung({ id: 'b', materialName: 'Muffe', status: 'Erledigt' }),
@@ -635,13 +644,110 @@ describe('Anforderungen — „Erledigt“ mit dem Zustand an fester Stelle', ()
         </ToastProvider>
       </MemoryRouter>,
     );
-    const knopf = await waitFor(() => handlung({ name: /^Kugelhahn/ }));
-    expect(within(knopf).getByText('aus Lager')).toBeInTheDocument();
-    expect(within(knopf).getByText('Eil')).toBeInTheDocument();
-    for (const zeile of document.querySelectorAll('li.zeile')) {
-      const zustand = zeile.querySelector('.zeile-zustand')!;
-      expect(zustand.nextElementSibling).toHaveClass('zeile-pfeil');
+    const knopf = await waitFor(() => handlung({ name: 'Kugelhahn' }));
+    expect(knopf.closest('li')!.querySelector('.zeile-meta')).toHaveTextContent(/Eil\s· Aus Lager$/);
+    const zeilen = document.querySelectorAll('li.zeile');
+    expect(zeilen).toHaveLength(2);
+    for (const zeile of zeilen) {
+      const menge = zeile.querySelector('.zeile-wert')!;
+      expect(menge).toHaveTextContent('2');
+      expect(menge.nextElementSibling).toHaveClass('zeile-pfeil');
     }
+  });
+});
+
+/*
+  PAKET 16 — DIE ARBEITSZEILE UND IHR FENSTER.
+  Gegenproben (gesehen): mit dem Stand davor stehen „×12 Stk“ hinter dem
+  Namen, „Liefertermin … überschritten“ ohne Zeichen im grauen Text, kein
+  „frei“ und „Teilweise aus Lager …“ als Zweitknopf — jede Prüfung rot.
+*/
+describe('Anforderungen — Paket 16', () => {
+  const A = '11111111-1111-4111-8111-111111111111';
+
+  it('D3-P7: Material, Menge mit Einheit, Person und Baustelle als Stempel; der Pfeil zeigt, dass sie öffnet (D3-B16)', async () => {
+    anforderungen = [anforderung({ id: 'o1', quantity: 2.5, einheit: 'm', userName: 'Max Mustermann', projectNumber: 'B-2026-0147' })];
+    zeige();
+    const zeile = (await screen.findByText('Kupferrohr 15mm')).closest('li')!;
+    expect(zeile.querySelector('.anf-menge')).toHaveTextContent(/^2,5 m$/);
+    expect(within(zeile).getByText('B-2026-0147')).toHaveClass('zeile-nr');
+    expect(zeile.querySelector('.arbeitszeile-inhalt > .zeile-pfeil')).not.toBeNull();
+    expect(zeile).not.toHaveTextContent('×');
+  });
+
+  it('D3-16: ein überfälliger Liefertermin trägt das Zeichen, ein künftiger nicht', async () => {
+    const bestellt = { status: 'In Bearbeitung' as const, beschaffung: 'einkauf' as const, supplierId: 'gh1', bestelltAm: new Date(2026, 7, 20).getTime() as never };
+    anforderungen = [
+      anforderung({ id: 'o1', materialName: 'Spät', ...bestellt, liefertermin: '2026-09-01' }),
+      anforderung({ id: 'o2', materialName: 'Rechtzeitig', ...bestellt, liefertermin: '2026-09-02' }),
+    ];
+    zeige();
+    expect(await screen.findByText('Lieferung überfällig seit Di 01.09.')).toHaveClass('stand-fehl');
+    expect(screen.getByText('Liefertermin Mi 02.09.').className).not.toMatch(/stand/);
+  });
+
+  it('D3-10, D3-T17: im Fenster der ganze Name des Großhändlers, die Person einmal mit dem Tag, der Weg zum Einkauf', async () => {
+    anforderungen = [anforderung({ id: 'o1', status: 'In Bearbeitung', beschaffung: 'einkauf', supplierId: 'gh1',
+      bestelltAm: new Date(2026, 7, 20).getTime() as never, userName: 'Max Mustermann', createdAt: new Date(2026, 7, 19, 8).getTime() as never })];
+    zeige();
+    const fenster = await oeffnen();
+    expect(within(fenster).getByText('Beschaffung').nextSibling).toHaveTextContent(/^Bestellt bei Holter$/);
+    expect(within(fenster).getAllByText(/Max Mustermann/)).toHaveLength(1);
+    expect(within(fenster).getByText('Angefordert von').nextSibling).toHaveTextContent('Max Mustermann am Mi 19.08.');
+    await userEvent.click(within(fenster).getByRole('button', { name: 'Zum Einkauf' }));
+    await waitFor(() => expect(handlung({ name: /^Einkauf/ })).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('D3-C7: zeigt, was im Lager frei ist — und bietet die Einkaufsliste an, wenn es nicht reicht', async () => {
+    freiImLager = new Map([[A, { bestand: 5, zugesagt: 1, geplant: 0, frei: 4 }]]);
+    anforderungen = [
+      anforderung({ id: 'o1', materialName: 'Reicht', materialId: A, quantity: 4, einheit: 'Stk' }),
+      anforderung({ id: 'o2', materialName: 'Fehlt', materialId: A, quantity: 5, einheit: 'Stk' }),
+    ];
+    zeige();
+    expect(await screen.findByText('4 Stk frei')).not.toHaveClass('stand-warn');
+    expect(screen.getByText('Nur 4 Stk frei')).toHaveClass('stand-warn');
+
+    let fenster = await oeffnen('Fehlt');
+    let fuss = fenster.querySelector('.fensteraktionen') as HTMLElement;
+    // Der Zweitknopf; ein Teil aus dem Lager bleibt erreichbar, im ⋯.
+    expect(within(fuss).getByRole('button', { name: 'Aus Lager' })).toBeInTheDocument();
+    expect(handlung({ name: 'Teilweise aus Lager …' }, fenster)).toHaveAttribute('role', 'menuitem');
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(fuss).getByRole('button', { name: 'Auf die Einkaufsliste' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Auf die Einkaufsliste?' });
+    await userEvent.click(handlung({ name: 'Auf die Liste' }, dialog));
+    await waitFor(() => expect(aufEinkaufsliste).toHaveBeenCalledWith('o2', null, 'Offen'));
+
+    // Bleibt gleich, wo es reicht: „Teilweise“ als Zweitknopf, die Einkaufsliste im ⋯.
+    fenster = await oeffnen('Reicht');
+    fuss = fenster.querySelector('.fensteraktionen') as HTMLElement;
+    expect(within(fuss).getByRole('button', { name: 'Teilweise aus Lager …' })).toBeInTheDocument();
+    expect(handlung({ name: 'Nicht auf Lager – auf die Einkaufsliste' }, fenster)).toHaveAttribute('role', 'menuitem');
+  });
+
+  it('D3-C7: bis die Antwort da ist, hält ein Platzhalter die Stelle; scheitert sie, steht nichts Falsches da', async () => {
+    let antworten: (() => void) | undefined;
+    freiWarten = new Promise<void>((_, nein) => { antworten = () => nein(new Error('kein Netz')); });
+    anforderungen = [anforderung({ id: 'o1', materialId: A })];
+    zeige();
+    const zeile = (await screen.findByText('Kupferrohr 15mm')).closest('li')!;
+    expect(zeile.querySelector('.anf-stand .skeleton')).not.toBeNull();
+    await act(async () => antworten!());
+    await waitFor(() => expect(zeile.querySelector('.skeleton')).toBeNull());
+    expect(zeile).not.toHaveTextContent(/frei/i);
+  });
+
+  it('D3-C13: „Material anfordern“ steht im Kopf der Seite', async () => {
+    zeige();
+    expect(await screen.findByRole('link', { name: 'Material anfordern' })).toHaveAttribute('href', '/material');
+  });
+
+  it('ein technischer Ladefehler steht nie im Klartext da (E-T)', async () => {
+    ladefehler = 'relation "public.material_orders" does not exist';
+    zeige();
+    expect(await screen.findByText('Die Anforderungen konnten nicht geladen werden.')).toBeInTheDocument();
+    expect(screen.queryByText(/relation/)).toBeNull();
   });
 });
 
@@ -687,7 +793,7 @@ describe('Anforderungen — die Reihenfolge der Arbeit', () => {
     ];
     zeige();
 
-    expect(await screen.findByText('Aktuell keine offenen Bestellungen.')).toBeInTheDocument();
+    expect(await screen.findByText('Aktuell keine offenen Anforderungen.')).toBeInTheDocument();
   });
 
   it('führt eine Retoure unter Retouren, auch wenn ihr Status „Offen“ lautet', async () => {
@@ -722,7 +828,7 @@ describe('Anforderungen — die Reihenfolge der Arbeit', () => {
 });
 
 describe('Anforderungen — die Notiz des Monteurs', () => {
-  it('steht in einer eigenen Zeile, mit „Notiz:“ davor', async () => {
+  it('steht in einer eigenen Zeile — vorgelesen mit „Notiz:“ davor, zu sehen ohne (D3-T17)', async () => {
     /*
       GEMELDET: „die Notiz wird nirgends angezeigt". Sie hing im selben Grau
       an Name und Baustelle und ging darin unter.
@@ -733,7 +839,9 @@ describe('Anforderungen — die Notiz des Monteurs', () => {
     const notiz = await screen.findByText('Bitte bis Donnerstag', { exact: false });
     expect(notiz.tagName).toBe('SPAN');
     expect(notiz).toHaveTextContent(/^Notiz: Bitte bis Donnerstag$/);
-    expect(notiz.className).toMatch(/\bblock\b/);
+    // Die eigene Zeile gibt `anf-zusatz` (lot-material.css), der Vorsatz ist nur für die Vorlesehilfe.
+    expect(notiz).toHaveClass('anf-zusatz');
+    expect(within(notiz).getByText('Notiz:')).toHaveClass('sr-only');
   });
 
   // D1-C3. GEGENPROBE (gesehen): ohne die Zeile sieht das Lager das Datum nirgends.
@@ -846,7 +954,7 @@ describe('Anforderungen — löschen', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Anforderung löschen?' });
     // Gleich geblieben: ohne Gegenbuchung derselbe Satz wie bisher.
-    expect(await within(dialog).findByText('„Kupferrohr 15mm“ ×2 wird entfernt.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('„Kupferrohr 15mm“ (2) wird entfernt.')).toBeInTheDocument();
     await userEvent.click(handlung({ name: 'Löschen' }, dialog));
     await waitFor(() => expect(loeschen).toHaveBeenCalledWith('o1', []));
     expect(await screen.findByText('Anforderung gelöscht')).toBeInTheDocument();
@@ -891,7 +999,7 @@ describe('Anforderungen — wenn das Laden scheitert', () => {
     ladefehler = 'Fehlende Berechtigung';
     zeige();
     expect(await screen.findByText(/Fehlende Berechtigung/)).toBeInTheDocument();
-    expect(screen.queryByText('Aktuell keine offenen Bestellungen.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Aktuell keine offenen Anforderungen.')).not.toBeInTheDocument();
   });
 });
 
@@ -1062,12 +1170,12 @@ describe('Teilmengen (M5)', () => {
     anforderungen = [anforderung({ id: 'o1', quantity: 10, status: 'Abholbereit', beschaffung: 'lager' })];
     zeige();
     await userEvent.click(await waitFor(() => handlung({ name: /^Abgeholt: Kupferrohr 15mm/ })));
-    const dialog = await screen.findByRole('dialog', { name: 'Bestellung abschließen?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Anforderung abschließen?' });
     const feld = within(dialog).getByLabelText('Abgeholt');
     expect(feld).toHaveValue('10');
     await userEvent.clear(feld);
     await userEvent.type(feld, '6');
-    expect(within(dialog).getByText(/×6 wird als erledigt gebucht/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/\(6\) wird als erledigt gebucht/)).toBeInTheDocument();
     await userEvent.click(handlung({ name: 'Abschließen' }, dialog));
     await waitFor(() => expect(statusSetzen).toHaveBeenCalledWith('o1', 'Erledigt', expect.objectContaining({ von: 'Abholbereit', menge: 6, erwartet: 10 })));
   });
@@ -1078,7 +1186,7 @@ describe('Teilmengen (M5)', () => {
     anforderungen = [anforderung({ id: 'o1', quantity: 10, status: 'Abholbereit', beschaffung: 'lager' })];
     zeige();
     await userEvent.click(await waitFor(() => handlung({ name: /^Abgeholt: Kupferrohr 15mm/ })));
-    const dialog = await screen.findByRole('dialog', { name: 'Bestellung abschließen?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Anforderung abschließen?' });
     await userEvent.click(handlung({ name: 'Abschließen' }, dialog));
     await waitFor(() => expect(statusSetzen).toHaveBeenCalled());
     expect(statusSetzen.mock.calls[0][2]).not.toHaveProperty('menge');
@@ -1128,8 +1236,8 @@ describe('Anforderungen — Lager oder Einkauf', () => {
     zeige();
     await screen.findByText('Aus dem Regal');
     expect(screen.queryByRole('button', { name: /^Aus Lager/ })).not.toBeInTheDocument();
-    expect(screen.getByText('aus Lager')).toBeInTheDocument();
-    expect(await screen.findByText('bestellt · Holter')).toBeInTheDocument();
+    expect(screen.getByText('Aus Lager')).toBeInTheDocument();
+    expect(await screen.findByText('Bestellt bei Holter')).toBeInTheDocument();
   });
 
   /*
@@ -1212,7 +1320,7 @@ describe('Anforderungen — eine ruhige Zeile (Prüflauf 24.09.2026, D11; Linie 
     const zeile = (await waitFor(() => handlung({ name: /^Aus Lager: Kupferrohr/ }))).closest('li')!;
     // In der Zeile: das Kästchen, der Inhalt, EIN Schritt — kein „⋯“, kein Löschen.
     expect(within(zeile).getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? 'Inhalt'))
-      .toEqual(['Inhalt', 'Aus Lager: Kupferrohr 15mm ×2']);
+      .toEqual(['Inhalt', 'Aus Lager: Kupferrohr 15mm, 2']);
     expect(within(zeile).queryByRole('button', { name: /Weitere Aktionen/ })).toBeNull();
 
     const fenster = await oeffnen();
@@ -1234,7 +1342,7 @@ describe('Anforderungen — eine ruhige Zeile (Prüflauf 24.09.2026, D11; Linie 
     anforderungen = [anforderung({ id: 'o1', status: 'Abholbereit', abholbereitSeit: new Date(2026, 7, 28, 15, 0).getTime() as never })];
     zeige();
     const zeile = (await screen.findByText('Kupferrohr 15mm', { exact: false })).closest('li') as HTMLElement;
-    expect(within(zeile).getByText(/abholbereit seit 28\.08\.2026/)).toBeInTheDocument();
+    expect(within(zeile).getByText('Abholbereit seit Fr 28.08.')).toBeInTheDocument();
   });
 
   it('zeigt im Verlauf einer erledigten Anforderung, wann sie abholbereit und wann erledigt wurde (Hinweis 7)', async () => {
@@ -1289,8 +1397,8 @@ describe('Anforderungen — mehrere auf einmal', () => {
     await screen.findByText('Rohr A');
     expect(screen.queryByRole('button', { name: 'Alle: nächster Schritt' })).toBeNull();
 
-    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr A .* auswählen/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr C .* auswählen/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr A, .* auswählen/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr C, .* auswählen/ }));
     expect(screen.getByText('2 ausgewählt')).toBeInTheDocument();
     await userEvent.click(handlung({ name: 'Alle: nächster Schritt' }));
 
@@ -1308,15 +1416,15 @@ describe('Anforderungen — mehrere auf einmal', () => {
       anforderung({ id: 'b', materialName: 'Rohr B', status: 'Offen' }),
     ];
     zeige();
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A .* auswählen/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr B .* auswählen/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A, .* auswählen/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr B, .* auswählen/ }));
     await userEvent.click(handlung({ name: 'Alle: nächster Schritt' }));
 
     const fehler = await screen.findByText('Nur 3 Stk frei.', { selector: '[role="alert"]' });
     expect(fehler.closest('li')).toHaveTextContent('Rohr B');
     expect(screen.getByText('1 ausgewählt')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /Rohr B .* auswählen/ })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /Rohr A .* auswählen/ })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Rohr B, .* auswählen/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /Rohr A, .* auswählen/ })).not.toBeChecked();
   });
 
   /*
@@ -1330,15 +1438,15 @@ describe('Anforderungen — mehrere auf einmal', () => {
       anforderung({ id: 'b', materialName: 'Rohr B', status: 'Abholbereit' }),
     ];
     zeige();
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Pressfitting 15 .* auswählen/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr B .* auswählen/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Pressfitting 15, .* auswählen/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr B, .* auswählen/ }));
     await userEvent.click(handlung({ name: 'Alle: nächster Schritt' }));
     await userEvent.click(within(await screen.findByRole('dialog')).getAllByRole('button').slice(-1)[0]!);
     const grund = await screen.findByText(/Angefordert in Pkg, im Lager zählt „Pressfitting 15“ in Stk/, { selector: '[role="alert"]' });
     expect(statusSetzen.mock.calls.map((c) => c[0])).toEqual(['b']);
 
     await userEvent.click(within(grund.closest('li')!).getByRole('button', { name: /^Abgeholt/ }));
-    const d = within(await screen.findByRole('dialog', { name: 'Bestellung abschließen?' }));
+    const d = within(await screen.findByRole('dialog', { name: 'Anforderung abschließen?' }));
     const feld = await d.findByLabelText('Aus dem Lager in Stk');
     expect(feld).toHaveValue('');
     expect(d.getByRole('button', { name: 'Abschließen' })).toBeDisabled();
@@ -1354,12 +1462,12 @@ describe('Anforderungen — mehrere auf einmal', () => {
       anforderung({ id: 'b', materialName: 'Rohr B', status: 'Offen' }),
     ];
     zeige();
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A .* auswählen/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr B .* auswählen/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A, .* auswählen/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr B, .* auswählen/ }));
     await userEvent.click(handlung({ name: 'Alle: nächster Schritt' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/„Rohr A“ ×2 wird als erledigt gebucht und vom Lagerbestand abgezogen/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/„Rohr A“ \(2\) wird als erledigt gebucht und vom Lagerbestand abgezogen/)).toBeInTheDocument();
     expect(statusSetzen).not.toHaveBeenCalled();
     expect(ausLager).not.toHaveBeenCalled();
 
@@ -1375,8 +1483,8 @@ describe('Anforderungen — mehrere auf einmal', () => {
     ];
     ausLager.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
     zeige();
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A .* auswählen/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr B .* auswählen/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A, .* auswählen/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr B, .* auswählen/ }));
     await userEvent.click(handlung({ name: 'Alle: nächster Schritt' }));
     expect(await screen.findByText('1 Anforderung einen Schritt weiter — 1 hatte inzwischen jemand anderes geändert.')).toBeInTheDocument();
   });
@@ -1384,7 +1492,7 @@ describe('Anforderungen — mehrere auf einmal', () => {
   it('Gegenprobe: abgebrochen wird nichts gebucht', async () => {
     anforderungen = [anforderung({ id: 'a', materialName: 'Rohr A', status: 'Abholbereit' })];
     zeige();
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A .* auswählen/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A, .* auswählen/ }));
     await userEvent.click(handlung({ name: 'Alle: nächster Schritt' }));
     await userEvent.click(handlung({ name: 'Abbrechen' }, await screen.findByRole('dialog')));
     expect(statusSetzen).not.toHaveBeenCalled();
@@ -1423,11 +1531,11 @@ describe('Anforderungen — der Bereich steht in der Adresse', () => {
 });
 
 describe('Filter mit Namen (Prüflauf 25.09.2026, P4-07)', () => {
-  it('nennt die Auswahl „Bestellungen nach Baustelle filtern“ — ohne Namen hieß sie für die Vorlesehilfe nur „Auswahl“', async () => {
+  it('nennt die Auswahl „Anforderungen nach Baustelle filtern“ — ohne Namen hieß sie für die Vorlesehilfe nur „Auswahl“', async () => {
     // Die Auswahl steht nur, wenn es Baustellen zum Filtern gibt.
     anforderungen = [anforderung({ id: 'o1', projectNumber: '2026-042' })];
     zeige();
-    expect(await screen.findByRole('combobox', { name: 'Bestellungen nach Baustelle filtern' })).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: 'Anforderungen nach Baustelle filtern' })).toBeInTheDocument();
   });
 });
 
@@ -1528,7 +1636,8 @@ describe('Anforderungen — Retoure erfassen im Lager', () => {
     const fenster = await oeffnen();
     expect(within(fenster).getByText('Zurückgebracht von').nextSibling).toHaveTextContent('Max Monteur');
     expect(within(fenster).getByText('Erfasst von').nextSibling).toHaveTextContent('Planer');
-    expect(within(fenster).getByText(/Max Monteur, erfasst von Planer/)).toBeInTheDocument();
+    // Der Verlauf wiederholt die Namen nicht mehr (D3-T17).
+    expect(within(fenster).getAllByText(/Max Monteur|Planer/)).toHaveLength(2);
   });
 
   it('Gleichbleiben: die eigene Rückgabe und Anforderungen nennen keinen eigenen Erfasser', async () => {
@@ -1543,7 +1652,7 @@ describe('Anforderungen — Retoure erfassen im Lager', () => {
 
   it('Gleichbleiben: in den übrigen Reitern steht kein „Retoure erfassen“', async () => {
     zeige();
-    await screen.findByText('Aktuell keine offenen Bestellungen.');
+    await screen.findByText('Aktuell keine offenen Anforderungen.');
     expect(screen.queryByRole('button', { name: 'Retoure erfassen' })).toBeNull();
   });
 });
@@ -1558,9 +1667,9 @@ describe('Anforderungen — nichts verschiebt sich, eine Knopfgestalt (E72)', ()
   it('die Sammelleiste steht hinter der Liste, als Kind der Seite (dort klebt sie unten)', async () => {
     anforderungen = [anforderung({ id: 'a', materialName: 'Rohr A', status: 'Offen' })];
     zeige();
-    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A .* auswählen/ }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Rohr A, .* auswählen/ }));
     const leiste = screen.getByRole('region', { name: 'Auswahl' });
-    const liste = screen.getByRole('heading', { name: 'Offene Bestellungen' }).closest('section')!;
+    const liste = screen.getByRole('heading', { name: 'Offene Anforderungen' }).closest('section')!;
     expect(liste.compareDocumentPosition(leiste) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(leiste.parentElement).toHaveClass('anf-seite');
     // Gleich geblieben: die Sammelaktion selbst.
@@ -1592,7 +1701,7 @@ describe('V10 Anforderungen — Filterleere und Laden', () => {
   it('mit gewählter Baustelle nennt die Leere die Baustelle und hebt den Filter auf', async () => {
     anforderungen = [anforderung({ id: 'o1', projectNumber: '2026-042' })];
     zeige();
-    const feld = await screen.findByRole('combobox', { name: 'Bestellungen nach Baustelle filtern' });
+    const feld = await screen.findByRole('combobox', { name: 'Anforderungen nach Baustelle filtern' });
     await userEvent.selectOptions(feld, '2026-042');
     await userEvent.click(await bereich(/^Erledigt/));
     expect(await screen.findByText('Für 2026-042 steht hier nichts.')).toBeInTheDocument();
@@ -1660,7 +1769,7 @@ describe('Retoure annehmen (M7)', () => {
     const zeilen = await screen.findAllByRole('button', { name: /^(Muffe|Bogen)/ });
     expect(zeilen.map((z) => z.textContent!.slice(0, 5))).toEqual(['Muffe', 'Bogen']);
     expect(screen.getAllByRole('button', { name: /^Annehmen …/ })).toHaveLength(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Annehmen …: Muffe ×3' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annehmen …: Muffe, 3' }));
     const d = within(await screen.findByRole('dialog', { name: 'Retoure annehmen?' }));
     await userEvent.click(d.getByRole('button', { name: 'Annehmen' }));
     // Unveränderte Menge: wie aus dem Fenster geht keine mit.
@@ -1732,7 +1841,7 @@ describe('Herkunft beim Abschließen im Lager (M8)', () => {
     anforderungen = [anforderung({ id: 'o1', status: 'Offen' })];
     zeige();
     await statusWaehlen('Erledigt');
-    const dialog = await screen.findByRole('dialog', { name: 'Bestellung abschließen?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Anforderung abschließen?' });
     await userEvent.selectOptions(within(dialog).getByLabelText('Woher kam das Material?'), 'haendler');
     expect(within(dialog).getByText(/Vom Lagerbestand wird nichts abgezogen/)).toBeInTheDocument();
     await userEvent.click(handlung({ name: 'Abschließen' }, dialog));
@@ -1745,7 +1854,7 @@ describe('Herkunft beim Abschließen im Lager (M8)', () => {
     anforderungen = [anforderung({ id: 'o1', status: 'Abholbereit', beschaffung: 'lager' })];
     zeige();
     await userEvent.click(await waitFor(() => handlung({ name: /^Abgeholt: Kupferrohr 15mm/ })));
-    const dialog = await screen.findByRole('dialog', { name: 'Bestellung abschließen?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Anforderung abschließen?' });
     expect(within(dialog).queryByLabelText('Woher kam das Material?')).toBeNull();
     await userEvent.click(handlung({ name: 'Abschließen' }, dialog));
     await waitFor(() => expect(statusSetzen).toHaveBeenCalled());
@@ -1765,6 +1874,22 @@ describe('Einkauf — Bestellvorschläge nur, wenn es welche gibt', () => {
     expect(screen.queryByRole('heading', { name: /^Bestellvorschläge/ })).toBeNull();
     const liste = await screen.findByText(/Nichts auf der Einkaufsliste/);
     expect(liste.compareDocumentPosition(satz) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  /* Gegenprobe: ohne das Warten rechnet das Formular, bevor es die offenen Posten kennt, und schlägt die ganze Menge vor (rot). */
+  it('„Nachbestellen“ rechnet erst, wenn die offenen Posten da sind', async () => {
+    lagerPosten = [{ id: 'p1', materialId: 'm1', materialName: 'Kupferrohr 15mm', menge: 15, einheit: 'm' }];
+    lagerHalten = true;
+    render(
+      <MemoryRouter initialEntries={['/anforderungen?reiter=einkauf&nachbestellen=m1&frei=5']}><ToastProvider><AdminOrdersView /></ToastProvider></MemoryRouter>,
+    );
+    // Die Großhändler sind da, die eigenen Posten noch nicht: das Formular wartet.
+    expect(await screen.findByText('Holter')).toBeInTheDocument();
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByLabelText(/^Menge/)).toBeNull();
+    await act(async () => lagerSenden());
+    expect(await screen.findByText(/^15\s+m stehen schon auf der Liste/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('');
   });
 
   it('bleibt gleich: gibt es welche, stehen sie vor der Liste', async () => {

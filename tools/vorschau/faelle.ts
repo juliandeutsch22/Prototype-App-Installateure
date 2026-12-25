@@ -32,6 +32,7 @@ export const FAELLE = [
   'rechnungenLesen',
   'abwesenheiten',
   'gleicher-kunde',
+  'material',
 ] as const;
 export type Fall = (typeof FAELLE)[number];
 
