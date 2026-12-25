@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PlattformBetrieb, Uebergabe } from '@/lib/db/plattform';
 
@@ -216,9 +216,33 @@ describe('Betrieb verwalten', () => {
     await nutzer.click(await screen.findByRole('button', { name: 'Betrieb deaktivieren' }));
     expect(await screen.findByText('Das darf nur die Plattform')).toBeInTheDocument();
   });
+
+  it('zeigt bei einer Function ohne Antwort keinen englischen Satz', async () => {
+    const nutzer = userEvent.setup();
+    db.betriebDeaktivieren.mockRejectedValueOnce(new Error('Failed to send a request to the Edge Function'));
+    zeige({});
+    await nutzer.type(screen.getByLabelText(/Grund/), 'x');
+    await nutzer.click(screen.getByRole('button', { name: 'Deaktivieren' }));
+    await nutzer.click(await screen.findByRole('button', { name: 'Betrieb deaktivieren' }));
+    expect(await screen.findByText(/^Das ging nicht\. Keine Verbindung zum Server/)).toBeInTheDocument();
+    expect(screen.queryByText(/Edge Function/)).not.toBeInTheDocument();
+  });
 });
 
 describe('Das Protokoll als Lot (Linie „Lot“)', () => {
+  /*
+    AM HANDY VERSCHOB ES DIE KNÖPFE (25.12.2026): das Blatt steht unten an und
+    wurde höher, sobald das Protokoll kam; „Übergabe erstellen“ rutschte
+    zwischen Drücken und Loslassen weg. Der Platzhalter mit drei Zeilen ist
+    das Zeichen, an dem das Blatt seine volle Höhe nimmt (`useBlattHoehe`).
+  */
+  it('hält seinen Platz ab dem ersten Bild frei, auch wenn dann nichts drinsteht', async () => {
+    const { container } = zeige({});
+    expect(container.querySelector('.lade-liste > [aria-hidden] > :nth-child(3)')).not.toBeNull();
+    await waitFor(() => expect(container.querySelector('.lade-liste')).toBeNull());
+    expect(screen.queryByText('Protokoll')).not.toBeInTheDocument();
+  });
+
   it('zeigt die Schritte von alt nach neu, den jüngsten als „jetzt“', async () => {
     // Die Datenbank liefert den jüngsten zuerst (`order by am desc`).
     db.betriebProtokoll.mockResolvedValueOnce([

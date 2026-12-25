@@ -5,6 +5,7 @@ import {
 import Button from '@/components/Button';
 import { CheckboxField, InputField, SelectField } from '@/components/Field';
 import { ErrorState } from '@/components/States';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * TELEFON WEG, CODES WEG (Runde 3, H1): der Support entfernt den zweiten
@@ -29,7 +30,7 @@ export default function NotzugangZweiFaktor({ kennung, name }: { kennung: string
     try {
       setKonten(await leitungMitZweitemFaktor(kennung));
     } catch (e) {
-      setLadeFehler(e instanceof Error ? e.message : 'Die Konten ließen sich nicht laden.');
+      setLadeFehler(grundAus(e, 'Die Konten ließen sich nicht laden.'));
     }
   }
   useEffect(() => {
@@ -50,7 +51,7 @@ export default function NotzugangZweiFaktor({ kennung, name }: { kennung: string
       setBestaetigt(false);
       await laden();
     } catch (err) {
-      setFehler(err instanceof Error ? err.message : 'Der zweite Faktor wurde nicht zurückgesetzt.');
+      setFehler(grundAus(err, 'Der zweite Faktor wurde nicht zurückgesetzt.'));
     } finally {
       setLaeuft(false);
     }

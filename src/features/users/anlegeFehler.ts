@@ -63,7 +63,13 @@ export function anlegeFehler(fehler: unknown, bearbeitet: boolean): string {
     }
   }
 
-  const grund = roh.trim();
+  /*
+    DIE ZWEI SÄTZE DER BIBLIOTHEK sagen nichts über das Konto: die Function
+    war nicht erreichbar, oder sie antwortete ohne Text.
+  */
+  const grund = /failed to send a request|failed to fetch|load failed/i.test(roh)
+    ? 'Keine Verbindung zum Server — bitte noch einmal, sobald das Netz wieder da ist.'
+    : /non-2xx/i.test(roh) ? 'Bitte noch einmal versuchen.' : roh.trim();
   const kopf = bearbeitet
     ? 'Die Änderungen konnten nicht gespeichert werden.'
     : 'Der Benutzer konnte nicht angelegt werden.';

@@ -10,6 +10,7 @@ import Schalter from '@/components/Schalter';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import ZweiFaktorEinrichten, { WiederherstellungsCodes } from '@/features/auth/ZweiFaktorEinrichten';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /** „Anna Berger, Max Huber und Eva Lang“ — in der Reihenfolge der Datenbank. */
 function namenListe(personen: OhneFaktor[]): string {
@@ -63,7 +64,7 @@ export default function ZweiFaktorKarte({
       if (betrieb && !s.plattform) setOhne(await ohneFaktor().catch(() => null));
       setLadeFehler(null);
     } catch (e) {
-      setLadeFehler(e instanceof Error ? e.message : 'Der Stand ließ sich nicht laden.');
+      setLadeFehler(grundAus(e, 'Der Stand ließ sich nicht laden.'));
     }
   }, [betrieb]);
   useEffect(() => {
@@ -77,7 +78,7 @@ export default function ZweiFaktorKarte({
       await was();
       await laden();
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : 'Das ging nicht.');
+      setFehler(grundAus(e, 'Das ging nicht.'));
     } finally {
       setLaeuft(false);
     }

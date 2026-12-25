@@ -4,6 +4,7 @@ import Button from '@/components/Button';
 import InfoHint from '@/components/InfoHint';
 import { InputField } from '@/components/Field';
 import { ErrorState } from '@/components/States';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * DEN ZWEITEN FAKTOR EINRICHTEN (Runde 3, H1): QR-Code scannen, ersten Code
@@ -27,7 +28,7 @@ export default function ZweiFaktorEinrichten({
     try {
       setFaktor(await einrichtenBeginnen());
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : 'Die Einrichtung ließ sich nicht beginnen.');
+      setFehler(grundAus(e, 'Die Einrichtung ließ sich nicht beginnen.'));
     } finally {
       setLaeuft(false);
     }
@@ -41,7 +42,7 @@ export default function ZweiFaktorEinrichten({
     try {
       onCodes(await einrichtenBestaetigen(faktor.faktorId, code));
     } catch (err) {
-      setFehler(err instanceof Error ? err.message : 'Der Code ließ sich nicht prüfen.');
+      setFehler(grundAus(err, 'Der Code ließ sich nicht prüfen.'));
     } finally {
       setLaeuft(false);
     }

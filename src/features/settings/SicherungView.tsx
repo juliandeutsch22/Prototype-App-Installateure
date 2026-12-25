@@ -17,6 +17,7 @@ import { getWorkSheetsVoll, listBelegScheineInRange } from '@/lib/db/workSheets'
 import { ausstellerStaende } from '@/lib/db/aussteller';
 import { kundenNachNamen, listCustomersByIds } from '@/lib/db/customers';
 import { todayStr } from '@/lib/time';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * Datensicherung und Auskunft.
@@ -99,9 +100,7 @@ export default function SicherungView() {
       setFehler(
         e instanceof FristAbgelaufen
           ? 'Der Lauf hat nicht innerhalb von zwei Minuten geantwortet. Er läuft möglicherweise weiter — bitte später noch einmal nachsehen.'
-          : e instanceof Error
-            ? e.message
-            : 'Die Sicherung konnte nicht erstellt werden.',
+          : grundAus(e, 'Die Sicherung konnte nicht erstellt werden.'),
       );
     } finally {
       setLaeuft(null);
@@ -130,7 +129,7 @@ export default function SicherungView() {
       const gesamt = Object.values((kopf.anzahl ?? {}) as Record<string, number>).reduce((s, n) => s + n, 0);
       toast.success(`${gesamt} Datensätze heruntergeladen`);
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : 'Der Export konnte nicht erstellt werden.');
+      setFehler(grundAus(e, 'Der Export konnte nicht erstellt werden.'));
     } finally {
       setLaeuft(null);
       setTeile(null);
@@ -191,7 +190,7 @@ export default function SicherungView() {
         mahnungen: e.mahnungen, hinweise: e.hinweise.length,
       });
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : 'Das Belegarchiv konnte nicht erstellt werden.');
+      setFehler(grundAus(e, 'Das Belegarchiv konnte nicht erstellt werden.'));
     } finally {
       setLaeuft(null);
       setArchivStand(null);

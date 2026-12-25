@@ -56,8 +56,12 @@ export function grundAus(fehler: unknown, ersatz: string, zusatz: Zusatz = {}): 
   // Im Einblick trifft ein Ändern keine Zeile — die Datenschicht meldet das
   // als „kein Datensatz geändert", und das wäre hier irreführend.
   if (nurLesend && /^Kein Datensatz in /.test(text)) return EINBLICK;
-  if (/failed to fetch|networkerror|load failed|network request failed/i.test(text)) {
+  // „Failed to send a request …“ sagt die Bibliothek, wenn eine Edge Function gar nicht erreicht wurde.
+  if (/failed to fetch|networkerror|load failed|network request failed|failed to send a request/i.test(text)) {
     return `${ersatz} Keine Verbindung zum Server — bitte noch einmal, sobald das Netz wieder da ist.`;
+  }
+  if (/rate limit|for security purposes/i.test(text)) {
+    return 'Zu viele Versuche in kurzer Zeit — bitte ein paar Minuten warten.';
   }
   if (/jwt expired|invalid jwt|refresh token/i.test(text)) {
     return 'Die Anmeldung ist abgelaufen — bitte neu anmelden.';
@@ -72,6 +76,23 @@ export function grundAus(fehler: unknown, ersatz: string, zusatz: Zusatz = {}): 
     nur die Stelle, die die Datei öffnet; ihr Satz steht im Ersatz.
   */
   if (/\bnot found\b/i.test(text)) return ersatz;
-  if (TECHNISCH.test(text)) return ersatz;
+  if (TECHNISCH.test(text)) return eigenerAnfang(text) ?? ersatz;
   return text;
+}
+
+/**
+ * UNSER SATZ VORN, MASCHINENTEXT HINTEN: „Das Passwort wurde gesetzt, der
+ * Protokolleintrag aber abgewiesen: permission …“. Den ganzen Text gegen den
+ * Ersatz der Maske zu tauschen, kehrte die Aussage um — dort stünde „Das
+ * Passwort wurde nicht gesetzt“. Gezeigt wird, was vor dem Maschinentext steht.
+ */
+function eigenerAnfang(text: string): string | null {
+  let anfang = '';
+  for (const stueck of text.match(/[^.:;]+[.:;]*\s*/g) ?? []) {
+    if (TECHNISCH.test(stueck) || /^\w*Error\b/.test(stueck)) break;
+    anfang += stueck;
+  }
+  anfang = anfang.trim().replace(/[:;,]+$/, '');
+  if (!/\b(der|das|wurden?|nicht|liegt|sind)\b/i.test(anfang)) return null;
+  return /[.!?]$/.test(anfang) ? anfang : `${anfang}.`;
 }

@@ -49,6 +49,13 @@ describe('anlegeFehler', () => {
     expect(m).toContain('Database error saving new user');
   });
 
+  it('übersetzt die zwei Sätze der Bibliothek — sie nennen keine Ursache', () => {
+    expect(anlegeFehler(new Error('Failed to send a request to the Edge Function'), false))
+      .toBe('Der Benutzer konnte nicht angelegt werden. Keine Verbindung zum Server — bitte noch einmal, sobald das Netz wieder da ist.');
+    expect(anlegeFehler(new Error('Edge Function returned a non-2xx status code'), false))
+      .toBe('Der Benutzer konnte nicht angelegt werden. Bitte noch einmal versuchen.');
+  });
+
   it('kommt auch ohne Meldung zurecht', () => {
     expect(anlegeFehler(new Error(''), false)).toBe('Der Benutzer konnte nicht angelegt werden.');
     expect(anlegeFehler('kein Fehlerobjekt', false))

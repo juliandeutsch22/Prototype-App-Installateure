@@ -5,6 +5,7 @@ import Card from '@/components/Card';
 import InfoHint from '@/components/InfoHint';
 import { InputField, FormGrid } from '@/components/Field';
 import { ErrorState } from '@/components/States';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * Sein eigenes Passwort setzen — die Stelle, an der es bis zum 20.09.2026
@@ -103,7 +104,7 @@ export default function PasswortAendern({
       setFertig(true);
       onFertig?.();
     } catch (err) {
-      setFehler(err instanceof Error ? err.message : 'Das Passwort wurde nicht geändert.');
+      setFehler(grundAus(err, 'Das Passwort wurde nicht geändert.'));
     } finally {
       setLaeuft(false);
     }

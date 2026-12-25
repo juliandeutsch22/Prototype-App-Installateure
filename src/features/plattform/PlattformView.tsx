@@ -153,7 +153,7 @@ export default function PlattformView() {
     try {
       setBetriebe(await plattformBetriebe());
     } catch (e) {
-      setBetriebeFehler(e instanceof Error ? e.message : 'Die Liste der Betriebe konnte nicht geladen werden.');
+      setBetriebeFehler(grundAus(e, 'Die Liste der Betriebe konnte nicht geladen werden.'));
     }
     try {
       setGeloescht(await geloeschteBetriebe());
@@ -193,7 +193,7 @@ export default function PlattformView() {
     try {
       setOffen(await offeneFreigaben());
     } catch (e) {
-      setFreigabenFehler(e instanceof Error ? e.message : 'Die Supportzugänge konnten nicht geladen werden.');
+      setFreigabenFehler(grundAus(e, 'Die Supportzugänge konnten nicht geladen werden.'));
     } finally {
       setFreigabenGeladen(true);
     }
@@ -211,7 +211,7 @@ export default function PlattformView() {
     try {
       setFehlerListe(await plattformFehler(14));
     } catch (e) {
-      setFehlerFehler(e instanceof Error ? e.message : 'Das Fehlerprotokoll konnte nicht geladen werden.');
+      setFehlerFehler(grundAus(e, 'Das Fehlerprotokoll konnte nicht geladen werden.'));
     }
   }
   useEffect(() => {
@@ -229,7 +229,7 @@ export default function PlattformView() {
       await betriebeLaden();
       setSupportSeite('liste');
     } catch (err) {
-      setNotFehler(err instanceof Error ? err.message : 'Der Notzugang wurde abgewiesen.');
+      setNotFehler(grundAus(err, 'Der Notzugang wurde nicht geöffnet.'));
     } finally {
       setNotLaeuft(false);
     }
@@ -290,7 +290,7 @@ export default function PlattformView() {
         WARUM abgelehnt wurde — vergebene Kennung, schon vorhandene Adresse —,
         und genau das braucht der Nächste, der es noch einmal versucht.
       */
-      setFehler(e instanceof Error ? e.message : 'Der Betrieb konnte nicht angelegt werden.');
+      setFehler(grundAus(e, 'Der Betrieb konnte nicht angelegt werden.'));
     } finally {
       setLaeuft(false);
     }

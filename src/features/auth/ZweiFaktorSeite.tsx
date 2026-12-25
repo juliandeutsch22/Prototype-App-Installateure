@@ -6,6 +6,7 @@ import { ErrorState } from '@/components/States';
 import { WeitereAngaben } from '@/components/LotBausteine';
 import AnmeldeHuelle from './AnmeldeHuelle';
 import ZweiFaktorEinrichten from './ZweiFaktorEinrichten';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * NACH DEM PASSWORT DER ZWEITE FAKTOR (Runde 3, H1) — vor der App, vor der
@@ -35,7 +36,7 @@ export default function ZweiFaktorSeite({
       else await codePruefen(code);
       setCode('');
     } catch (err) {
-      setFehler(err instanceof Error ? err.message : 'Der Code ließ sich nicht prüfen.');
+      setFehler(grundAus(err, 'Der Code ließ sich nicht prüfen.'));
     } finally {
       setLaeuft(false);
     }

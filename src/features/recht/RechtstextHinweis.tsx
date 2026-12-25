@@ -8,6 +8,7 @@ import {
   rechtstexteAktuell, verarbeiterAenderungen, verarbeiterZurKenntnisNehmen, type VerarbeiterAenderung,
 } from '@/lib/db/rechtstexte';
 import type { GeltendeTexte } from './rechtstext';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * WENN SICH AN DEN RECHTSTEXTEN ETWAS ÄNDERT, ERFÄHRT ES, WEN ES ANGEHT
@@ -113,7 +114,7 @@ export default function RechtstextHinweis() {
                 }
                 setAenderungen([]);
               } catch (e) {
-                setFehler(e instanceof Error ? e.message : String(e));
+                setFehler(grundAus(e, 'Das ließ sich nicht festhalten.'));
               } finally {
                 setLaeuft(false);
               }
