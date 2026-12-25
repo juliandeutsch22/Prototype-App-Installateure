@@ -152,6 +152,42 @@ describe('Erzeugte Ersatzmodule der Vorschau', () => {
     expect(modul('wartendeZeiten')).toMatch(/export const mitWartenden = \(server/);
   });
 
+  /*
+    PAKET 21: gelesen wird hier auch unter Namen ohne „list“ und „get“. Die
+    Prüfung liest deshalb den Rückgabetyp des Vorbilds: Was etwas zurückgibt,
+    darf in der Vorschau nicht `undefined` liefern.
+  */
+  const liefertNichts = (quelle: string, erzeugt: string) =>
+    [...quelle.matchAll(/^export (?:async )?function (\w+)[\s\S]*?\)(?:: ([^\n]+))? \{\n/gm)]
+      .filter(([, , typ]) => typ && typ !== 'Promise<void>' && typ !== 'void')
+      .map(([, name]) => name)
+      .filter((name) => erzeugt.includes(`export const ${name} = NOOP;`));
+
+  it('Zeitkonto, Urlaubsanspruch und Korrekturanträge: nichts Gelesenes ist `undefined` (Paket 21)', () => {
+    for (const [name, pfad] of [['zeitkonto', 'pg/zeitkonto'], ['urlaubsanspruch', 'pg/urlaubsanspruch'], ['zeitkorrekturen', 'zeitkorrekturen']]) {
+      expect(liefertNichts(readFileSync(`src/lib/db/${pfad}.ts`, 'utf8'), modul(name)), name).toEqual([]);
+    }
+    // Gegenprobe: die Suche erkennt eine lesende Funktion — und nimmt eine schreibende aus.
+    expect(liefertNichts('export async function stand(\n  m: string,\n): Promise<string[]> {\n}\nexport async function weg(id: string): Promise<void> {\n',
+      'export const stand = NOOP;\nexport const weg = NOOP;\n')).toEqual(['stand']);
+  });
+
+  it('Paket 21: jede Form stimmt — Liste, Map, Objekt, eigene Zeilen', () => {
+    for (const liste of ['monatStand', 'abschlussAenderungen', 'zeitkontoFrueher', 'listZeitkontoBuchungen']) {
+      expect(modul('zeitkonto')).toContain(`export const ${liste} = () => A([]);`);
+    }
+    expect(modul('zeitkonto')).toMatch(/export const zeitkontoMonatsende = \(\) => A\(new Map\(.*ausbezahltMin: 0/);
+    expect(modul('zeitkonto')).toContain('export const wegzeitUmstellen = () => A({ buchungen: 12, personen: 4 });');
+    expect(modul('zeitkonto')).toContain('export const austrittFolgen = () => A({ buchungen: [],');
+    expect(modul('urlaubsanspruch')).toContain('export const listUrlaubHinweise = () => A([]);');
+    expect(modul('urlaubsanspruch')).toContain("export const urlaubsjahrUmstellen = () => A('umgestellt');");
+    // Kein Versprechen: die Maske liest die Werte sofort.
+    expect(modul('zeitkorrekturen')).toContain("=> zeileAlsObjekt('time_entries', a.entwurf ?? {});");
+    expect(modul('assignments')).toContain('export const meinNaechsterArbeitstag = () => A(null);');
+    // Bleibt gleich: Schreibendes bleibt NOOP.
+    expect(modul('zeitkonto')).toContain('export const zeitkontoBuchungEintragen = NOOP;');
+  });
+
   it('die gebuchten Teile eines Urlaubs reichen die Liste durch (als NOOP stürzten Urlaubsseite und Startseite ab)', () => {
     expect(modul('vacations')).toContain('export const mitGebuchtenTeilen = <T,>(urlaube: T) => A(urlaube);');
     expect(modul('vacations')).not.toContain('export const mitGebuchtenTeilen = NOOP');

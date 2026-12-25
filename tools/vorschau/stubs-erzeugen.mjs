@@ -124,7 +124,7 @@ const DATEN = {
   */
   zeitsitzungen: { timerSenden: "'queued'" },
   // Korrekturanträge (M06): eine Liste; als NOOP blieb die Zeiterfassung mit einer Fehlerseite stehen (09.11.2026).
-  zeitkorrekturen: { zeitkorrekturenLaden: '[]' },
+  zeitkorrekturen: { zeitkorrekturenLaden: '[]', zeitkorrekturLaden: 'null', korrekturBuchungLaden: 'null' },
   // Die Annahmeseite des Kunden (Paket 8): je `?annahme=…` ein Stand; als NOOP blieb sie beim Laden stehen.
   angebotAnnahme: { annahmeAnfrage: 'D.annahmeAntwort()' },
   // Der Stand des Baustellen-Threads (E64) ist ein Objekt; als NOOP stürzte die Baustellenakte ab (09.11.2026).
@@ -193,7 +193,7 @@ const DATEN = {
   termine: { listTermineImZeitraum: 'D.termine', listTermineDerBaustelle: 'D.termine', listTermineDesKunden: 'D.termine' },
   // Die Einsätze einer Baustelle sind geteilt (V10, 13.11.2026): als NOOP stürzte die Baustellenakte ab.
   // L9: die Markierungen im Kalender kommen als Zählung je Tag (Map), nicht als Liste.
-  assignments: { '*': 'D.einsaetze', einsaetzeDerBaustelle: '{ kommend: [], vorher: [] }', beobachteEinsatzTage: 'new Map<string, number>()' },
+  assignments: { '*': 'D.einsaetze', meinNaechsterArbeitstag: 'null', einsaetzeDerBaustelle: '{ kommend: [], vorher: [] }', beobachteEinsatzTage: 'new Map<string, number>()' },
   einsatzMaterial: { '*': 'D.ruestlisten', getEinsatzMaterial: 'D.ruestlisten[0]' },
   quotes: {
     '*': 'D.angebote', getQuote: 'D.angebote[0]', acceptQuote: "'B-2026-0042'",
@@ -222,7 +222,19 @@ const DATEN = {
   // Monatsabschluss (Z6): eine leere Liste — als NOOP blieben Zeiterfassung und Mitarbeiterübersicht weiß (15.11.2026).
   // Der Saldo der Zeiterfassung (N-D-2, D1-T4): ohne ihn stand „Dein Stammdatenblatt konnte nicht geladen werden“.
   // Der Gesamtsaldo je Person (Durchsicht 23.11.2026, Paket 19): als NOOP stand in jeder Zeile der Mitarbeiterübersicht „—“ und darunter „konnte nicht geladen werden“.
-  zeitkonto: { listMonatsabschluesse: '[]', zeitkontoSalden: 'new Map(D.benutzer.map((u: { uid: string }, i: number) => [u.uid, { saldoH: [12.5, -7.75, 0, 134.25, -0.5, 24][i % 6], hasConfig: true, daysWithoutEntry: 0 }]))', zeitkontoSaldo: '{ saldoH: 12.5, hasConfig: true, daysWithoutEntry: 0 }' },
+  zeitkonto: { listMonatsabschluesse: '[]', zeitkontoSalden: 'new Map(D.benutzer.map((u: { uid: string }, i: number) => [u.uid, { saldoH: [12.5, -7.75, 0, 134.25, -0.5, 24][i % 6], hasConfig: true, daysWithoutEntry: 0 }]))', zeitkontoSaldo: '{ saldoH: 12.5, hasConfig: true, daysWithoutEntry: 0 }',
+    /*
+      PAKET 21: was Monatsabschluss, Lohn-Datei, Austritt und Einstellungen
+      lesen. Als NOOP stand dort „konnte nicht geladen werden“, oder die Seite
+      stürzte beim Lesen von `undefined` ab.
+    */
+    zeitkontoMonate: '[]', zeitkontoFrueher: '[]', listZeitkontoBuchungen: '[]', monatStand: '[]', abschlussAenderungen: '[]',
+    zeitkontoMonatsende: 'new Map(D.benutzer.map((u: { uid: string }) => [u.uid, { saldoH: 12.5, ausbezahltMin: 0 }]))',
+    austrittFolgen: '{ buchungen: [], urlaub: [], krank: [], freistellungen: [], korrekturen: 0, einsaetze: { anzahl: 0, von: null, bis: null }, sitzung: null }',
+    wegzeitUmstellen: '{ buchungen: 12, personen: 4 }',
+  },
+  // Ohne Hinweise; das Umstellen des Urlaubsjahres sagt vorher seine Folge (Paket 21).
+  urlaubsanspruch: { listUrlaubHinweise: '[]', anspruchAnpassen: "'vorschau-neu'", urlaubHinweisNachtragen: 'true', urlaubsjahrUmstellen: "'umgestellt'" },
   // Freie Zeitfelder: ein leerer Feldsatz statt `undefined` (React Query verweigert `undefined`).
   zeitfelder: { feldsatzLaden: '{ fassung: null, definitionen: [] }' },
   // Vorgemerkte Buchungen ohne Netz (Z4): keine — als NOOP stürzte „Noch nicht gesendet“ ab (15.11.2026).
@@ -231,6 +243,9 @@ const DATEN = {
 
 /** Was sich nicht aus dem Namen ableiten laesst. */
 const FEST = {
+  // Die Buchung eines Nachtrags (Z-6) ist eine reine Umformung: als NOOP bekam die Maske ein Versprechen statt der Werte.
+  zeitkorrekturen: "import { zeileAlsObjekt } from '../../../src/lib/db/pg/felder';\n" +
+    "export const nachtragWerte = (a: { entwurf?: Record<string, unknown> }) => zeileAlsObjekt('time_entries', a.entwurf ?? {});\n",
   // Reicht die Liste durch (keine gebuchten Teile): als NOOP kam `undefined` zurück, und Urlaubsseite und Startseite stürzten ab (24.12.2026).
   vacations: 'export const mitGebuchtenTeilen = <T,>(urlaube: T) => A(urlaube);\n',
   /*
