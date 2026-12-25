@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { admin, BAUSTELLE, BETRIEB, CHEFIN, MONTEUR } from './aufbau';
-import { anmelden, keineFehlermeldung } from './helfer';
+import { anmelden, fensterSteht, keineFehlermeldung } from './helfer';
 
 /*
   EIN EINSATZ DER MANNSCHAFT ÖFFNET SEINE VORSCHAU (E98, Auftrag 18.11.2026):
@@ -55,6 +55,7 @@ test.describe('Startseite: ein Einsatz öffnet seine Vorschau', () => {
     await expect(fenster.getByRole('button', { name: 'Nächster Tag' })).toHaveCount(0);
     await expect(fenster.getByRole('link', { name: 'Baustelle öffnen' })).toBeVisible();
     // Ohne Schleier, an der Zeile: das Fenster liegt unter oder über ihr, nicht mitten im Bild.
+    await fensterSteht(fenster);
     const z = (await zeile(page).boundingBox())!;
     const f = (await fenster.boundingBox())!;
     expect(f.y >= z.y + z.height || f.y + f.height <= z.y).toBe(true);

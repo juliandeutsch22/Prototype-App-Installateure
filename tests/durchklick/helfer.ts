@@ -135,6 +135,21 @@ export async function zeitFormularOeffnen(page: Page): Promise<void> {
 }
 
 /**
+ * WARTET, BIS EIN FENSTER STEHT. Ein Blatt fährt von unten herein und ist für
+ * `toBeVisible` schon sichtbar, solange es noch ganz unter dem Rand liegt;
+ * `networkidle` wartet hier auf nichts mehr, es gilt je Seitenaufruf. Wer
+ * danach die Lage misst, misst auf einem beschäftigten Rechner die Fahrt statt
+ * das Fenster (25.12.2026: „Zeit buchen“ bei 1.214 px statt im Bild).
+ */
+export async function fensterSteht(fenster: Locator): Promise<void> {
+  await expect(fenster).toBeVisible();
+  await expect.poll(
+    () => fenster.evaluate((el) => el.getAnimations().filter((a) => a.playState !== 'finished').length),
+    { message: 'das Fenster fährt noch' },
+  ).toBe(0);
+}
+
+/**
  * EIN EINTRAG IM ⋯ EINES FENSTERS ODER EINER AKTE (U4, Durchsicht 15.11.2026).
  * Fenster tragen seit U4 eine Hauptaktion und höchstens eine zweite als
  * Knopf, alles Weitere und alles Unumkehrbare steht im ⋯ (`Fensteraktionen`).
