@@ -87,5 +87,8 @@ Gegenprobe heißt: dieselbe Prüfung gegen eine Kopie des Stands `052cede`, selb
 - Seitenprüfungen in Chromium 537, in WebKit 102 grün. Rot war eine Prüfung mit einem überholten Wähler
   (`zeileUndFlucht`, D1-A3): Ein Formular, das beim Drehen stehen bleibt, ist auch am Handy das Fenster und nicht mehr
   das Blatt. Der Abstand selbst war und ist 16 px; ohne ihn ist die Prüfung rot.
-- Durchklick gegen den örtlichen Stapel in Chromium und am Tablet: 126 grün, 2 übersprungen.
+- Durchklick gegen den örtlichen Stapel: Chromium und Tablet 164 grün, WebKit 66 grün. Zwei WebKit-Wege waren zuerst rot
+  (private Nachricht, Ziehen im Wochenplan): die Verbindung zum örtlichen Server brach ab, weil ein großer Messbestand
+  rund 25.000 Push-Aufrufe in dessen Warteschlange gelegt hatte (Kong: „worker_connections are not enough“). Nach dem
+  Räumen beide Dateien je zweimal auf Telefon und Tablet: 26 von 26 grün.
 - Rundgang unter der Inhaltsregel: 18 von 18 grün (vor dem Zusammenführen; die CI wiederholt ihn).
