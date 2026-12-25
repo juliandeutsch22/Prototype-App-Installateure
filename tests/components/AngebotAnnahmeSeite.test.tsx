@@ -253,8 +253,8 @@ describe('Die Seite des Annahme-Links', () => {
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
     expect(pdf.mock.calls[0][0]).toMatchObject({
       company: { name: 'Perl Installationen GmbH', addressLine: 'Werkstraße 1, 1100 Wien' },
-      quote: { quoteNumber: 'AN-2026-0042', totalBrutto: 3240 },
-      kunde: { name: 'Familie Huber', address: 'Hauptstraße 1, 2340 Mödling' },
+      // A-5: der Empfänger aus dem Schnappschuss, als Stand am Angebot.
+      quote: { quoteNumber: 'AN-2026-0042', totalBrutto: 3240, empfaengerStand: { name: 'Familie Huber', address: 'Hauptstraße 1, 2340 Mödling' } },
     });
   });
 });

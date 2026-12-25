@@ -766,6 +766,8 @@ export interface Quote {
   verworfenVonName?: string | null;
   /** Firmendaten beim Versand (`aussteller_staende`, seit 24.10.2026); ein Entwurf hat keine. Setzt nur die Datenbank. */
   ausstellerStand?: string;
+  /** Der Empfänger beim Versand (A-5); fehlt beim Entwurf und bei Angeboten von vorher. Setzt nur die Datenbank. */
+  empfaengerStand?: { name?: string | null; address?: string | null; vatId?: string | null } | null;
   /**
    * Wann der Status so gesetzt wurde — hält die Datenbank fest (17 G,
    * 12.10.2026). Ältere Angebote haben keinen Zeitpunkt.

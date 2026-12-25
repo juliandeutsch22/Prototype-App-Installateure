@@ -70,6 +70,33 @@ beforeEach(() => {
 });
 
 describe('Das Angebots-PDF', () => {
+  /*
+    A-5: der Empfänger. Gegenprobe: mit dem PDF von vorher stehen in den ersten
+    beiden Fällen Name und Anschrift von heute da — rot.
+  */
+  it('versendet: Name, Anschrift und UID vom Versand, nicht aus der heutigen Kundenakte (A-5)', async () => {
+    const s = await text({
+      quote: { ...angebot, empfaengerStand: { name: 'Anna Berger', address: 'Lindengasse 3, 1070 Wien', vatId: 'ATU11111111' } },
+      kunde: { name: 'Anna Huber', address: 'Neubau 9, 1100 Wien', vatId: 'ATU99999999' },
+    });
+    for (const drauf of ['Anna Berger', 'Lindengasse 3', 'ATU11111111']) expect(s).toContain(drauf);
+    for (const nicht of ['Anna Huber', 'Neubau 9', 'ATU99999999']) expect(s).not.toContain(nicht);
+  });
+
+  it('versendet vor dem Stand: der Name vom Angebot, die Anschrift bleibt die heutige (Altdaten)', async () => {
+    const s = await text({ kunde: { name: 'Gemeinde Neudorf-Süd', address: 'Rathausplatz 1, 2700 Wiener Neustadt' } });
+    expect(s).toContain('(Gemeinde Neudorf) Tj');
+    expect(s).not.toContain('Neudorf-S');
+    expect(s).toContain('Rathausplatz 1');
+  });
+
+  it('gleich geblieben: der Entwurf zeigt den Kunden von heute', async () => {
+    const s = await text({
+      quote: { ...angebot, status: 'Entwurf' }, kunde: { name: 'Marktgemeinde Neudorf', address: 'Neuer Platz 5, 2700 Wiener Neustadt', vatId: 'ATU22222222' },
+    });
+    for (const drauf of ['Marktgemeinde Neudorf', 'Neuer Platz 5', 'ATU22222222']) expect(s).toContain(drauf);
+  });
+
   it('nennt Nummer, Datum und Bindefrist', async () => {
     const s = await text();
     expect(s).toContain('(Angebot) Tj');
