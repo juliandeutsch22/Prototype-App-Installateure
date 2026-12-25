@@ -61,6 +61,11 @@ stehen nicht da. Der Support wird nicht gefragt.
   Angeboten (vier Linkprüfungen rot). Sie zeigt jetzt Beispiele für den Umfang und für „Angebote nachfassen“. Die App
   selbst war nicht betroffen.
 
+- **Die Seite „Handwerksscheine“ sprang beim Laden** (alt, erst jetzt gefunden): kamen die Scheine vor der Prüfung
+  „Stunden ohne Buchung“ und gab es noch keinen, rutschte alles um 240 px nach oben, je nach Reihenfolge der Antworten.
+  Stand, Prüfung und Liste erscheinen jetzt gemeinsam (`WorkSheetsListView.test.tsx`, ohne die Änderung 2 rot).
+  `ruhe.spec.ts` zählte denselben Sprung auf jeder weiteren Seite einmal mehr und misst ihn jetzt einmal.
+
 ## Gleich geblieben, je mit eigener Prüfung
 
 Abschluss ohne offenes Angebot und Termin; Speichern ohne Stand; verschiedene Angaben fragen nicht; Entwurf-PDF nimmt
@@ -69,7 +74,7 @@ Angebote unverändert.
 
 ## Leistungsbudget
 
-Vor dem ersten Bild 289,3 KB (Grenze 290), 257 Bausteine (260), `DashboardView` 130,7 KB in 65 Dateien (135 / 70).
+Vor dem ersten Bild 288,7 KB (Grenze 290), 258 Bausteine (260), `DashboardView` 131,7 KB in 66 Dateien (135 / 70).
 Nicht angehoben. Die Zählung für die Startseite liegt bei den Annahme-Links, weil die Startseite diese Datei schon lädt.
 
 ## Benannte Grenzen

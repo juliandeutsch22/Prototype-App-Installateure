@@ -307,14 +307,14 @@ describe('V11: Gruppen und gegenwärtige Werte', () => {
     const ziele = within(alle()).getAllByRole('link').map((l) => l.getAttribute('href')!.replace('/settings/', ''));
     const soll = unterseitenFuer('/settings', 'Administrator').map((s) => s.pfad).filter((p) => p !== 'uebersicht');
     expect([...ziele].sort()).toEqual([...soll].sort());
-    expect(within(alle()).getAllByRole('heading').map((h) => h.querySelector('.karte-achse-titel')?.textContent))
+    expect(within(alle()).getAllByRole('heading').map((h) => h.firstElementChild?.firstChild?.textContent))
       .toEqual(['Dein Konto', 'Dein Betrieb', 'Geld und Belege', 'Daten und Zugriff']);
   });
 
   it('eine Gruppe ohne Zeile für diese Rolle steht nicht da', () => {
     angemeldet = { ...angemeldet, role: 'Buchhaltung' };
     zeige();
-    expect(within(alle()).getAllByRole('heading').map((h) => h.querySelector('.karte-achse-titel')?.textContent))
+    expect(within(alle()).getAllByRole('heading').map((h) => h.firstElementChild?.firstChild?.textContent))
       .toEqual(['Dein Konto', 'Geld und Belege']);
   });
 

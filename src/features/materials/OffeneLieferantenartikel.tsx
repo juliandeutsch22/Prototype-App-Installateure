@@ -198,13 +198,13 @@ export default function OffeneLieferantenartikel() {
               <dt className="text-ink-muted">Großhändler</dt>
               <dd>{offen.lieferant}</dd>
               <dt className="text-ink-muted">Nummer</dt>
-              <dd className="font-mono">{offen.lieferantenNr}</dd>
+              <dd className="tabular-nums">{offen.lieferantenNr}</dd>
               <dt className="text-ink-muted">Einheit</dt>
               <dd>{offen.einheit ?? '—'}</dd>
               {offen.ean && (
                 <>
                   <dt className="text-ink-muted">EAN</dt>
-                  <dd className="font-mono">{offen.ean}</dd>
+                  <dd className="tabular-nums">{offen.ean}</dd>
                 </>
               )}
               {offen.zuordnung === 'geloest' && (

@@ -1152,7 +1152,7 @@ describe('Baustellenliste in der Linie „Lot“', () => {
     zeige();
     await screen.findByText('L-002');
     const titel = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    // Die Zahl steht im Achskreis vor dem Titel (Planlinie B5).
+    // Die Zahl steht als Zahl der Gruppe.
     // V11: die aktiven heißen nach dem, was sie brauchen — hier fehlt die Projektleitung.
     expect(titel).toEqual(['1 Braucht dich', '1 Pausiert']);
     expect(screen.queryByText('L-003')).toBeNull();

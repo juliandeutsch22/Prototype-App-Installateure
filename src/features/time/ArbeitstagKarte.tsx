@@ -206,7 +206,7 @@ export default function ArbeitstagKarte({ vorschlag, aufStart = false, handZeit 
           )}
           <div className="arbeitstag-unten">
             {pause ? (
-              <span className="arbeitstag-neben">Arbeit bisher <span className="font-mono">{dauerText(dauer.arbeitMs, false)}</span> h</span>
+              <span className="arbeitstag-neben">Arbeit bisher <span className="tabular-nums">{dauerText(dauer.arbeitMs, false)}</span> h</span>
             ) : (
               <button
                 type="button"

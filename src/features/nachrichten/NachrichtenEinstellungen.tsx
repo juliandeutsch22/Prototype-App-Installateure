@@ -179,9 +179,9 @@ export default function NachrichtenEinstellungen() {
           <div className="space-y-4">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-fliess">
               <dt className="text-ink-muted">Von</dt><dd>{offen.vonName}</dd>
-              <dt className="text-ink-muted">Gesendet</dt><dd className="font-mono">{zeitText(offen.gesendetAm)}</dd>
+              <dt className="text-ink-muted">Gesendet</dt><dd className="tabular-nums">{zeitText(offen.gesendetAm)}</dd>
               <dt className="text-ink-muted">Gemeldet von</dt><dd>{offen.gemeldetVonName}</dd>
-              <dt className="text-ink-muted">Gemeldet</dt><dd className="font-mono">{zeitText(offen.gemeldetAm)}</dd>
+              <dt className="text-ink-muted">Gemeldet</dt><dd className="tabular-nums">{zeitText(offen.gemeldetAm)}</dd>
               <dt className="text-ink-muted">Gespräch</dt><dd>{ART_TEXT[offen.kanalArt]}</dd>
             </dl>
             {offen.textKopie && (
@@ -195,7 +195,7 @@ export default function NachrichtenEinstellungen() {
                     return <a key={a.pfad} href={url} target="_blank" rel="noreferrer"><img src={url} alt={a.name} className="nachricht-bild" /></a>;
                   }
                   return url
-                    ? <a key={a.pfad} href={url} target="_blank" rel="noreferrer" className="nachricht-datei">{a.name} <span className="font-mono text-xs text-ink-muted">{groesseText(a.bytes)}</span></a>
+                    ? <a key={a.pfad} href={url} target="_blank" rel="noreferrer" className="nachricht-datei">{a.name} <span className="tabular-nums text-xs text-ink-muted">{groesseText(a.bytes)}</span></a>
                     : <span key={a.pfad} className="nachricht-datei">{a.name}</span>;
                 })}
               </div>

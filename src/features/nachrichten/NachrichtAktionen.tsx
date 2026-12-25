@@ -180,7 +180,7 @@ export default function NachrichtAktionen({
         {n && (
           <div className="space-y-4">
             <p className="text-meta text-ink-muted">
-              {n.eigene ? 'Du' : n.vonName} · <span className="font-mono">{zeitText(n.gesendetAm)}</span>
+              {n.eigene ? 'Du' : n.vonName} · <span className="tabular-nums">{zeitText(n.gesendetAm)}</span>
             </p>
 
             {schritt === 'reaktionen' && werListe}

@@ -26,7 +26,7 @@ import { rollSchritt } from './mitrollen';
   `data-ziel-person`); sie trägt beim Darüberziehen `data-ziel-aktiv`.
 
   ABLEGEN MIT EINRASTEN (V10, 13.11.2026): beim Loslassen gleitet der
-  Schatten in der Stufe „bestätigt“ (`--motion-bestaetigt`, etwa 180 ms) in
+  Schatten in der Stufe „bestätigt“ (`--motion-bestaetigt`, etwa 260 ms) in
   die Zielzelle und verschwindet — so sieht man, wohin der Einsatz ging. Die
   Planungsaktion läuft sofort, nicht erst nach dem Flug; ob der Server sie
   annimmt, sagt die Meldung. Bei reduzierter Bewegung kein Flug.

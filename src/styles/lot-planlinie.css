@@ -4,8 +4,7 @@
  * Senklot spricht die Sprache einer Planzeichnung — nicht durch Bilder neben
  * den Daten, sondern durch die Form der Bedienelemente selbst. Jeder Baustein
  * hier ERSETZT ein Element, das es schon gab: der Plankopf den Seitenkopf mit
- * Kennzahlzeile, das Statuszeichen den farbigen Punkt, der Achskreis den
- * Gruppentitel, die Stückliste den grauen Tabellenkopf. Zusätzlich auf die
+ * Kennzahlzeile, das Statuszeichen den farbigen Punkt, die Stückliste den grauen Tabellenkopf. Zusätzlich auf die
  * Seite kommt nichts.
  *
  * Zwei Strichstärken: 1 px Hilfslinie (`--border-strong`), 1,5 px Kontur
@@ -35,18 +34,17 @@
   --zeichen-storniert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Ccircle cx='7' cy='7' r='5' fill='none' stroke='black' stroke-width='1.3'/%3E%3Cpath d='M3.6 10.4 L10.4 3.6' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E");
 }
 @layer components {
-  /* ── Gemessenes in Mono (B12) ─────────────────────────────────────────── */
+  /* ── Gemessenes (B12) ─────────────────────────────────────────────────── */
   /*
-    NUMMERN, BETRÄGE, STUNDEN, MENGEN in IBM Plex Mono mit gleich breiten
-    Ziffern: untereinander stehen sie wie in einer Stückliste, und eine
-    Nummer liest sich als Nummer, nicht als Wort.
+    NUMMERN, BETRÄGE, STUNDEN, MENGEN mit gleich breiten Ziffern: untereinander
+    stehen sie wie in einer Stückliste. Seit E103 in der Textschrift.
   */
-  .mono { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+  .mono { font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 
   /* ── B1 Plankopf mit Schriftfeld und Lineal ───────────────────────────── */
   .plankopf { display: flex; flex-direction: column; min-width: 0; }
   /* Der Kopf schreibt in die Zellen des Rasters (E33): Ortszeile 24, Titel 48, Untertitel 24 px. */
-  .seitenkopf-ort { font-size: var(--groesse-klein); line-height: 1.5rem; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); margin-bottom: 0; }
+  .seitenkopf-ort { font-size: var(--groesse-begleit); line-height: 1.5rem; font-weight: 400; color: var(--text-muted); margin-bottom: 0; }
   /* V10: der Seitentitel redaktionell in Source Serif 4, regulär — Gewicht trägt die Größe, nicht die Strichstärke. */
   .seitenkopf h1 { font-family: var(--schrift-titel); font-size: 1.5rem; line-height: 3rem; font-weight: 400; letter-spacing: -0.005em; color: var(--ink-deep); }
   /* Feste Zeilenhöhe: die Knöpfe rechts sind genau eine Titelzeile hoch (index.css, E31). */
@@ -135,8 +133,8 @@
   */
   .schriftfeld .lage-eintrag { display: flex; flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: 0; height: 100%; min-height: 0; padding: 0.75rem 1.5rem; }
   .schriftfeld :is(a, button).lage-eintrag:hover { background: var(--surface-2); }
-  .schriftfeld .lage-name { font-size: var(--groesse-klein); line-height: 1.5rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .schriftfeld .lage-wert { font-family: var(--schrift-mono); font-size: 1.0625rem; line-height: 1.5rem; font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
+  .schriftfeld .lage-name { font-size: var(--groesse-klein); line-height: 1.5rem; font-weight: 400; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .schriftfeld .lage-wert { font-family: var(--schrift-zahl); font-size: 1.0625rem; line-height: 1.5rem; font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
   /* Ein Wort bricht um, statt über die Feldlinie ins Nachbarfeld zu laufen (Auftrag 03.11.2026). */
   .schriftfeld .lage-wert-wort { font-family: inherit; white-space: normal; overflow-wrap: anywhere; }
   .schriftfeld .lage-wert-rot { color: var(--danger); }
@@ -164,8 +162,6 @@
     .schriftfeld .lage-punkt { flex-basis: 33%; box-shadow: 0 -1px 0 var(--border); }
     .schriftfeld .lage-zeile[data-felder='4'] > .lage-punkt { flex-basis: 50%; }
     .schriftfeld .lage-eintrag { padding: 0.75rem; }
-    /* Die Dachzeile in 12 px (E97, vorher 10,5) braucht hier weniger Sperrung: mit 0,1 em fehlten „Bezahlt im November“ 11 px. */
-    .schriftfeld .lage-name { letter-spacing: 0.04em; }
   }
   /*
     AM HANDY EINE RUHIGE LISTE STATT DES SCHRIFTFELDS (D1, E86; Auftrag
@@ -188,7 +184,7 @@
     /* Die Trennlinie trägt nur, was nach einer sichtbaren Zeile kommt — über der ersten liegt die Kante des Blatts. */
     .schriftfeld .lage-punkt:not(.lage-punkt-null, .lage-punkt-laedt, .lage-punkt-breit) ~ .lage-punkt { border-top: 1px solid var(--border); }
     .schriftfeld .lage-eintrag { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; height: auto; min-height: 3rem; padding: 0.75rem 1rem; }
-    .schriftfeld .lage-name { grid-column: 1; font-size: var(--groesse-inhalt); line-height: 1.5rem; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--text); white-space: normal; overflow: visible; }
+    .schriftfeld .lage-name { grid-column: 1; font-size: var(--groesse-inhalt); line-height: 1.5rem; font-weight: 400; color: var(--text); white-space: normal; overflow: visible; }
     .schriftfeld .lage-wert { grid-column: 2; grid-row: 1 / span 2; justify-self: end; text-align: right; font-size: var(--groesse-inhalt); font-weight: 500; }
     .schriftfeld .lage-zusatz { grid-column: 1; font-size: var(--groesse-begleit); line-height: 1.25rem; }
     /* Mit Zusatz zwei Textzeilen: eine Drittelzelle weniger Polster, damit die Zeile nicht über 60 px wächst — wie eine Untertitelzelle am iPhone. */
@@ -206,7 +202,7 @@
   }
 
   /* Der kleine Plankopf eines Seitenfensters: Titel 20 px, Stempel daneben, ohne Skizze und Lineal. */
-  .fenster-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.625rem; font-size: 1.25rem; line-height: 1.5rem; font-weight: 500; }
+  .fenster-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.625rem; }
 
   /* ── B2 Maßlinie ──────────────────────────────────────────────────────── */
   /*
@@ -215,7 +211,7 @@
     Was darüber geht, läuft rot über die Soll-Marke hinaus bis an eine eigene
     Endmarke. Die Lage kommt aus der Komponente (`left`, `width` in Prozent).
   */
-  .masslinie { display: block; position: relative; min-width: 7.5rem; height: 2.75rem; font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; color: var(--text); }
+  .masslinie { display: block; position: relative; min-width: 7.5rem; height: 2.75rem; font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; color: var(--text); }
   .masslinie-schmal { height: 2rem; }
   .masslinie-grund { position: absolute; left: 0; right: 0; top: 1.375rem; height: 1px; background: var(--border-strong); }
   .masslinie-schmal .masslinie-grund { top: 0.875rem; }
@@ -243,7 +239,7 @@
   .masslinie-schmal .masslinie-plus-darunter { top: 2.1875rem; }
   /* Eine Maßlinie mit Beschriftung links (Akte): Name, dann die Linie. */
   .masslinie-zeile { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); align-items: start; gap: 0.5rem 1.5rem; padding: 0.5rem 0; }
-  .masslinie-name { padding-top: 0.875rem; font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); }
+  .masslinie-name { padding-top: 0.875rem; font-size: var(--groesse-klein); line-height: 1rem; font-weight: 400; color: var(--text-muted); }
   /*
     BIS ZUM SCHREIBTISCH STEHT DER NAME ÜBER DER LINIE (E99; vorher nur am
     Handy). Am Tablet ließ die Spalte neben der Akte der Linie nach dem Namen
@@ -317,7 +313,7 @@
     tragen eine Linie bis zum Rand wie die Achsen im Plan.
   */
   .navi-punkt-aktiv { background: var(--navi-tief); font-weight: 500; }
-  .navi-punkt-aktiv:hover { color: #ffffff; }
+  .navi-punkt-aktiv:hover { color: var(--navi-stark); }
   /*
     EIN LOT AM SEIL FÜR DIE GANZE LEISTE (Auftrag 03.11.2026, E38). Der Haken
     sitzt auf der Höhe von „Start“ (E39), das Seil links neben den Punkten,
@@ -336,7 +332,7 @@
   .navi-aufhaengung, .navi-seil, .navi-blei { position: absolute; top: 0; pointer-events: none; z-index: 1; }
   .navi-aufhaengung { left: 2px; width: 5px; height: 1px; margin-top: -1px; background: var(--navi-text); }
   .navi-seil { left: 4px; width: 1px; height: 1px; background: var(--navi-text); transform-origin: 0 0; transform: scaleY(0); }
-  .navi-blei { left: 0; width: 9px; height: 14px; background: #ffffff; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' viewBox='0 0 9 14'%3E%3Cpath d='M3.925 0H5.075A1.05 1.05 0 0 1 5.075 2.1H3.925A1.05 1.05 0 0 1 3.925 0Z M0.3 4.77C0.3 3.79 0.98 3 1.82 3H7.18C8.02 3 8.7 3.79 8.7 4.77C8.7 6.5 7.68 9.26 5.52 13.35C5.08 14.18 3.92 14.18 3.48 13.35C1.32 9.26 0.3 6.5 0.3 4.77Z' fill='black'/%3E%3C/svg%3E") no-repeat center / 9px 14px; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' viewBox='0 0 9 14'%3E%3Cpath d='M3.925 0H5.075A1.05 1.05 0 0 1 5.075 2.1H3.925A1.05 1.05 0 0 1 3.925 0Z M0.3 4.77C0.3 3.79 0.98 3 1.82 3H7.18C8.02 3 8.7 3.79 8.7 4.77C8.7 6.5 7.68 9.26 5.52 13.35C5.08 14.18 3.92 14.18 3.48 13.35C1.32 9.26 0.3 6.5 0.3 4.77Z' fill='black'/%3E%3C/svg%3E") no-repeat center / 9px 14px; }
+  .navi-blei { left: 0; width: 9px; height: 14px; background: var(--navi-stark); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' viewBox='0 0 9 14'%3E%3Cpath d='M3.925 0H5.075A1.05 1.05 0 0 1 5.075 2.1H3.925A1.05 1.05 0 0 1 3.925 0Z M0.3 4.77C0.3 3.79 0.98 3 1.82 3H7.18C8.02 3 8.7 3.79 8.7 4.77C8.7 6.5 7.68 9.26 5.52 13.35C5.08 14.18 3.92 14.18 3.48 13.35C1.32 9.26 0.3 6.5 0.3 4.77Z' fill='black'/%3E%3C/svg%3E") no-repeat center / 9px 14px; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' viewBox='0 0 9 14'%3E%3Cpath d='M3.925 0H5.075A1.05 1.05 0 0 1 5.075 2.1H3.925A1.05 1.05 0 0 1 3.925 0Z M0.3 4.77C0.3 3.79 0.98 3 1.82 3H7.18C8.02 3 8.7 3.79 8.7 4.77C8.7 6.5 7.68 9.26 5.52 13.35C5.08 14.18 3.92 14.18 3.48 13.35C1.32 9.26 0.3 6.5 0.3 4.77Z' fill='black'/%3E%3C/svg%3E") no-repeat center / 9px 14px; }
   /* Ohne aktiven Punkt bleibt nur der Haken — am Haken sähe „Start“ sonst aktiv aus. */
   .navi-blei { transition: opacity 150ms ease; }
   .navi-blei[data-ohne-ziel] { opacity: 0; }
@@ -349,7 +345,7 @@
   .navi .navi-symbol { width: 1.25rem; height: 1.25rem; }
   @media (min-width: 1200px) {
     .navi .navi-symbol { width: 1rem; height: 1rem; }
-    .navi-gruppe { display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0.625rem 0.375rem; font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 400; color: var(--navi-gruppe); }
+    .navi-gruppe { display: flex; align-items: center; gap: 0.5rem; margin: 1rem 0.625rem 0.375rem; font-size: var(--groesse-klein); line-height: 1rem; font-weight: 400; color: var(--navi-gruppe); }
     .navi-gruppe::after { content: ''; flex: 1; height: 1px; background: var(--navi-linie); }
   }
   /* Unten am Handy: das Lot über dem aktiven Symbol statt einer Einfärbung der Fläche. */
@@ -360,30 +356,25 @@
   .unten-gleiter .unten-lot::before, .unten-punkt-aktiv .unten-lot::before { content: ''; position: absolute; left: 2.5px; top: 0; width: 1px; height: 0.25rem; background: currentColor; }
   .unten-gleiter .unten-lot::after, .unten-punkt-aktiv .unten-lot::after { content: ''; position: absolute; left: 0; top: 0.25rem; width: 6px; height: 9px; background: currentColor; -webkit-mask: var(--blei-form) center / contain no-repeat; mask: var(--blei-form) center / contain no-repeat; }
 
-  /* ── B5 Gruppenkopf mit Achskreis ─────────────────────────────────────── */
-  /*
-    STATT „Dringend · 2“ die Zahl im Achskreis, daneben der Titel und
-    eine Achslinie bis zum Rand — wie die Achsen in einem Grundriss.
-  */
+  /* ── B5 Gruppenkopf: der Name, dahinter leise die Zahl (E103) ─────────── */
   .abschnitt { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1rem 1rem 0.5rem; border-top: 0; background: none; }
   /*
     DIE STUFE „GRUPPE“, AN EINER STELLE (`--titel-gruppe`, index.css). Sechs
     Abschriften derselben Werte standen in vier Dateien; jede Gruppe nimmt sie
     jetzt von hier — in Listen, auf der Startseite und auf den Achsen der Pläne.
   */
-  :is(.abschnitt h2, .abschnitt h3, .abschnitt-kopf, .start-seite .start-abschnitt, .planung-gruppe, .mo-gruppe, .tl-achse) { font-size: var(--titel-gruppe); line-height: 1.375rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
-  .abschnitt h2, .abschnitt h3 { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
-  .abschnitt-linie { flex: 1; min-width: 1rem; height: 1px; background: var(--border-strong); }
-  .abschnitt-kopf { display: flex; align-items: center; gap: 0.625rem; }
-  .achskreis { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 1.375rem; height: 1.375rem; padding: 0 0.25rem; border: 1px solid var(--accent-deep); border-radius: 999px; font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
-  .abschnitt .anzahl-text { letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--text-muted); }
+  :is(.abschnitt h2, .abschnitt h3, .abschnitt-kopf, .start-seite .start-abschnitt, .planung-gruppe, .mo-gruppe, .tl-achse) { font-size: var(--titel-gruppe); line-height: 1.375rem; font-weight: var(--gewicht-titel); color: var(--text-muted); }
+  .abschnitt h2, .abschnitt h3 { display: flex; align-items: baseline; gap: 0.375rem; min-width: 0; }
+  .abschnitt-kopf { display: flex; flex: 1; align-items: baseline; gap: 0.375rem; }
+  .gruppe-zahl { order: 1; flex: none; font-weight: 400; color: var(--text-placeholder); font-variant-numeric: tabular-nums; }
+  .abschnitt .anzahl-text { font-weight: 400; color: var(--text-muted); }
 
   /* ── B6 Stückliste ────────────────────────────────────────────────────── */
-  /* Der Kopf zwischen zwei Linien statt auf grauer Fläche; Zahlen in Mono, rechtsbündig. */
-  .tabelle th { text-align: left; padding-left: 1rem; padding-right: 1rem; white-space: nowrap; font-size: var(--groesse-klein); line-height: 1rem; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 400; color: var(--text-muted); background: none; border-top: 1px solid var(--accent-deep); border-bottom: 1px solid var(--border-strong); padding-top: 0.75rem; padding-bottom: 0.75rem; }
-  .tabelle td.r, .tabelle td.zahl { font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; }
+  /* Der Kopf zwischen zwei Linien statt auf grauer Fläche; Zahlen rechtsbündig, gleich breit. */
+  .tabelle th { text-align: left; padding-left: 1rem; padding-right: 1rem; white-space: nowrap; font-size: var(--groesse-klein); line-height: 1rem; font-weight: 400; color: var(--text-muted); background: none; border-top: 1px solid var(--accent-deep); border-bottom: 1px solid var(--border-strong); padding-top: 0.75rem; padding-bottom: 0.75rem; }
+  .tabelle td.r, .tabelle td.zahl { font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; }
   /* 4 rem: der Kopf „POS“ in 12 px (E97, vorher 10,5) braucht mit dem Polster mehr als 3,5. */
-  .tabelle td.pos { font-family: var(--schrift-mono); color: var(--text-muted); width: 4rem; }
+  .tabelle td.pos { font-family: var(--schrift-zahl); color: var(--text-muted); width: 4rem; }
   /* Die Summe über einer Doppellinie wie im Plan. */
   .tabelle .summe td { border-bottom: 0; font-weight: 500; }
   .tabelle .summe td.r, .tabelle .summe td.zahl { border-top: 3px double var(--accent-deep); }
@@ -402,7 +393,7 @@
   .hinweislinie-strich { flex: none; width: 2.25rem; height: 1.25rem; color: inherit; }
 
   /* ── B10 Nummernstempel ───────────────────────────────────────────────── */
-  .stempel { display: inline-block; flex: none; padding: 0.0625rem 0.375rem; border: 1px solid var(--border-strong); font-family: var(--schrift-mono); font-size: var(--groesse-klein); line-height: 1.125rem; letter-spacing: 0.04em; font-weight: 400; color: var(--text); white-space: nowrap; vertical-align: middle; font-variant-numeric: tabular-nums; }
+  .stempel { display: inline-block; flex: none; padding: 0.0625rem 0.375rem; border: 1px solid var(--border-strong); font-family: var(--schrift-zahl); font-size: var(--groesse-klein); line-height: 1.125rem; font-weight: 400; color: var(--text); white-space: nowrap; vertical-align: middle; font-variant-numeric: tabular-nums; }
   .stempel-breit { font-size: var(--groesse-klein); line-height: 1.375rem; padding: 0.0625rem 0.5rem; }
 
   /* ── B11 Schraffur, Einsatzbalken, Maßkette ───────────────────────────── */
@@ -410,7 +401,7 @@
   .schraffur { background-color: var(--bg); background-image: repeating-linear-gradient(135deg, var(--border-strong) 0, var(--border-strong) 1px, var(--bg) 1px, var(--bg) 6px); border: 1px solid var(--border-strong); color: var(--text-muted); }
   /* Der Einsatz als volle Petrol-Fläche (E33, Variante B) — wie in Woche und Monat. */
   .einsatzbalken { background: var(--petrol); color: var(--auf-petrol); }
-  .masskette { position: relative; height: 2.75rem; margin-top: 0.5rem; font-family: var(--schrift-mono); font-variant-numeric: tabular-nums; }
+  .masskette { position: relative; height: 2.75rem; margin-top: 0.5rem; font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; }
   .masskette-grund { position: absolute; left: 0; right: 0; top: 1.25rem; height: 1px; background: var(--accent-deep); }
   .masskette-teil { position: absolute; top: 0; height: 1.25rem; font-size: var(--groesse-klein); line-height: 1rem; text-align: center; color: var(--text); white-space: nowrap; }
   .masskette-pause { position: absolute; top: 1rem; height: 0.5625rem; border: 1px solid var(--border-strong); background-color: var(--bg); background-image: repeating-linear-gradient(135deg, var(--border-strong) 0, var(--border-strong) 1px, var(--bg) 1px, var(--bg) 4px); }

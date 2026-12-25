@@ -136,7 +136,7 @@ export default function MusterView() {
             </div>
           ))}
         </div>
-        {/* V10: Serife nur für größere Titel, regulär; Bedienung in DM Sans; Gemessenes in Plex Mono. */}
+        {/* V10: Serife für Seiten- und Blatttitel, regulär; Bedienung und Zahlen in DM Sans; Zeichenfolgen in Plex Mono. */}
         <p className="mt-4 font-titel text-3xl font-normal text-ink-deep">Seitentitel in Source Serif 4</p>
         <p className="font-titel text-xl font-normal text-ink-deep">Bereichstitel</p>
         <p className="text-fliess">Fließtext und Bedienung in DM Sans</p>

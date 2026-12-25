@@ -1,4 +1,6 @@
-import { DAUER, EASE, kannBewegen } from './bewegung';
+import { DAUER, bewegen, kannBewegen } from './bewegung';
+import { auswahlInhalt } from './auswahlInhalt';
+import { seitenwechselRuhe } from './seitenRuhe';
 
 /**
  * DIE UNTERLINIE GLEITET ZUM GEWÄHLTEN REITER (Plan 15.11.2026, B5).
@@ -12,18 +14,21 @@ import { DAUER, EASE, kannBewegen } from './bewegung';
  * FÜR ALLE LEISTEN AN EINER STELLE: ein Beobachter über der App (`Layout`)
  * merkt, wenn in einer Leiste die Markierung wandert — `aria-current`
  * (Unterreiter), `aria-selected` (Reiter der Akten, `role="tab"`) oder die
- * Klasse `segment-an` (Ansichten und Filter). Keine Leiste muss dafür
- * etwas wissen.
+ * Klasse `segment-an` (Ansichten und Filter), `tagwahl-tag-an` (Tage im
+ * Wochenplan am Handy). Keine Leiste muss dafür etwas wissen.
  *
  * DER ENDZUSTAND BLEIBT DER ALTE. Die Kante gehört weiter dem Reiter; der
  * Strich liegt nur für die Dauer der Bewegung darüber (stumm, ohne
  * Klickfläche) und wird danach entfernt. Bei „Bewegung reduzieren“ entsteht
  * er gar nicht: die Kante wechselt sofort, wie bisher. Bewegt wird nur mit
  * `transform`.
+ *
+ * MITTEN IN DER FAHRT EIN NEUER TIPP (25.12.2026): der Strich fährt von dort
+ * weiter, wo er gerade steht, statt an den vorigen Reiter zurückzuspringen.
  */
 
-export const LEISTE_SELEKTOR = '.reiterleiste, .segment, .akten-bereiche, [role="tablist"]';
-const AKTIV = '[aria-current="page"], [aria-selected="true"], .segment-an';
+export const LEISTE_SELEKTOR = '.reiterleiste, .segment, .tagwahl, .akten-bereiche, [role="tablist"]';
+const AKTIV = '[aria-current="page"], [aria-selected="true"], .segment-an, .tagwahl-tag-an';
 
 function leisteVon(el: Element): HTMLElement | null {
   return el.parentElement?.closest<HTMLElement>(LEISTE_SELEKTOR) ?? null;
@@ -32,44 +37,81 @@ function leisteVon(el: Element): HTMLElement | null {
 /** War das Element vor der Änderung markiert? Aus dem alten Wert des geänderten Attributs. */
 function warAktiv(e: MutationRecord): boolean {
   const alt = e.oldValue ?? '';
-  if (e.attributeName === 'class') return /(^|\s)segment-an(\s|$)/.test(alt);
+  if (e.attributeName === 'class') return /(^|\s)(segment|tagwahl-tag)-an(\s|$)/.test(alt);
   if (e.attributeName === 'aria-current') return alt === 'page';
   return alt === 'true';
 }
 
+type Stelle = { left: number; width: number; bottom: number };
 type Lage = { links: number; breite: number; unten: number };
 
 /** Lage eines Rechtecks in der Leiste (die Leiste ist Bezugsrahmen, `lot-bewegung.css`). */
-function lageIn(r: { left: number; width: number; bottom: number }, leiste: HTMLElement): Lage {
+function lageIn(r: Stelle, leiste: HTMLElement): Lage {
   const l = leiste.getBoundingClientRect();
   return { links: r.left - l.left + leiste.scrollLeft - leiste.clientLeft, breite: r.width, unten: r.bottom - l.top + leiste.scrollTop - leiste.clientTop };
 }
 
-/** Woran man dieselbe Leiste auf der nächsten Seite erkennt: ihre Reiter, in Reihenfolge. */
+/**
+ * Woran man dieselbe Leiste auf der nächsten Seite erkennt: die Wörter ihrer
+ * Reiter, in Reihenfolge. Ohne die Zähler daneben: ändert sich „Anforderungen 2“
+ * beim Wechsel auf 1, ist es immer noch dieselbe Leiste.
+ */
 function kennung(leiste: HTMLElement): string {
-  return [...leiste.children].filter((k) => !k.hasAttribute('data-unterlinie')).map((k) => k.textContent?.trim() ?? '').join('|');
+  return [...leiste.children].filter((k) => !k.hasAttribute('data-unterlinie'))
+    .map((k) => [...k.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)?.textContent?.trim() ?? '').join('|');
 }
 
 /** Luft zwischen dem Rahmen des Segments und der Fläche der Auswahl (`.segment-an::before`). */
 const SEGMENT_LUFT = 3;
 
-function gleiten(leiste: HTMLElement, von: HTMLElement | DOMRect, zu: HTMLElement): void {
+/** Leisten, deren Auswahl eine Fläche ist: wie viel Luft sie zum Rand des Felds lässt. */
+function flaechenLuft(leiste: HTMLElement): number | null {
+  return leiste.classList.contains('segment') ? SEGMENT_LUFT : leiste.classList.contains('tagwahl') ? 0 : null;
+}
+
+/** Der letzte Tipp auf eine Leiste: welche es war und wo ihre Markierung zu sehen war. */
+let gemerkt: { leiste: HTMLElement; kennung: string; platz: number; lage: Stelle; bis: number } | null = null;
+
+/**
+ * Dieselbe Leiste, neu gezeichnet: die eben angetippte, wie sie in `ab` steht.
+ * Mit einer Seite kommen oft zwei (die Reiter im Kopf, darunter ein Filter).
+ */
+export function wiederkehrendeLeiste(ab: HTMLElement): HTMLElement | null {
+  if (!gemerkt || performance.now() > gemerkt.bis) return null;
+  const { kennung: gesucht } = gemerkt;
+  return [ab, ...ab.querySelectorAll<HTMLElement>(LEISTE_SELEKTOR)].find((l) => l.matches(LEISTE_SELEKTOR) && kennung(l) === gesucht) ?? null;
+}
+
+/** Was in einer Leiste gerade fährt — damit ein neuer Tipp von dort weitergeht. */
+const laufend = new WeakMap<HTMLElement, () => void>();
+
+/** Wo die Markierung gerade zu SEHEN ist: am fahrenden Strich, sonst am gewählten Reiter. */
+function sichtbareStelle(leiste: HTMLElement, aktiv: HTMLElement): Stelle {
+  const strich = leiste.querySelector(':scope > [data-unterlinie]');
+  if (!strich) return aktiv.getBoundingClientRect();
+  const r = strich.getBoundingClientRect();
+  const luft = flaechenLuft(leiste) ?? 0;
+  return { left: r.left - luft, width: r.width + 2 * luft, bottom: r.bottom + luft };
+}
+
+function gleiten(leiste: HTMLElement, von: Stelle, zu: HTMLElement, alt: HTMLElement | null = null): void {
+  laufend.get(leiste)?.();
   const s = getComputedStyle(zu);
-  const flaeche = leiste.classList.contains('segment');
+  const luft = flaechenLuft(leiste);
   const dicke = parseFloat(s.borderBottomWidth) || 0;
-  if (!dicke && !flaeche) return;
-  const a = lageIn(von instanceof HTMLElement ? von.getBoundingClientRect() : von, leiste);
+  if (!dicke && luft === null) return;
+  const a = lageIn(von, leiste);
   const b = lageIn(zu.getBoundingClientRect(), leiste);
-  if (!b.breite || !a.breite) return;
+  if (!b.breite || !a.breite || (Math.abs(a.links - b.links) < 0.5 && Math.abs(a.breite - b.breite) < 0.5)) return;
   const strich = document.createElement('span');
   strich.setAttribute('data-unterlinie', '');
   strich.setAttribute('aria-hidden', 'true');
-  if (flaeche) {
+  if (luft !== null) {
     const hoehe = zu.getBoundingClientRect().height;
-    strich.className = 'segment-gleiter';
+    strich.className = luft ? 'segment-gleiter' : 'tagwahl-gleiter';
     Object.assign(strich.style, {
-      left: `${b.links + SEGMENT_LUFT}px`, top: `${b.unten - hoehe + SEGMENT_LUFT}px`,
-      width: `${b.breite - 2 * SEGMENT_LUFT}px`, height: `${hoehe - 2 * SEGMENT_LUFT}px`,
+      left: `${b.links + luft}px`, top: `${b.unten - hoehe + luft}px`,
+      width: `${b.breite - 2 * luft}px`, height: `${hoehe - 2 * luft}px`,
     });
   } else Object.assign(strich.style, {
     position: 'absolute', left: `${b.links}px`, top: `${b.unten - dicke}px`, width: `${b.breite}px`, height: `${dicke}px`,
@@ -77,21 +119,35 @@ function gleiten(leiste: HTMLElement, von: HTMLElement | DOMRect, zu: HTMLElemen
   });
   leiste.append(strich);
   // Der alte Reiter zeigt seine Kante nicht mehr, der neue noch nicht: es gibt genau einen Strich.
-  const alt = von instanceof HTMLElement ? von : null;
   alt?.setAttribute('data-unterlinie-weg', '');
   zu.setAttribute('data-unterlinie-weg', '');
-  const fahrt = strich.animate(
+  const fahrt = bewegen(
+    strich,
     [{ transform: `translateX(${a.links - b.links}px) scaleX(${a.breite / b.breite})` }, { transform: 'none' }],
-    { duration: DAUER.zustand, easing: EASE, fill: 'forwards' },
+    { fill: 'forwards' },
   );
-  const fertig = () => {
+  const zeigen = () => {
     alt?.removeAttribute('data-unterlinie-weg');
     zu.removeAttribute('data-unterlinie-weg');
-    // Die Kante des Reiters blendet mit ihrem eigenen Übergang ein; solange deckt der Strich sie genau.
-    setTimeout(() => strich.remove(), DAUER.zustand + 40);
   };
-  fahrt.onfinish = fertig;
-  fahrt.oncancel = fertig;
+  let rest: ReturnType<typeof setTimeout> | undefined;
+  // Abgelöst von der nächsten Fahrt: Strich und Merkmale sofort weg, die neue setzt ihre eigenen.
+  laufend.set(leiste, () => {
+    clearTimeout(rest);
+    if (fahrt) fahrt.onfinish = fahrt.oncancel = null;
+    zeigen();
+    strich.remove();
+    laufend.delete(leiste);
+  });
+  if (!fahrt) return;
+  fahrt.onfinish = fahrt.oncancel = () => {
+    zeigen();
+    /*
+      Die Kante des Reiters blendet mit ihrem eigenen Übergang ein; solange
+      deckt der Strich sie genau. Eine Fläche hat keinen: sie steht sofort.
+    */
+    rest = setTimeout(() => laufend.get(leiste)?.(), luft === null ? DAUER.zustand + 40 : 0);
+  };
 }
 
 /**
@@ -106,14 +162,18 @@ function gleiten(leiste: HTMLElement, von: HTMLElement | DOMRect, zu: HTMLElemen
  */
 export function unterlinieHalten(wurzel: HTMLElement): () => void {
   if (typeof MutationObserver === 'undefined') return () => undefined;
-  let gemerkt: { kennung: string; lage: DOMRect; bis: number } | null = null;
+  const inhalt = auswahlInhalt();
   const tipp = (e: Event) => {
     const reiter = e.target instanceof Element ? e.target.closest('a, button, [role="tab"]') : null;
     const leiste = reiter ? leisteVon(reiter) : null;
     const aktiv = leiste?.querySelector<HTMLElement>(AKTIV);
+    // Ein neuer Tipp irgendwo: was sich jetzt ändert, gehört nicht mehr zur vorigen Auswahl.
+    inhalt.vergessen();
     gemerkt = leiste && aktiv && leisteVon(aktiv) === leiste
-      ? { kennung: kennung(leiste), lage: aktiv.getBoundingClientRect(), bis: performance.now() + 1500 }
+      ? { leiste, kennung: kennung(leiste), platz: [...leiste.children].filter((k) => !k.hasAttribute('data-unterlinie')).indexOf(aktiv), lage: sichtbareStelle(leiste, aktiv), bis: performance.now() + 1500 }
       : null;
+    // Eine andere Auswahl tauscht Zeilen aus — das ist kein „diese ging“ und kein „diese ist neu“ (B2, B3).
+    if (gemerkt && reiter !== aktiv) seitenwechselRuhe();
   };
   wurzel.addEventListener('click', tipp, true);
   const beobachter = new MutationObserver((eintraege) => {
@@ -123,12 +183,20 @@ export function unterlinieHalten(wurzel: HTMLElement): () => void {
         if (!gemerkt || performance.now() > gemerkt.bis) continue;
         for (const n of e.addedNodes) {
           if (!(n instanceof HTMLElement)) continue;
-          const leiste = n.matches(LEISTE_SELEKTOR) ? n : n.querySelector<HTMLElement>(LEISTE_SELEKTOR);
-          if (!leiste?.isConnected || kennung(leiste) !== gemerkt.kennung) continue;
+          const leiste = wiederkehrendeLeiste(n);
+          if (!leiste?.isConnected) continue;
           const zu = leiste.querySelector<HTMLElement>(AKTIV);
-          const lage = gemerkt.lage;
+          const { lage, platz } = gemerkt;
           gemerkt = null;
-          if (zu && kannBewegen(leiste)) gleiten(leiste, lage, zu);
+          if (!zu || !kannBewegen(leiste)) break;
+          const vorher = leiste.children[platz];
+          gleiten(leiste, lage, zu);
+          // Neu gezeichnete Wörter kennen ihre alte Farbe nicht; der weiche Wechsel braucht sie.
+          if (vorher && vorher !== zu) {
+            const farben = [getComputedStyle(vorher).color, getComputedStyle(zu).color];
+            bewegen(zu, farben.map((color) => ({ color })));
+            bewegen(vorher, farben.reverse().map((color) => ({ color })));
+          }
           break;
         }
         continue;
@@ -137,6 +205,7 @@ export function unterlinieHalten(wurzel: HTMLElement): () => void {
       if (!(el instanceof HTMLElement) || !el.isConnected) continue;
       const leiste = leisteVon(el);
       if (!leiste) continue;
+      if (e.attributeName === 'hidden') continue;
       const jetzt = el.matches(AKTIV);
       const vorher = warAktiv(e);
       if (jetzt === vorher) continue;
@@ -146,14 +215,18 @@ export function unterlinieHalten(wurzel: HTMLElement): () => void {
       je.set(leiste, eintrag);
     }
     for (const [leiste, { von, zu }] of je) {
-      if (von && zu && von !== zu && kannBewegen(leiste)) {
-        gemerkt = null;
-        gleiten(leiste, von, zu);
-      }
+      if (!von || !zu || von === zu) continue;
+      inhalt.gewechselt(leiste);
+      if (!kannBewegen(leiste)) continue;
+      // Gemerkt ist, wo die Markierung beim Tipp zu sehen war; ohne Tipp (Tastatur, Adresse) steht sie, wo sie ist.
+      const start = gemerkt?.leiste === leiste ? gemerkt.lage : sichtbareStelle(leiste, von);
+      gemerkt = null;
+      gleiten(leiste, start, zu, von);
     }
+    inhalt.aufbau(eintraege);
   });
   beobachter.observe(wurzel, {
-    subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'aria-current', 'aria-selected'],
+    subtree: true, childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'aria-current', 'aria-selected', 'hidden'],
   });
   return () => {
     beobachter.disconnect();

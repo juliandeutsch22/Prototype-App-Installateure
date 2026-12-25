@@ -149,12 +149,12 @@ describe('Die Gestalt der Knopfarten (E74)', () => {
     expect(PLANUNG).toMatch(/@media \(min-width: 760px\) \{\s*\.planung-woche \{ width: auto; \}\s*\.planung-heute \{ margin-left: 1\.25rem; \}/);
   });
 
-  it('die Menge: ein Rahmen, Trennstriche zum Feld, die Zahl in Mono, ungültig der ganze Rahmen rot', () => {
+  it('die Menge: ein Rahmen, Trennstriche zum Feld, gleich breite Ziffern, ungültig der ganze Rahmen rot', () => {
     expect(regel(MATERIAL, '.mengen-wahl')).toContain('border: 1px solid var(--border-strong)');
     expect(regel(MATERIAL, '.mengen-schritt')).toContain('border: 0');
     const feld = regel(MATERIAL, '.mengen-feld');
     expect(feld).toContain('border-left: 1px solid var(--border)');
-    expect(feld).toContain('font-family: var(--schrift-mono)');
+    expect(feld).toContain('font-variant-numeric: tabular-nums');
     expect(regel(MATERIAL, '.mengen-wahl-fehler')).toContain('border-color: var(--danger)');
   });
 });

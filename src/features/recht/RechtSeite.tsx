@@ -22,9 +22,8 @@ import { LEERER_BETREIBER, offeneAngaben, standVon, type GeltendeTexte } from '.
  * IN DER LINIE „LOT“ (04.11.2026, E44): dieselbe Arbeitsfläche wie in der
  * App — das Raster als Zeichentisch, der Text als Blatt darauf, jede Kante
  * auf einer Rasterlinie (derselbe Taktgeber wie im `Layout`), der Seitenkopf
- * wie auf jeder Seite. Die Marke steht hell auf dem Raster wie auf der Bühne
- * der Anmeldung: ohne Seitenleiste fehlt die dunkle Fläche, die sie in der
- * App trägt.
+ * wie auf jeder Seite. Die Marke steht auf dem Raster wie auf der Bühne
+ * der Anmeldung.
  *
  * DER TEXT KOMMT AUS DER DATENBANK (04.11.2026, E45): der Betreiber pflegt
  * ihn in der Plattform, die Seite zeigt die geltende Fassung. „Stand“ ist

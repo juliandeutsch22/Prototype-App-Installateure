@@ -245,7 +245,7 @@ export function tagesauswertung({
   });
 }
 
-/** Ein Teil des Tipps; `gemessen` steht sichtbar in Plex Mono (`Nummer`). */
+/** Ein Teil des Tipps; `gemessen` steht mit gleich breiten Ziffern (`Nummer`). */
 export interface TippTeil {
   text: string;
   gemessen?: boolean;

@@ -242,7 +242,7 @@ export default function ArbeitszeitVerlaufKarte({
       id="akte-verlauf"
       hint="Eine Änderung gilt ab ihrem Tag; Soll und Saldo davor bleiben, wie sie waren. Der Urlaubsanspruch gilt für ganze Urlaubsjahre — ändert sich die Zahl der Arbeitstage mitten im Jahr, schlägt die Seite die Umrechnung vor. Ein Tag vor dem Saldo-Start berichtigt den Anfang."
     >
-      <h3 className="text-meta font-normal text-ink-muted">Arbeitszeit</h3>
+      <h3 className="teil-titel">Arbeitszeit</h3>
       <List>
         {verlauf.length === 0 ? (
           <ListRow title={<ArbeitszeitZeile az={person} />} subtitle="seit dem Saldo-Start" />
@@ -265,7 +265,7 @@ export default function ArbeitszeitVerlaufKarte({
         ))}
       </List>
 
-      <h3 className="mt-4 text-meta font-normal text-ink-muted">Urlaubstage pro Jahr</h3>
+      <h3 className="teil-titel mt-4">Urlaubstage pro Jahr</h3>
       <List>
         {anspruchVerlauf.length === 0 ? (
           <ListRow title={<span><Nummer>{tageWort(urlaubsanspruchIm(person, laufendesJahr))}</Nummer></span>} subtitle="für jedes Urlaubsjahr" />
@@ -299,7 +299,7 @@ export default function ArbeitszeitVerlaufKarte({
             />
           </FormGrid>
           <fieldset>
-            <legend className="mb-1 text-meta font-normal text-ink">Arbeitstage</legend>
+            <legend className="feld-legende mb-1">Arbeitstage</legend>
             <div className="flex flex-wrap gap-x-4">
               {WEEKDAYS.map((d) => (
                 <CheckboxField

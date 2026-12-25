@@ -73,8 +73,8 @@ export default function Card({
   /*
     EIN TITEL, KEIN ABSCHNITT (Rangfolge der Überschriften, 25.12.2026): die
     Zahl steht ruhig daneben, nie in Klammern; vorgelesen bleibt der Satz.
-    Achskreis, Versalien und Linie gehören allein der Gruppe darunter
-    (`Abschnitt`) — trug beides dasselbe Zeichen, sagte es keine Stufe mehr.
+    Die Gruppe darunter (`Abschnitt`) ist kleiner und leiser gesetzt — trugen
+    beide dasselbe Zeichen, sagte es keine Stufe mehr.
     Die Hilfe kennt die Karte ohne Zahl: die gehört zum Stand.
   */
   const kopfText = <>{title}{anzahl != null && <><span className="karte-anzahl" aria-hidden="true">{anzahl}</span><span className="sr-only">{` (${anzahl})`}</span></>}</>;
@@ -124,7 +124,7 @@ export default function Card({
                   <span className="min-w-0">{kopfText}</span>
                   <Icon name="chevron" size={16} className={`shrink-0 text-ink-placeholder transition-transform ${klappe.offen ? 'rotate-180' : ''}`} />
                 </button>
-              ) : kopfText}
+              ) : <span className="min-w-0">{kopfText}</span>}
               {eigenesI && (
                 <InfoButton
                   about={title}

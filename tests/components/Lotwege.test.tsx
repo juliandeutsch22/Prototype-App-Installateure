@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Messlatte, Weg } from '@/components/Lotwege';
 import Card from '@/components/Card';
+import Abschnitt from '@/components/Abschnitt';
 import BereichsReiter from '@/app/BereichsReiter';
 import PageHeader from '@/components/PageHeader';
 import { BereichsKopf } from '@/components/unterreiterLeiste';
@@ -66,32 +67,34 @@ describe('Weg', () => {
   });
 });
 
-describe('Der Kopf einer Karte (Achskopf)', () => {
-  it('zeigt die Zahl im Kreis und liest denselben Satz wie bisher vor', () => {
+/*
+  DIE RANGFOLGE (25.12.2026): Blatt und Gruppe trugen dieselbe Zeile mit Kreis
+  und Linie. Gegenprobe: mit dem Stand davor trägt der Kartentitel das Zeichen
+  der Gruppe — beide Prüfungen sind rot.
+*/
+describe('Der Kopf einer Karte', () => {
+  it('ist ein Titel mit ruhiger Zahl und liest denselben Satz wie bisher vor', () => {
     const { container } = render(<Card title="Offene Aufgaben" anzahl={4}>Inhalt</Card>);
-    const kopf = screen.getByRole('heading', { level: 2, name: 'Offene Aufgaben (4)' });
-    expect(kopf).toHaveClass('karte-achse');
-    expect(container.querySelector('.achskreis')).toHaveTextContent('4');
-    expect(container.querySelector('.achskreis')).toHaveAttribute('aria-hidden', 'true');
-  });
-
-  it('eine vierstellige Zahl sprengt den Kreis nicht — der Name nennt sie ganz', () => {
-    const { container } = render(<Card title="Artikel" anzahl={1200}>Inhalt</Card>);
-    expect(container.querySelector('.achskreis')).toHaveTextContent('999+');
-    expect(screen.getByRole('heading', { name: 'Artikel (1200)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Offene Aufgaben (4)' })).toHaveClass('titel-karte');
+    expect(container.querySelector('.karte-anzahl')).toHaveTextContent('4');
+    expect(container.querySelector('.karte-anzahl')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelector('.gruppe-zahl, .abschnitt-linie')).toBeNull();
   });
 
   it('eine Null ist eine Auskunft, keine Zahl ist keine', () => {
     const { container, rerender } = render(<Card title="Entwürfe" anzahl={0}>Inhalt</Card>);
-    expect(container.querySelector('.achskreis')).toHaveTextContent('0');
+    expect(container.querySelector('.karte-anzahl')).toHaveTextContent('0');
     rerender(<Card title="Entwürfe">Inhalt</Card>);
-    expect(container.querySelector('.achskreis')).toBeNull();
+    expect(container.querySelector('.karte-anzahl')).toBeNull();
   });
 
-  it('gliedert die Karte nur, bleibt der schlichte Titel mit der Zahl dahinter', () => {
-    const { container } = render(<Card title="Zu erledigen" anzahl={3} gliedert>Inhalt</Card>);
-    expect(screen.getByRole('heading', { name: 'Zu erledigen (3)' })).toHaveClass('titel-karte');
-    expect(container.querySelector('.achskreis')).toBeNull();
+  // Gegenprobe zu E103: davor lief hinter dem Namen eine Linie bis zum Rand.
+  it('die Gruppe im Blatt trägt ihre Zahl und keine Linie; das Blatt liest seine Zahl weiter vor', () => {
+    const { container } = render(<Card title="Artikel" anzahl={1200}><Abschnitt titel="Knapp" anzahl={1200} /></Card>);
+    expect(container.querySelectorAll('.gruppe-zahl')).toHaveLength(1);
+    expect(container.querySelector('.gruppe-zahl')).toHaveTextContent('1200');
+    expect(container.querySelector('.abschnitt-linie')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Artikel (1200)' })).toBeInTheDocument();
   });
 });
 

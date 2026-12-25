@@ -16,7 +16,7 @@ export default function TermineHeute({ termine, planVerweis }: { termine: Termin
       verweisUnten
       titel="Deine Termine heute"
       anzahl={termine.length}
-      verweis={planVerweis ? { to: '/my-schedule', text: 'Mein Einsatzplan' } : undefined}
+      verweis={planVerweis ? { to: '/my-schedule', text: 'Mein Plan' } : undefined}
     >
       <ul className="start-terminfolge">
         {termine.map((t) => (

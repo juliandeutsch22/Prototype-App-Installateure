@@ -102,6 +102,8 @@ test('Plattform: Benutzername, Notzugang und identitätsgeprüfte Wiederherstell
   await expect(page.getByText(/Das Startpasswort steht nur jetzt hier/)).toBeVisible();
   let fenster = await verwalten(page, kennung);
   await fenster.getByRole('button', { name: 'Notzugang öffnen', exact: true }).click();
+  // Das Fenster fährt noch hinaus und trägt denselben Knopf — erst weiter, wenn es weg ist.
+  await expect(fenster).toHaveCount(0);
   await expect(page.getByLabel('Betrieb', { exact: true })).toHaveValue(kennung);
   await page.getByLabel('Grund', { exact: true }).filter({ visible: true }).fill('Lokaler Browserlauf: Leitung ausgesperrt');
   await page.getByRole('button', { name: 'Notzugang öffnen', exact: true }).click();

@@ -98,8 +98,12 @@ describe('Abstand statt Linien', () => {
     }
   });
 
-  it('der Abschnittstitel trägt die Trennung allein: eine Stufe größer (Abschnitt 18)', () => {
-    expect(css).toMatch(/\.karte\) \.karte-kopf \.titel-karte \{ font-size: 1\.125rem;/);
+  it('der Abschnittstitel trägt die Trennung allein: eine Stufe größer als alles darunter (E103)', () => {
+    // Bis 25.12.2026 stand hier 18 px gegen 16 px; die Rangfolge ist jetzt Blatt 22, Nebenblatt 17, Gruppe 15.
+    expect(css).toMatch(/\n\.titel-karte \{[^}]*font-size: var\(--titel-blatt\)/);
+    const rem = (name: string) => Number(new RegExp(`--${name}: ([\\d.]+)rem;`).exec(css)![1]);
+    expect(rem('titel-blatt')).toBeGreaterThan(rem('titel-neben') * 1.25);
+    expect(rem('titel-neben')).toBeGreaterThan(rem('titel-gruppe'));
   });
 
   it('auch Akten und Kontextspalte der Startseite trennen ihre Abschnitte durch Luft', () => {

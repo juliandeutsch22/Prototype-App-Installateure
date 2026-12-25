@@ -89,7 +89,7 @@ export default function LiegenschaftVorschlaege({
 
   return (
     <section aria-label="Vorschläge aus der Liegenschaft" className="flex flex-col gap-2">
-      <p className="section-label">Vorschläge aus der Liegenschaft</p>
+      <p className="teil-titel">Vorschläge aus der Liegenschaft</p>
       <ul className="divide-y divide-line">
         {kundenZeilen.map((k) => {
           const kunde = kunden.get(k.customerId)!;

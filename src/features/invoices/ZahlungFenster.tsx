@@ -408,7 +408,7 @@ export default function ZahlungFenster({
           return (
             // Ein eigener Vorgang mit eigenem Knopf: Enter hier trägt nicht die Zahlung darüber ein.
             <div className="mt-4" onKeyDown={(e) => { if (e.key === 'Enter') e.stopPropagation(); }}>
-              <p className="section-label">Mit einer offenen Rechnung verrechnen</p>
+              <p className="teil-titel">Mit einer offenen Rechnung verrechnen</p>
               {ziele.length === 0 ? (
                 <p className="text-meta text-ink-muted">
                   {zahlungsStand.customerName} hat keine offene Rechnung. Das Guthaben von {euro(guthaben)} lässt sich
@@ -486,7 +486,7 @@ export default function ZahlungFenster({
         })()}
 
         <div className="mt-4">
-          <p className="section-label">Bisher eingegangen</p>
+          <p className="teil-titel">Bisher eingegangen</p>
           {zahlungen === null ? (
             <p className="text-fliess text-ink-muted">Wird geladen …</p>
           ) : zahlungen.length === 0 ? (

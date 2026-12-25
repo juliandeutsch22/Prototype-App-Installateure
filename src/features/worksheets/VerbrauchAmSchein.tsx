@@ -69,7 +69,7 @@ export default function VerbrauchAmSchein({ scheinId }: { scheinId: string }) {
     if (stand.gebucht.length === 0) return null;
     return (
       <section aria-label="Vom Lager abgebucht" className="space-y-2">
-        <p className="section-label">Vom Lager abgebucht</p>
+        <p className="teil-titel">Vom Lager abgebucht</p>
         <List>
           {stand.gebucht.map((g) => (
             <ListRow key={`${g.materialId}-${g.ort}`} title={g.name} subtitle={g.ort} wert={menge(g.menge, g.einheit)} />
@@ -105,7 +105,7 @@ export default function VerbrauchAmSchein({ scheinId }: { scheinId: string }) {
   return (
     <section aria-label="Verbrauch vom Lager abbuchen" className="space-y-3">
       <p className="flex flex-wrap items-center gap-1">
-        <span className="section-label">Nicht über eine Anforderung gekommen</span>
+        <span className="teil-titel">Nicht über eine Anforderung gekommen</span>
         <InfoHint about="Verbrauch am Schein">
           Der Schein trägt mehr, als für diese Baustelle ausgegeben wurde (abgeholt, eingeladen, minus
           Zurückgegebenes und was andere Scheine schon tragen). Kam es aus dem Fahrzeug oder ohne

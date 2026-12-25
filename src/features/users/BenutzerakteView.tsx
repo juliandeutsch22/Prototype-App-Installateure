@@ -924,7 +924,7 @@ function StammdatenFormular({
         Grund, warum jemand die Akte öffnet.
       */}
       <div className="space-y-4 border-t border-line pt-4">
-        <p className="section-label">Zeitkonto</p>
+        <p className="teil-titel">Zeitkonto</p>
         {/*
           Nur Geschäftsführung und Administration wählen: der angestellte
           Geschäftsführer hat ein Soll, der Inhaber meist nicht. Für alle

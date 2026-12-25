@@ -3,8 +3,9 @@ import { istOben, tabZiele, useFokusFalle } from './fokusFalle';
 import { AB_TABLET } from '@/lib/breiten';
 import { ImFenster } from './imFenster';
 import { useHintergrundSperre } from './hintergrundSperre';
-import { useOverlayAnwesenheit } from '@/lib/useOverlayAnwesenheit';
+import { useBeimSchliessen, useOverlayAnwesenheit } from '@/lib/useOverlayAnwesenheit';
 import { useBlattGeste } from './useBlattGeste';
+import { useBlattHoehe } from './useBlattHoehe';
 import { Stempel } from './Planlinie';
 import Icon from './Icon';
 
@@ -31,6 +32,11 @@ interface BottomSheetProps {
    */
   stempel?: ReactNode;
   /**
+   * Die Begleitzeile unter dem Titel („Fittings · Art.-Nr. CT-001“) — sie
+   * gehört zum Namen und stand sonst als eigener Block zwischen zwei Linien.
+   */
+  unterzeile?: ReactNode;
+  /**
    * Das breitere Seitenfenster (480 statt 440 px) — für Inhalte mit
    * Kennzahlen nebeneinander und Zeilen mit Knopf, etwa „Person im Monat“
    * (Runde 4). Am Handy ohne Wirkung.
@@ -54,14 +60,16 @@ interface BottomSheetProps {
  * Inhalt trennt ein nativer Touch-Listener die Schließgeste vom Scrollen;
  * Abbrüche und seitliche Gesten schließen das Blatt nicht.
  */
-export default function BottomSheet({ open, onClose, label, auchBreit = false, titel, stempel, breit = false, children }: BottomSheetProps) {
+export default function BottomSheet({ open, onClose, label, auchBreit = false, titel, stempel, unterzeile, breit = false, children }: BottomSheetProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const blattRef = useRef<HTMLDivElement>(null);
   const { sichtbar, phase } = useOverlayAnwesenheit(open);
+  const gezeigt = useBeimSchliessen(open, { label, titel, stempel, unterzeile, children });
   const abTablet = useAbTablet();
   const modalSichtbar = sichtbar && (auchBreit || !abTablet);
   const geste = useBlattGeste({ open, aktiv: !abTablet, blatt: blattRef, inhalt: scrollRef, onClose });
   const { dy, zieht } = geste;
+  useBlattHoehe(blattRef, open && !abTablet, zieht);
   /*
     DER FOKUS KOMMT HEREIN UND GEHT ZURÜCK. Vorher blieb er beim Öffnen auf
     dem Auslöser hinter dem Blatt, Tab lief in die verdeckte Seite, und nach
@@ -138,6 +146,7 @@ export default function BottomSheet({ open, onClose, label, auchBreit = false, t
       data-phase={phase}
       onClick={schliessen}
       onClickCapture={(e) => { if (!open) { e.preventDefault(); e.stopPropagation(); } }}
+      onSubmitCapture={(e) => { if (!open) { e.preventDefault(); e.stopPropagation(); } }}
       style={{
         opacity: phase === 'schliesst' ? 0 : dy > 0 ? Math.max(0.15, 1 - dy / 320) : 1,
         transition: zieht ? 'none' : 'opacity var(--motion-exit) var(--ease-response)',
@@ -148,7 +157,7 @@ export default function BottomSheet({ open, onClose, label, auchBreit = false, t
         data-lot-inhalt=""
         role="dialog"
         aria-modal="true"
-        aria-label={label}
+        aria-label={gezeigt.label}
         tabIndex={-1}
         data-gezogen={phase === 'schliesst' && dy > 0 ? '' : undefined}
         className={`${auchBreit ? (breit ? 'fenster-breit' : 'fenster') : 'blatt'} pb-[max(1rem,env(safe-area-inset-bottom))] focus-visible:outline-none`}
@@ -172,9 +181,12 @@ export default function BottomSheet({ open, onClose, label, auchBreit = false, t
           <div className="blatt-griff-strich" />
         </div>
 
-        {titel ? (
+        {gezeigt.titel ? (
           <div className="fenster-kopf">
-            <h2 className="fenster-titel">{titel}{stempel && <>{' '}<Stempel>{stempel}</Stempel></>}</h2>
+            <div className="min-w-0">
+              <h2 className="fenster-titel">{gezeigt.titel}{gezeigt.stempel && <>{' '}<Stempel>{gezeigt.stempel}</Stempel></>}</h2>
+              {gezeigt.unterzeile && <div className="fenster-unterzeile">{gezeigt.unterzeile}</div>}
+            </div>
             {/* Das ✕ statt des Worts (E74); der Name bleibt für Vorlesehilfe und Hinweis. */}
             <button type="button" onClick={schliessen} className="fenster-schliessen" aria-label="Schließen" title="Schließen">
               <Icon name="schliessen" size={22} />
@@ -196,7 +208,7 @@ export default function BottomSheet({ open, onClose, label, auchBreit = false, t
           onPointerDown={(e) => geste.beginn(e, false)}
           className={auchBreit ? 'fenster-inhalt' : 'blatt-inhalt'}
         >
-          <ImFenster>{children}</ImFenster>
+          <ImFenster key={gezeigt.runde}>{gezeigt.children}</ImFenster>
         </div>
       </div>
     </div>

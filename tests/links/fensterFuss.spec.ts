@@ -166,25 +166,31 @@ test.describe('Aktionsreihe über die volle Breite', () => {
     });
   }
 
-  for (const orte of [true, false]) test(`Lager-Artikel ${orte ? 'mit' : 'ohne'} Bestand je Ort: eine Linie vor den Knöpfen, Abstand wie bisher`, async ({ page }) => {
-    const fenster = await oeffnen(page, { pfad: '/lager', weg: 'zeile' }, 1440);
-    // Ohne weitere Orte (Fähigkeit aus) folgt der Fuß direkt auf die Kennzahlen.
-    if (!orte) await fenster.evaluate((el) => { const f = el.querySelector('.fensteraktionen')!; if (!f.previousElementSibling!.matches('dl')) f.previousElementSibling!.remove(); });
+  /*
+    Seit E105 (25.12.2026) stehen die Aktionen gleich nach den Kennzahlen, und
+    keine Linie trennt sie: der Bestand je Ort folgt darunter. Vorher stand er
+    dazwischen und trug die Linie, ohne weitere Orte trugen sie die Zahlen.
+  */
+  for (const breite of [390, 1440]) test(`Lager-Artikel, ${breite}: Kennzahlen, Knöpfe, Bestand je Ort — ohne Linie vor den Knöpfen`, async ({ page }) => {
+    const fenster = await oeffnen(page, { pfad: '/lager', weg: 'zeile' }, breite);
+    await expect(fenster.getByRole('heading', { name: 'Bestand je Ort' })).toBeVisible();
     const m = await fenster.evaluate((el) => {
       const fuss = el.querySelector('.fensteraktionen')!;
-      // Darüber stehen die Zahlen — mit weiteren Lagerorten „Bestand je Ort“, der seine Linie ebenso trägt.
-      const davor = fuss.previousElementSibling!;
-      const zahlen = davor.matches('dl') ? davor : davor.querySelector('dl')!;
+      const zahlen = fuss.previousElementSibling!;
       const linie = (e: Element, seite: 'Top' | 'Bottom') => {
         const s = getComputedStyle(e);
         return parseFloat(s[`border${seite}Width`]) > 0 && s[`border${seite}Color`] !== 'rgba(0, 0, 0, 0)';
       };
-      return { unten: linie(zahlen, 'Bottom'), oben: linie(fuss, 'Top'),
-        abstand: fuss.querySelector('button')!.getBoundingClientRect().top - zahlen.getBoundingClientRect().bottom };
+      const ort = [...el.querySelectorAll('h3')].find((h) => h.textContent === 'Bestand je Ort')!;
+      return { zahlen: zahlen.matches('dl'), linien: [linie(zahlen, 'Top'), linie(zahlen, 'Bottom'), linie(fuss, 'Top')],
+        abstand: fuss.querySelector('button')!.getBoundingClientRect().top - zahlen.getBoundingClientRect().bottom,
+        ortDarunter: ort.getBoundingClientRect().top - fuss.getBoundingClientRect().bottom };
     });
-    expect([m.unten, m.oben]).toEqual([true, false]);
-    // 20 px Abstand der Blöcke, 1 px Linie (jetzt durchsichtig), 16 px Polster.
+    expect(m.zahlen).toBe(true);
+    expect(m.linien).toEqual([false, false, false]);
+    // 20 px Abstand der Blöcke, 1 px durchsichtige Linie, 16 px Polster.
     expect(Math.round(m.abstand)).toBe(37);
+    expect(m.ortDarunter).toBeGreaterThan(0);
   });
 });
 
