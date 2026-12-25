@@ -877,10 +877,13 @@ Ende unter „Mit Welle 3 entfallen“.
   gleicher Betrag“ („Schon erfasst“).
 - **Fremdwährung wird nicht abgeglichen** (F13). Grund fachlich: Rechnungen
   werden in Euro gestellt.
-- **Vorgemerkte Umsätze und Rückbuchungen werden gezählt und genannt, aber
-  nicht übernommen** (F13). Grund fachlich: ein vorgemerkter Umsatz ist bei
-  der Bank noch nicht gebucht, eine Rückbuchung hebt eine Buchung der Bank auf;
-  beides ist kein Zahlungseingang zu einer Rechnung.
+- **Vorgemerkte Umsätze werden gezählt und genannt, aber nicht übernommen**
+  (F13). Grund fachlich: ein vorgemerkter Umsatz ist bei der Bank noch nicht
+  gebucht. Rückbuchungen ordnet der Abgleich seit 25.12.2026 zu (E-B15).
+- **Eine Rücklastschrift wird vorgeschlagen, nie vorgewählt** (E-B15). Grund
+  liegt bei jemand anderem (Banken): jede kennzeichnet Rückbuchungen anders,
+  manche Datei gar nicht. Ohne Kennzeichen, ohne Rechnungsnummer und mit einem
+  Betrag, den keine erfasste Zahlung trägt, setzt sie jemand von Hand.
 - **Abbuchungen ohne Rechnungsbezug werden nur gezählt, nicht verbucht**
   (F13, „Nicht Rechnungen betreffend“). Grund fachlich und liegt bei jemand
   anderem (Steuerberatung): Senklot führt keine Eingangsrechnungen und keine

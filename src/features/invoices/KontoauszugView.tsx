@@ -9,6 +9,7 @@ import ConfirmDialog from '@/components/ConfirmDialog';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import ZahlFeld from '@/components/ZahlFeld';
+import Schalter from '@/components/Schalter';
 import Metric, { MetricRow } from '@/components/Metric';
 import { SelectField } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
@@ -24,13 +25,13 @@ import { praefixeVon } from '@/lib/praefixe';
 import { listMahnungenZurRechnung, listUnpaidInvoiceKoepfe } from '@/lib/db/invoices';
 import { listZahlungenImZeitraum } from '@/lib/db/zahlungen';
 import {
-  kontoauszugSchonVerbucht, kontoauszugVerbuchen, rechnungsKoepfeMitGuthaben, rechnungsKoepfeNachNummer,
+  kontoauszugFruehere, kontoauszugSchonVerbucht, kontoauszugVerbuchen, rechnungsKoepfeMitGuthaben, rechnungsKoepfeNachNummer,
   type VerbuchtErgebnis,
 } from '@/lib/db/kontoauszug';
 import { dekodiere } from '@/features/materials/datanorm';
 import { AuszugUnlesbar, kontoauszugKennungen, kontoauszugLesen, type Kontoauszug } from './kontoauszugLesen';
 import {
-  abgleichen, nichtZugeordnet, nummernImText, zuordnungFehler,
+  abgleichen, geldAuf, nichtZugeordnet, nummernImText, zuordnungFehler,
   type AbgleichRechnung, type Stufe, type Teil, type Vorschlag,
 } from './kontoauszugAbgleich';
 import { letzteMahnforderung } from './mahnung';
@@ -61,11 +62,11 @@ type Geladen = {
 
 /* Was eine Entscheidung braucht, zuerst (V11): das Zugeordnete ist schon vorgewählt und braucht nur den Knopf oben. */
 const GRUPPEN: { stufe: Stufe; titel: string; hint: string }[] = [
-  { stufe: 'pruefen', titel: 'Bitte prüfen', hint: 'Ein Vorschlag ohne Rechnungsnummer (nach Betrag und Name), eine Sammelüberweisung, deren Summe nicht passt, oder ein Eingang, der Guthaben würde. Verbucht wird erst mit Häkchen.' },
+  { stufe: 'pruefen', titel: 'Bitte prüfen', hint: 'Ein Vorschlag ohne Rechnungsnummer (nach Betrag und Name), eine Sammelüberweisung, deren Summe nicht passt, ein Eingang, der Guthaben würde, oder eine Rücklastschrift: die Bank hat eine erfasste Zahlung zurückgeholt, und die Rechnung ist danach wieder offen. Verbucht wird erst mit Häkchen.' },
   { stufe: 'passt', titel: 'Zugeordnet', hint: 'Über die Rechnungsnummer im Verwendungszweck eindeutig — vorgewählt. Eine Zeile antippen zeigt die Aufteilung und lässt sie ändern.' },
   { stufe: 'offen', titel: 'Ohne Zuordnung', hint: 'Keine Rechnungsnummer im Zweck und keine eindeutige offene Rechnung über den Betrag. Antippen, um von Hand zuzuordnen — oder liegen lassen.' },
   { stufe: 'erledigt', titel: 'Schon erfasst', hint: 'Diese Bewegung ist schon verbucht, oder auf der Rechnung steht ein Eingang (bzw. eine Rückzahlung) mit gleichem Tag und Betrag. Wird nicht noch einmal verbucht.' },
-  { stufe: 'fremd', titel: 'Nicht Rechnungen betreffend', hint: 'Abbuchungen ohne Bezug zu einem Guthaben eines Kunden — Lieferanten, Löhne, Gebühren. Senklot führt keine Eingangsrechnungen und keine Buchhaltung; diese Bewegungen werden nur gezählt. Ist doch eine Rückzahlung an einen Kunden darunter: antippen und zuordnen.' },
+  { stufe: 'fremd', titel: 'Nicht Rechnungen betreffend', hint: 'Abbuchungen ohne Bezug zu einem Guthaben eines Kunden — Lieferanten, Löhne, Gebühren. Senklot führt keine Eingangsrechnungen und keine Buchhaltung; diese Bewegungen werden nur gezählt. Ist doch eine Rückzahlung an einen Kunden oder eine Rücklastschrift darunter: antippen und zuordnen.' },
 ];
 
 const STAND: Record<Stufe, { stand: Stand; wort: string }> = {
@@ -88,9 +89,9 @@ function Wertpaar({ wort, gemessen = false, children }: { wort: string; gemessen
   );
 }
 
-/** Was auf eine Rechnung geht: Rückzahlung, Betrag, Skonto, Mahnkosten — nur, was es gibt. */
-function Aufteilung({ t }: { t: Teil }) {
-  const posten = ([['Rückzahlung', t.rueckzahlung ?? 0], ['', t.betrag], ['Skonto', t.skonto], ['Mahnkosten', t.mahnkosten]] as const)
+/** Was auf eine Rechnung geht: Rückzahlung oder Rücklastschrift, Betrag, Skonto, Mahnkosten — nur, was es gibt. */
+function Aufteilung({ t, rueckbuchung }: { t: Teil; rueckbuchung?: boolean }) {
+  const posten = ([[rueckbuchung ? 'Rücklastschrift' : 'Rückzahlung', t.rueckzahlung ?? 0], ['', t.betrag], ['Skonto', t.skonto], ['Mahnkosten', t.mahnkosten]] as const)
     .filter(([, betrag]) => betrag > 0);
   return (
     <>
@@ -107,7 +108,7 @@ function Aufteilung({ t }: { t: Teil }) {
 
 /** Woran ein Eingang auf dem Zahlungseingang später zu erkennen ist. */
 function hinweisFuer(v: Vorschlag): string {
-  const wer = v.buchung.ausgang ? `Rückzahlung an ${v.buchung.name ?? 'den Kunden'}` : v.buchung.name;
+  const wer = v.rueckbuchung ? `Rücklastschrift ${v.buchung.name ?? ''}`.trim() : v.buchung.ausgang ? `Rückzahlung an ${v.buchung.name ?? 'den Kunden'}` : v.buchung.name;
   return `Kontoauszug: ${[wer, v.buchung.zweck].filter(Boolean).join(' — ')}`.slice(0, 300);
 }
 
@@ -145,6 +146,21 @@ export default function KontoauszugView() {
       ]);
       const alle = new Map<string, AbgleichRechnung>();
       for (const r of [...offen, ...genannt, ...mitGuthaben]) alle.set(r.id, r);
+      /*
+        RÜCKBUCHUNGEN (E-B15): die Zahlung, die die Bank zurückholt, liegt oft
+        Wochen vor der Datei, und ihre Rechnung ist bezahlt — beides ist noch
+        nicht geladen. Gefragt wird nur, wenn eine Bewegung danach aussieht:
+        die Bank oder der Text nennt sie so, oder eine Rechnungsnummer steht
+        bei einer Abbuchung.
+      */
+      const rueck = bewegungen
+        .map((b) => ({ b, nummern: nummernImText(`${b.zweck} ${b.name ?? ''}`, praefix, company?.nummernschema) }))
+        .filter(({ b, nummern: n }) => b.rueckbuchung || (b.ausgang && n.length > 0));
+      const fruehere = rueck.length > 0 && auszug.von
+        ? await kontoauszugFruehere(rueck.filter(({ b }) => b.rueckbuchung).map(({ b }) => b.betrag), rueck.flatMap(({ nummern: n }) => n), auszug.von)
+        : [];
+      const fehlen = fruehere.filter((z) => !alle.has(z.rechnungId)).map((z) => z.nummer);
+      if (fehlen.length > 0) for (const r of await rechnungsKoepfeNachNummer(user.companyId, fehlen)) alle.set(r.id, r);
       // Was die letzte Mahnung an Spesen und Zinsen fordert — nur, wo gemahnt wurde.
       await Promise.all([...alle.values()].filter((r) => (r.mahnstufe ?? 0) > 0).map(async (r) => {
         const mahnungen = await listMahnungenZurRechnung(user.companyId, r.id);
@@ -156,6 +172,7 @@ export default function KontoauszugView() {
         rechnungen,
         erfasst.map((z) => ({ invoiceId: z.invoiceId, datum: z.datum, betrag: z.betrag })),
         verbucht,
+        fruehere,
       );
       setDaten({ auszug, datei, rechnungen, vorschlaege });
       setAuswahl(new Set(vorschlaege.filter((v) => v.stufe === 'passt').map((v) => v.kennung)));
@@ -198,8 +215,10 @@ export default function KontoauszugView() {
   const zuVerbuchen = (daten?.vorschlaege ?? []).filter((v) => auswahl.has(v.kennung) && v.stufe !== 'erledigt' && v.teile.length > 0);
   const summe = cent(zuVerbuchen.filter((v) => !v.buchung.ausgang)
     .reduce((s, v) => s + v.teile.reduce((t, x) => t + x.betrag + x.mahnkosten, 0), 0));
-  const rueckSumme = cent(zuVerbuchen.filter((v) => v.buchung.ausgang)
-    .reduce((s, v) => s + v.teile.reduce((t, x) => t + (x.rueckzahlung ?? 0), 0), 0));
+  const abgebucht = (zurueckgeholt: boolean) => cent(zuVerbuchen.filter((v) => v.buchung.ausgang && !!v.rueckbuchung === zurueckgeholt)
+    .reduce((s, v) => s + v.teile.reduce((t, x) => t + (x.rueckzahlung ?? 0) + x.mahnkosten, 0), 0));
+  const rueckSumme = abgebucht(false);
+  const lastschriftSumme = abgebucht(true);
   const bewegungenText = (n: number) => anzahl(n, 'Bewegung', 'Bewegungen');
 
   async function verbuchen() {
@@ -210,6 +229,7 @@ export default function KontoauszugView() {
       betrag: v.buchung.betrag,
       hinweis: hinweisFuer(v),
       richtung: v.buchung.ausgang ? 'aus' as const : 'ein' as const,
+      ...(v.rueckbuchung ? { rueckbuchung: true as const } : {}),
       teile: v.teile.map((t) => ({
         rechnung: t.rechnungId, betrag: t.betrag, skonto: t.skonto, mahnkosten: t.mahnkosten, rueckzahlung: t.rueckzahlung ?? 0,
       })),
@@ -226,12 +246,12 @@ export default function KontoauszugView() {
     setAuswahl((a) => new Set([...a].filter((k) => neu.get(k)?.ergebnis !== 'gebucht')));
   }
 
-  function zuordnungSetzen(v: Vorschlag, teile: Teil[]) {
+  function zuordnungSetzen(v: Vorschlag, teile: Teil[], rueckbuchung: boolean) {
     setDaten((d) => d && {
       ...d,
       vorschlaege: d.vorschlaege.map((x) => x.kennung !== v.kennung ? x : teile.length === 0
         ? { ...x, stufe: x.buchung.ausgang ? 'fremd' : 'offen', teile: [], grund: 'Von Hand ohne Zuordnung gelassen.', hinweise: [] }
-        : { ...x, stufe: 'passt', teile, grund: 'Von Hand zugeordnet.', hinweise: [] }),
+        : { ...x, stufe: 'passt', teile, grund: 'Von Hand zugeordnet.', hinweise: [], rueckbuchung: rueckbuchung || undefined }),
     });
     setAuswahl((a) => {
       const n = new Set(a);
@@ -258,7 +278,8 @@ export default function KontoauszugView() {
             oder am Rechner auf diese Seite ziehen. Die Datei bleibt
             auf diesem Gerät: gelesen und zugeordnet wird im Browser, gespeichert wird nur, was verbucht ist — der
             Zahlungseingang und eine Prüfsumme der Bewegung, damit dieselbe Datei nicht zweimal verbucht wird.
-            Abbuchungen ordnet Senklot einem Guthaben zu, wenn sie es an den Kunden zurückzahlen; alle anderen
+            Abbuchungen ordnet Senklot einem Guthaben zu, wenn sie es an den Kunden zurückzahlen, oder einer
+            erfassten Zahlung, wenn die Bank sie zurückgeholt hat (Rücklastschrift — immer zum Prüfen); alle anderen
             (Lieferanten, Löhne, Gebühren) betreffen keine Rechnung und werden nur gezählt. Vorgemerkte Umsätze und
             fremde Währungen werden genannt, aber nicht abgeglichen.
           </>
@@ -319,11 +340,10 @@ export default function KontoauszugView() {
             <Wertpaar wort="Form">{auszug.beschreibung}</Wertpaar>
             {auszug.erkannt && <Wertpaar wort="Erkannt">{auszug.erkannt}</Wertpaar>}
           </dl>
-          {(nicht.vorgemerkt + nicht.rueckbuchungen + nicht.fremdwaehrung > 0) && (
+          {(nicht.vorgemerkt + nicht.fremdwaehrung > 0) && (
             <p className="mt-2 text-meta text-ink-muted">
               Nicht abgeglichen: {[
                 nicht.vorgemerkt ? anzahl(nicht.vorgemerkt, 'vorgemerkte Bewegung', 'vorgemerkte Bewegungen') : '',
-                nicht.rueckbuchungen ? anzahl(nicht.rueckbuchungen, 'Rückbuchung', 'Rückbuchungen') : '',
                 nicht.fremdwaehrung ? `${nicht.fremdwaehrung} in fremder Währung` : '',
               ].filter(Boolean).join(', ')}.
             </p>
@@ -351,7 +371,7 @@ export default function KontoauszugView() {
             {g.stufe === 'fremd' ? (
               // Gezählt und zum Nachsehen da, aber zugeklappt: es sind oft die meisten Abbuchungen des Monats.
               <details className="weiteres auszug-fremd">
-                <summary className="weiteres-kopf">{`${anzahl(zeilen.length, 'Abbuchung', 'Abbuchungen')} anzeigen`}</summary>
+                <summary className="weiteres-kopf">{`${zeilen.every((v) => v.buchung.ausgang) ? anzahl(zeilen.length, 'Abbuchung', 'Abbuchungen') : bewegungenText(zeilen.length)} anzeigen`}</summary>
                 <div className="weiteres-inhalt">
                   <List>
                     {zeilen.map((v) => (
@@ -397,14 +417,14 @@ export default function KontoauszugView() {
           v={bearbeiten}
           rechnungen={daten.rechnungen}
           onClose={() => setBearbeiten(null)}
-          onUebernehmen={(teile) => zuordnungSetzen(bearbeiten, teile)}
+          onUebernehmen={(teile, rueckbuchung) => zuordnungSetzen(bearbeiten, teile, rueckbuchung)}
         />
       )}
 
       <ConfirmDialog
         open={fragen}
         title={`${bewegungenText(zuVerbuchen.length)} verbuchen?`}
-        message={`${summe > 0 ? `Eingänge zusammen ${euro(summe)}, ` : ''}${rueckSumme > 0 ? `Rückzahlungen zusammen ${euro(rueckSumme)}, ` : ''}auf ${anzahl(new Set(zuVerbuchen.flatMap((v) => v.teile.map((t) => t.rechnungId))).size, 'Rechnung', 'Rechnungen')}, je mit dem Buchungstag der Bank. Ein Fehlgriff lässt sich im Zahlungsdialog der Rechnung löschen; dann lässt sich die Bewegung erneut einlesen.`}
+        message={`${summe > 0 ? `Eingänge zusammen ${euro(summe)}, ` : ''}${rueckSumme > 0 ? `Rückzahlungen zusammen ${euro(rueckSumme)}, ` : ''}${lastschriftSumme > 0 ? `Rücklastschriften zusammen ${euro(lastschriftSumme)}, ` : ''}auf ${anzahl(new Set(zuVerbuchen.flatMap((v) => v.teile.map((t) => t.rechnungId))).size, 'Rechnung', 'Rechnungen')}, je mit dem Buchungstag der Bank. Ein Fehlgriff lässt sich im Zahlungsdialog der Rechnung löschen; dann lässt sich die Bewegung erneut einlesen.`}
         confirmLabel="Verbuchen"
         onCancel={() => setFragen(false)}
         onConfirm={async () => {
@@ -457,13 +477,13 @@ function VorschlagZeile({
             <Angaben teile={[datumAT(b.buchungstag), einer ? rechnung && `Rechnung an ${rechnung.customerName}` : v.teile.length === 0 && b.name && b.zweck]} />
           </span>
           {einer && (einer.skonto > 0 || einer.mahnkosten > 0 || (einer.rueckzahlung ?? 0) > 0 || rest > 0) && (
-            <span className="block text-ink"><Aufteilung t={einer} /></span>
+            <span className="block text-ink"><Aufteilung t={einer} rueckbuchung={v.rueckbuchung} /></span>
           )}
           {v.teile.length > 1 && v.teile.map((t) => {
             const r = rechnungNach.get(t.rechnungId);
             return (
               <span key={t.rechnungId} className="block text-ink">
-                <Nummer>{r?.invoiceNumber ?? '?'}</Nummer>{' '}{r?.customerName}: <Aufteilung t={t} />
+                <Nummer>{r?.invoiceNumber ?? '?'}</Nummer>{' '}{r?.customerName}: <Aufteilung t={t} rueckbuchung={v.rueckbuchung} />
               </span>
             );
           })}
@@ -504,11 +524,13 @@ function ZuordnungBearbeiten({
   v: Vorschlag;
   rechnungen: AbgleichRechnung[];
   onClose: () => void;
-  onUebernehmen: (teile: Teil[]) => void;
+  onUebernehmen: (teile: Teil[], rueckbuchung: boolean) => void;
 }) {
   const b = v.buchung;
   // Bei einer Abbuchung steht im Betragsfeld die Rückzahlung — Skonto und Mahnkosten gibt es dort nicht.
   const aus = !!b.ausgang;
+  /** Die Bank hat eine Zahlung zurückgeholt — keine Rückzahlung eines Guthabens. */
+  const [zurueck, setZurueck] = useState(!!v.rueckbuchung);
   const alsText = (t: Teil): TeilText => ({
     rechnungId: t.rechnungId,
     betrag: aus ? (t.rueckzahlung ? zahlAlsText(t.rueckzahlung) : '') : t.betrag ? zahlAlsText(t.betrag) : '',
@@ -516,17 +538,17 @@ function ZuordnungBearbeiten({
     mahnkosten: t.mahnkosten ? zahlAlsText(t.mahnkosten) : '',
   });
   const [teile, setTeile] = useState<TeilText[]>(() => (v.teile.length > 0 ? v.teile.map(alsText) : [{ rechnungId: '', betrag: zahlAlsText(b.betrag), skonto: '', mahnkosten: '' }]));
-  // Auswählbar: offene Rechnungen (bei einer Abbuchung: mit Guthaben), dazu die schon vorgeschlagenen — die jüngsten zuerst.
+  // Auswählbar: offene Rechnungen (bei einer Abbuchung: mit Guthaben, bei einer Rücklastschrift: mit Zahlungen), dazu die schon vorgeschlagenen — die jüngsten zuerst.
   const auswahl = useMemo(() => rechnungen
-    .filter((r) => (aus ? zahlstand(r).guthaben > 0 : r.paymentStatus !== 'Storniert' && zahlstand(r).rest > 0)
+    .filter((r) => (zurueck ? geldAuf(r) > 0 || (r.mahnkostenBetrag ?? 0) > 0 : aus ? zahlstand(r).guthaben > 0 : r.paymentStatus !== 'Storniert' && zahlstand(r).rest > 0)
       || teile.some((t) => t.rechnungId === r.id))
     .sort((x, y) => y.invoiceDate.localeCompare(x.invoiceDate) || y.invoiceNumber.localeCompare(x.invoiceNumber)),
-  [rechnungen, teile, aus]);
+  [rechnungen, teile, aus, zurueck]);
   const nach = new Map(rechnungen.map((r) => [r.id, r]));
   const gelesen: Teil[] = teile.map((t) => {
     const zahl = leseZahl(t.betrag || '0').wert ?? NaN;
     return aus
-      ? { rechnungId: t.rechnungId, betrag: 0, skonto: 0, mahnkosten: 0, rueckzahlung: zahl }
+      ? { rechnungId: t.rechnungId, betrag: 0, skonto: 0, mahnkosten: zurueck ? leseZahl(t.mahnkosten || '0').wert ?? NaN : 0, rueckzahlung: zahl }
       : {
           rechnungId: t.rechnungId,
           betrag: zahl,
@@ -539,7 +561,7 @@ function ZuordnungBearbeiten({
     ...t, betrag: cent(t.betrag), skonto: cent(t.skonto), mahnkosten: cent(t.mahnkosten),
     ...(aus ? { rueckzahlung: cent(t.rueckzahlung ?? 0) } : {}),
   });
-  const fehler = unlesbar ? 'Bitte die Beträge als Zahl angeben.' : zuordnungFehler(b, gelesen.map(gerundet), rechnungen);
+  const fehler = unlesbar ? 'Bitte die Beträge als Zahl angeben.' : zuordnungFehler(b, gelesen.map(gerundet), rechnungen, zurueck);
   const rest = unlesbar ? null : nichtZugeordnet(b, gelesen);
   const setze = (i: number, f: Partial<TeilText>) => setTeile((ts) => ts.map((t, j) => (j === i ? { ...t, ...f } : t)));
 
@@ -568,6 +590,15 @@ function ZuordnungBearbeiten({
           {v.hinweise.map((h) => <p key={h}>{h}</p>)}
         </div>
 
+        {aus && (
+          <Schalter
+            id="zuordnung-rueckbuchung"
+            label="Rücklastschrift: die Bank hat eine Zahlung zurückgeholt"
+            an={zurueck}
+            onChange={setZurueck}
+          />
+        )}
+
         {teile.map((t, i) => {
           const r = nach.get(t.rechnungId);
           const offen = r ? zahlstand(r).rest : 0;
@@ -583,11 +614,17 @@ function ZuordnungBearbeiten({
                 <option value="">Bitte wählen</option>
                 {auswahl.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {`${x.invoiceNumber} · ${x.customerName} · ${aus ? `Guthaben ${euro(zahlstand(x).guthaben)}` : x.paymentStatus === 'Storniert' ? 'storniert' : `offen ${euro(zahlstand(x).rest)}`}`}
+                    {`${x.invoiceNumber} · ${x.customerName} · ${zurueck ? `eingegangen ${euro(cent(geldAuf(x) + (x.mahnkostenBetrag ?? 0)))}` : aus ? `Guthaben ${euro(zahlstand(x).guthaben)}` : x.paymentStatus === 'Storniert' ? 'storniert' : `offen ${euro(zahlstand(x).rest)}`}`}
                   </option>
                 ))}
               </SelectField>
-              {r && aus && <p className="text-meta text-ink-muted">Guthaben des Kunden <Nummer>{euro(zahlstand(r).guthaben)}</Nummer></p>}
+              {r && zurueck && (
+                <p className="text-meta text-ink-muted">
+                  <span className="block">Eingegangen <Nummer>{euro(geldAuf(r))}</Nummer></span>
+                  {(r.mahnkostenBetrag ?? 0) > 0 && <span className="block">Mahnspesen und Zinsen <Nummer>{euro(r.mahnkostenBetrag!)}</Nummer></span>}
+                </p>
+              )}
+              {r && aus && !zurueck && <p className="text-meta text-ink-muted">Guthaben des Kunden <Nummer>{euro(zahlstand(r).guthaben)}</Nummer></p>}
               {r && !aus && (
                 <p className="text-meta text-ink-muted">
                   <span className="block">Offen <Nummer>{euro(offen)}</Nummer></span>
@@ -597,11 +634,11 @@ function ZuordnungBearbeiten({
                   )}
                 </p>
               )}
-              <ZahlFeld id={`zuordnung-betrag-${i}`} label={aus ? 'Rückzahlung (€)' : 'Auf die Rechnung (€)'} value={t.betrag} onChange={(x) => setze(i, { betrag: x })} />
+              <ZahlFeld id={`zuordnung-betrag-${i}`} label={zurueck ? 'Von der Rechnung zurück (€)' : aus ? 'Rückzahlung (€)' : 'Auf die Rechnung (€)'} value={t.betrag} onChange={(x) => setze(i, { betrag: x })} />
               {!aus && (r?.skontoProzent || t.skonto) && (
                 <ZahlFeld id={`zuordnung-skonto-${i}`} label="Skonto (€)" value={t.skonto} onChange={(x) => setze(i, { skonto: x })} />
               )}
-              {!aus && ((r?.mahnforderung ?? 0) > 0 || t.mahnkosten) && (
+              {(zurueck ? (r?.mahnkostenBetrag ?? 0) > 0 || t.mahnkosten : !aus && ((r?.mahnforderung ?? 0) > 0 || t.mahnkosten)) && (
                 <ZahlFeld id={`zuordnung-mahnkosten-${i}`} label="Mahnspesen und Zinsen (€)" value={t.mahnkosten} onChange={(x) => setze(i, { mahnkosten: x })} />
               )}
               {teile.length > 1 && (
@@ -621,8 +658,8 @@ function ZuordnungBearbeiten({
         <Fensteraktionen
           fest
           about="die Zuordnung"
-          haupt={<Button disabled={!!fehler} onClick={() => onUebernehmen(gelesen.map(gerundet))}>Übernehmen</Button>}
-          zweit={<Button variant="secondary" onClick={() => onUebernehmen([])}>Ohne Zuordnung lassen</Button>}
+          haupt={<Button disabled={!!fehler} onClick={() => onUebernehmen(gelesen.map(gerundet), zurueck)}>Übernehmen</Button>}
+          zweit={<Button variant="secondary" onClick={() => onUebernehmen([], zurueck)}>Ohne Zuordnung lassen</Button>}
         />
       </div>
     </BottomSheet>

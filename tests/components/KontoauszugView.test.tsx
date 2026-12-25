@@ -3,7 +3,7 @@ import { createEvent, fireEvent, render, screen, waitFor, within } from '@testin
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
-import type { ZuVerbuchen, VerbuchtErgebnis } from '@/lib/db/kontoauszug';
+import type { FruehereZahlungZeile, ZuVerbuchen, VerbuchtErgebnis } from '@/lib/db/kontoauszug';
 
 /**
  * KONTOAUSZUG ABGLEICHEN (F13) — der ganze Weg in der Ansicht: Datei wählen,
@@ -29,11 +29,14 @@ vi.mock('@/lib/db/zahlungen', () => ({ listZahlungenImZeitraum: vi.fn(async () =
 
 let verbucht = new Map<string, { am: number }>();
 let mitGuthaben: typeof OFFEN = [];
+let nachNummer: typeof OFFEN = [];
+const kontoauszugFruehere = vi.fn<(betraege: number[], nummern: string[], von: string) => Promise<FruehereZahlungZeile[]>>(async () => []);
 const kontoauszugVerbuchen = vi.fn<(p: ZuVerbuchen[]) => Promise<VerbuchtErgebnis[]>>();
 vi.mock('@/lib/db/kontoauszug', () => ({
   kontoauszugVerbuchen: (p: ZuVerbuchen[]) => kontoauszugVerbuchen(p),
   kontoauszugSchonVerbucht: vi.fn(async () => verbucht),
-  rechnungsKoepfeNachNummer: vi.fn(async () => []),
+  kontoauszugFruehere: (...a: [number[], string[], string]) => kontoauszugFruehere(...a),
+  rechnungsKoepfeNachNummer: vi.fn(async (_c: string, nummern: string[]) => nachNummer.filter((r) => nummern.includes(r.invoiceNumber))),
   rechnungsKoepfeMitGuthaben: vi.fn(async () => mitGuthaben),
 }));
 
@@ -82,6 +85,8 @@ beforeEach(() => {
   offen = OFFEN;
   verbucht = new Map();
   mitGuthaben = [];
+  nachNummer = [];
+  kontoauszugFruehere.mockReset().mockResolvedValue([]);
   kontoauszugVerbuchen.mockReset();
 });
 
@@ -374,5 +379,65 @@ describe('Kontoauszug: Zeile, Fenster und Datei (Paket 15)', () => {
     expect(ereignis.defaultPrevented).toBe(true);
     expect(kontoauszugSchonVerbucht).not.toHaveBeenCalled();
     expect(document.querySelector('.seitenkopf-meta')).toHaveTextContent('umsaetze.csv');
+  });
+});
+
+/** E-B15. Gegenprobe: vorher stand die Rückbuchung nur als Zahl unter „Nicht abgeglichen“, eine im Text erkennbare unter „Nicht Rechnungen betreffend“. */
+describe('Rücklastschrift', () => {
+  const datei = (...z: string[]) => ['Buchungsdatum;Partnername;Betrag;Währung;Zahlungsreferenz', ...z].join('\n');
+  const BEZAHLT = { ...OFFEN[0], id: 'r9', invoiceNumber: 'RE-2026-1009', bezahltBetrag: 120, paymentStatus: 'Bezahlt' };
+  const ZAHLUNG: FruehereZahlungZeile = { rechnungId: 'r9', nummer: 'RE-2026-1009', datum: '2026-10-05', art: 'Überweisung', betrag: 120, gruppe: 'g', summe: 120 };
+
+  it('wird mit der Zahlung vorgeschlagen, die die Bank zurückholt — nicht vorgewählt — und als solche verbucht', async () => {
+    kontoauszugFruehere.mockResolvedValue([ZAHLUNG]);
+    nachNummer = [BEZAHLT];
+    kontoauszugVerbuchen.mockImplementation(async (p) => p.map((x) => ({ kennung: x.kennung, ergebnis: 'gebucht' as const })));
+    zeige();
+    // Ohne Rechnungsnummer: die bezahlte Rechnung kommt erst über den Betrag der früheren Zahlung.
+    await dateiWaehlen(datei('10.11.2026;Maria Huber;-120,00;EUR;SEPA Rücklastschrift'));
+    await screen.findByRole('heading', { name: /Bitte prüfen \(1\)/ });
+    expect(kontoauszugFruehere).toHaveBeenCalledWith([120], [], '2026-11-10');
+    expect(zeileVon('Maria Huber')).toHaveTextContent('RE-2026-1009');
+    expect(zeileVon('Maria Huber')).toHaveTextContent(/Rücklastschrift €\s120,00/);
+    expect(zeileVon('Maria Huber')).toHaveTextContent(/zur Zahlung vom 05\.10\.2026 auf RE-2026-1009: die Bank hat sie zurückgeholt/);
+    const kaestchen = screen.getByRole('checkbox', { name: /Abbuchung vom 10\.11\.2026/ });
+    expect(kaestchen).not.toBeChecked();
+    await userEvent.click(kaestchen);
+    await userEvent.click(screen.getByRole('button', { name: '1 Bewegung verbuchen' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/^Rücklastschriften zusammen €\s120,00, auf 1 Rechnung/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Verbuchen' }));
+    await waitFor(() => expect(kontoauszugVerbuchen).toHaveBeenCalled());
+    expect(kontoauszugVerbuchen.mock.calls[0][0][0]).toMatchObject({
+      richtung: 'aus', rueckbuchung: true, betrag: 120, hinweis: 'Kontoauszug: Rücklastschrift Maria Huber — SEPA Rücklastschrift',
+      teile: [{ rechnung: 'r9', betrag: 0, skonto: 0, mahnkosten: 0, rueckzahlung: 120 }],
+    });
+  });
+
+  it('von Hand: der Schalter macht aus einer Abbuchung eine Rücklastschrift und zeigt die bezahlten Rechnungen', async () => {
+    offen = [{ ...OFFEN[0], bezahltBetrag: 60, paymentStatus: 'Teilbezahlt' }, OFFEN[1]];
+    kontoauszugVerbuchen.mockImplementation(async (p) => p.map((x) => ({ kennung: x.kennung, ergebnis: 'gebucht' as const })));
+    zeige();
+    await dateiWaehlen(datei('10.11.2026;Huber M.;-60,00;EUR;Umsatz 4711'));
+    await screen.findByRole('heading', { name: /Nicht Rechnungen betreffend \(1\)/ });
+    await userEvent.click(screen.getByRole('button', { name: /Huber M\./ }));
+    const fenster = await screen.findByRole('dialog');
+    expect(within(fenster).queryByRole('option', { name: /RE-2026-1001/ })).toBeNull();
+    await userEvent.click(within(fenster).getByRole('switch', { name: /Rücklastschrift: die Bank hat eine Zahlung zurückgeholt/ }));
+    expect(within(fenster).queryByRole('option', { name: /RE-2026-1002/ })).toBeNull();
+    await userEvent.selectOptions(within(fenster).getByLabelText('Rechnung'), 'r1');
+    expect(within(fenster).getByLabelText('Von der Rechnung zurück (€)')).toHaveValue('60');
+    await userEvent.click(within(fenster).getByRole('button', { name: 'Übernehmen' }));
+    await userEvent.click(await screen.findByRole('button', { name: '1 Bewegung verbuchen' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Verbuchen' }));
+    await waitFor(() => expect(kontoauszugVerbuchen).toHaveBeenCalled());
+    expect(kontoauszugVerbuchen.mock.calls[0][0][0]).toMatchObject({ rueckbuchung: true, teile: [{ rechnung: 'r1', rueckzahlung: 60 }] });
+  });
+
+  it('BLEIBT GLEICH: ohne Anzeichen einer Rückbuchung wird nichts zusätzlich gefragt, und eine Rückzahlung geht ohne das Feld hinaus', async () => {
+    zeige();
+    await dateiWaehlen();
+    await screen.findByRole('heading', { name: /Zugeordnet \(1\)/ });
+    expect(kontoauszugFruehere).not.toHaveBeenCalled();
   });
 });

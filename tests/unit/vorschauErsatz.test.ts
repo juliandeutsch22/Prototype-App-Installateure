@@ -129,6 +129,11 @@ describe('Erzeugte Ersatzmodule der Vorschau', () => {
     expect(modul('invoices')).not.toContain('export const scheineAufRechnung = NOOP;');
   });
 
+  // E-B15: der Abgleich zählt über die Antwort — `undefined` ließe die ganze Datei scheitern.
+  it('Kontoauszug: frühere Zahlungen sind eine Liste', () => {
+    expect(modul('kontoauszug')).toContain('export const kontoauszugFruehere = () => A([]);');
+  });
+
   it('der Timer-Stand im Layout bekommt eine Liste (E66) — sonst bleibt jede Seite weiß', () => {
     // Seit E66 lädt der Anbieter im Layout auf jeder Seite; `undefined` liess `sitzungen.find` werfen.
     expect(modul('zeitsitzungen')).toContain('export const zeitsitzungenLaden = () => A([]);');

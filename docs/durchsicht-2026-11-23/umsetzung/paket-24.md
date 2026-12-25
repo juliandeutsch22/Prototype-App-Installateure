@@ -1,7 +1,6 @@
 # Paket 24 — Geld: Umsetzung
 
-Teil 1: G-17, N-G-6 (E-B7), G-7 mit G-8. Teil 2: siehe unten. G-3, G-10 Teil 2, G-13 mit K-1 d und E-B15
-folgen getrennt.
+Teil 1: G-17, N-G-6 (E-B7), G-7 mit G-8. Teil 2 und Teil 3: siehe unten.
 
 ## G-17 — das PDF eines Belegs ist wieder herstellbar
 
@@ -375,3 +374,29 @@ Datei annimmt, ist nicht erprobt (liegt beim BRZ; die Seiten waren von hier nich
 Danach: Bau mit 260 von 260 Bausteinen, 778 Prüfungen der Rechnungs- und Einstellungsseiten samt Wächtern grün,
 `schema` und `mandantenTrennung` grün. In der Vorschau bei 390 und 1.440 px angesehen: dort schnitt die geschlossene
 Auswahl am Handy das unterscheidende Wort ab, deshalb „(Soll)“ und „(Ist)“.
+
+## E-B15 — Rücklastschrift im Kontoauszug
+
+**Gebaut** (`20261227140000_ruecklastschrift_kontoauszug.sql`).
+
+- Erkannt wird: camt `RvslInd`, Rückgabegrund (`RtrInf`) und Rückgabeschlüssel, MT940 `RC`/`RD` und Code 108/109,
+  in jedem Format das Wort im Text. „Rückzahlung“ und „Rücküberweisung“ zählen nicht: so schreibt der Betrieb selbst.
+- `kontoauszug_fruehere` (lesend) holt die Zahlungen, zu denen sie gehören kann: über den Betrag bis 13 Monate vor der
+  Datei, auch als Summe einer Sammelüberweisung oder von Rechnung und Mahnspesen, und über die Rechnungsnummer. Gefragt
+  wird nur, wenn eine Bewegung danach aussieht.
+- Vorschlag „Bitte prüfen“, nie vorgewählt; verbucht als negativer Eingang mit der Bewegung der Bank
+  (`kontoauszug_verbuchen` mit `rueckbuchung`). Grenze ist, was eingegangen ist, nicht das Guthaben.
+- Von Hand über den Schalter im Fenster „Zuordnung“. Vorgemerktes bleibt gezählt.
+- Kennungen schon verbuchter Bewegungen sind unverändert.
+
+| Prüfung | Ergebnis | Gegenprobe am Stand davor |
+|---|---|---|
+| `kontoauszugLesen`, `kontoauszugAbgleich`, `KontoauszugView`, `vorschauErsatz` | 147 grün | 26 rot |
+| `kontoauszugVerbuchen` (Probecontainer) | 17 grün | 3 rot ohne die Migration |
+| `schema`, `mandantenTrennung`, `supportEinblickWaechter` | grün | — |
+
+Bleibt gleich, je mit eigener Prüfung: Rückzahlung eines Guthabens (auch nach Storno), Abbuchung ohne das neue Feld,
+Kennung einer Abbuchung, keine zusätzliche Abfrage ohne Anzeichen. Gemessen mit 60.000 Zahlungen: 58 ms über 13 Monate,
+319 ms über den ganzen Bestand (kommt im Ablauf nicht vor), 81 ms für 40 Rechnungsnummern.
+
+**Benannte Grenze:** nie vorgewählt (liegt bei den Banken, Grenzen-Dokument).

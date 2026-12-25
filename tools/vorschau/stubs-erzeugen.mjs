@@ -115,7 +115,7 @@ const DATEN = {
   },
   lieferantenartikel: { lieferantenNummern: 'new Map()' },
   // Der Abgleich des Kontoauszugs (D3-C0): Köpfe als Liste, schon Verbuchtes als Map.
-  kontoauszug: { rechnungsKoepfeNachNummer: '[]', rechnungsKoepfeMitGuthaben: '[]', kontoauszugSchonVerbucht: 'new Map()' },
+  kontoauszug: { rechnungsKoepfeNachNummer: '[]', rechnungsKoepfeMitGuthaben: '[]', kontoauszugSchonVerbucht: 'new Map()', kontoauszugFruehere: '[]' },
   /*
     Der Arbeitstag (B7, 15.11.2026): ein gesendeter Schritt gilt als vorgemerkt —
     sonst holte die Karte gleich danach den leeren Stand und stand wieder auf
