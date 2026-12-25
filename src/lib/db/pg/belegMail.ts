@@ -19,6 +19,8 @@ export interface BelegMailStand {
   eingerichtet: boolean;
   /** Die Absenderadresse der Plattform, wenn eingerichtet. */
   absender?: string;
+  /** Die Function setzt ein neues Angebotsdatum selbst, erst nach dem Senden (N-A-2). */
+  datumMitVersand?: boolean;
 }
 
 /** Den Rumpf einer abgelehnten Antwort auspacken — die Meldung der Function, nicht „non-2xx“. */
@@ -31,8 +33,8 @@ async function grund(error: unknown): Promise<{ text: string; code?: string }> {
 export async function belegMailStand(): Promise<BelegMailStand> {
   const { data, error } = await derClient().functions.invoke('beleg-mail', { body: { pruefen: true } });
   if (error) throw new Error((await grund(error)).text);
-  const d = data as { eingerichtet?: boolean; absender?: string } | null;
-  return { eingerichtet: d?.eingerichtet === true, ...(d?.absender ? { absender: d.absender } : {}) };
+  const d = data as { eingerichtet?: boolean; absender?: string; datumMitVersand?: boolean } | null;
+  return { eingerichtet: d?.eingerichtet === true, ...(d?.absender ? { absender: d.absender } : {}), ...(d?.datumMitVersand ? { datumMitVersand: true } : {}) };
 }
 
 export interface BelegMailAuftrag {
@@ -46,6 +48,8 @@ export interface BelegMailAuftrag {
   pdf: Blob;
   /** Steht ein Annahme-Link im Text? Die Datenbank prüft, dass es einen offenen gibt. */
   mitLink?: boolean;
+  /** Das neue Angebotsdatum im PDF samt Bindefrist — am Angebot gilt es erst, wenn die Mail hinausging (N-A-2). */
+  angebotsdatum?: { datum: string; gueltigBis: string };
 }
 
 export interface BelegMailErgebnis {
@@ -62,7 +66,7 @@ export async function belegPerMail(a: BelegMailAuftrag): Promise<BelegMailErgebn
   const { data, error } = await derClient().functions.invoke('beleg-mail', {
     body: {
       art: a.art, beleg: a.beleg, an: a.an, kopie: a.kopie, betreff: a.betreff, text: a.text, anhang,
-      mitLink: a.mitLink === true,
+      mitLink: a.mitLink === true, ...(a.angebotsdatum ? { angebotsdatum: a.angebotsdatum } : {}),
     },
   });
   if (error) {

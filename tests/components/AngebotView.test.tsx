@@ -93,10 +93,11 @@ vi.mock('@/features/quotes/angebotPdf', () => ({
 }));
 /* F16: per Mail — welches Angebot (Datum!) als PDF hinausgeht und was gesendet wird. */
 const pdfBlob = vi.fn<(o: unknown) => Promise<Blob>>(async () => new Blob(['%PDF-1.4'], { type: 'application/pdf' }));
+const belegMailStand = vi.fn<() => Promise<{ eingerichtet: boolean; absender?: string; datumMitVersand?: boolean }>>();
 const belegPerMail = vi.fn<(a: unknown) => Promise<object>>(async () => ({ versand: 'v1', an: ['amt@neudorf.at'], kopie: 'office@perl.at', angebotVersendet: true }));
 vi.mock('@/lib/db/belegMail', () => ({
   BelegMailNichtEingerichtet: class extends Error {},
-  belegMailStand: vi.fn(async () => ({ eingerichtet: true, absender: 'office@senklot.at' })),
+  belegMailStand: () => belegMailStand(),
   belegPerMail: (a: unknown) => belegPerMail(a),
   listBelegVersand: vi.fn(async () => []),
 }));
@@ -183,6 +184,7 @@ beforeEach(() => {
   kundeScheitert = false;
   rolle.wert = 'Geschäftsführung';
   vorgaengerStand = 'Versendet';
+  belegMailStand.mockReset().mockResolvedValue({ eingerichtet: true, absender: 'office@senklot.at', datumMitVersand: true });
   updateQuote.mockClear();
   deleteQuote.mockClear();
   pdf.mockClear();
@@ -194,7 +196,30 @@ beforeEach(() => {
 
 /* PER MAIL (F16): der Knopf am Schritt, A12 auch hier, und was hinausgeht. */
 describe('Angebot per Mail (F16)', () => {
-  it('Entwurf mit zurückliegendem Datum: erst das Datum auf heute, dann das PDF mit dem neuen Datum, dann senden', async () => {
+  /* N-A-2: das PDF trägt das neue Datum, am Entwurf ändert die App nichts — das macht die Function nach dem Senden. */
+  it('Entwurf mit zurückliegendem Datum: PDF und Versand tragen das neue Datum, gespeichert wird vor dem Senden nichts (N-A-2)', async () => {
+    const nutzer = userEvent.setup();
+    authWert.company = { id: 'perl', name: 'Perl Installationen', belegMailAntwort: 'office@perl.at' };
+    angebot = { ...ANGEBOT, status: 'Entwurf', quoteDate: '2026-09-01', validUntil: '2026-10-01' };
+    pdfBlob.mockClear();
+    belegPerMail.mockClear();
+    belegPerMail.mockRejectedValueOnce(new Error('Der Mailserver hat nicht geantwortet.'));
+    zeige();
+    await nutzer.click(await waitFor(() => handlung({ name: 'Per Mail senden' })));
+    const fenster = await screen.findByRole('dialog', { name: 'Angebot per Mail' });
+    await nutzer.type(within(fenster).getByRole('textbox', { name: /^An/ }), 'amt@neudorf.at');
+    await nutzer.click(await within(fenster).findByRole('button', { name: 'Senden' }));
+    expect(await within(fenster).findByText(/Der Mailserver hat nicht geantwortet/)).toBeInTheDocument();
+    const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date());
+    expect((pdfBlob.mock.calls[0][0] as { quote: { quoteDate: string } }).quote.quoteDate).toBe(heute);
+    expect(belegPerMail.mock.calls[0][0]).toMatchObject({ angebotsdatum: { datum: heute } });
+    // Gescheitert: der Entwurf behält sein Datum, und das Fenster bietet den Schalter weiter an.
+    expect(updateQuote).not.toHaveBeenCalled();
+    expect(within(fenster).getByRole('switch', { name: /statt 01\.09\.2026/ })).toBeChecked();
+  });
+
+  it('gleich geblieben, wenn die Function das noch nicht kann: erst das Datum, dann senden', async () => {
+    belegMailStand.mockResolvedValue({ eingerichtet: true, absender: 'office@senklot.at' });
     const nutzer = userEvent.setup();
     authWert.company = { id: 'perl', name: 'Perl Installationen', belegMailAntwort: 'office@perl.at' };
     angebot = { ...ANGEBOT, status: 'Entwurf', quoteDate: '2026-09-01', validUntil: '2026-10-01' };
@@ -211,7 +236,8 @@ describe('Angebot per Mail (F16)', () => {
     await waitFor(() => expect(belegPerMail).toHaveBeenCalled());
     const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date());
     expect(updateQuote).toHaveBeenCalledWith(ANGEBOT.id, expect.objectContaining({ quoteDate: heute }));
-    expect(updateQuote.mock.invocationCallOrder[0]).toBeLessThan(pdfBlob.mock.invocationCallOrder[0]);
+    expect(updateQuote.mock.invocationCallOrder[0]).toBeLessThan(belegPerMail.mock.invocationCallOrder[0]);
+    expect(belegPerMail.mock.calls[0][0]).not.toHaveProperty('angebotsdatum');
     expect((pdfBlob.mock.calls[0][0] as { quote: { quoteDate: string } }).quote.quoteDate).toBe(heute);
     expect(belegPerMail.mock.calls[0][0]).toMatchObject({ art: 'angebot', beleg: ANGEBOT.id, an: ['amt@neudorf.at'] });
   });

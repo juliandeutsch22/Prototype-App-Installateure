@@ -127,7 +127,7 @@ describe('beleg-mail (F16)', () => {
   it('meldet, dass der Versand eingerichtet ist (örtlich: Mailpit)', async () => {
     const r = await senden(buch, { pruefen: true });
     expect(r, 'functions serve ohne [edge_runtime.secrets] aus supabase/config.toml?').toEqual({
-      status: 200, daten: { eingerichtet: true, absender: 'belege@senklot.invalid' },
+      status: 200, daten: { eingerichtet: true, absender: 'belege@senklot.invalid', datumMitVersand: true },
     });
   });
 
@@ -176,6 +176,44 @@ describe('beleg-mail (F16)', () => {
     const m = await angekommen(betreff);
     expect(m!.Bcc ?? []).toEqual([]);
     expect(m!.Attachments[0].FileName).toBe(`Angebot_${q.nummer}.pdf`);
+  });
+
+  it('neues Angebotsdatum: gilt erst mit dem geglückten Versand; scheitert er, behält der Entwurf sein Datum (N-A-2)', async () => {
+    const q = await angebot('Entwurf', '2026-01-10');
+    const lesen = async () => (await admin.from('quotes').select('status, quote_date, valid_until').eq('id', q.id).single()).data;
+    const neu = { datum: heute(), gueltigBis: '2099-05-01' };
+
+    // Vorbereitet und vorgemerkt, aber der Mailserver lehnt ab: am Entwurf ändert sich nichts.
+    const vorbereiten = async () => {
+      const { data, error } = await pl.client.rpc('beleg_versand_vorbereiten', {
+        p_art: 'angebot', p_beleg: q.id, p_an: ['kunde@familie-mail.test'], p_kopie: false, p_betreff: 'Vormerken',
+        p_anhang_bytes: 10, p_anhang_sha256: 'a'.repeat(64),
+      });
+      expect(error).toBeNull();
+      return (data as { id: string }).id;
+    };
+    const id = await vorbereiten();
+    const merken = (wer: Konto, p_datum: string, p_gueltig_bis = neu.gueltigBis) =>
+      wer.client.rpc('beleg_versand_angebotsdatum', { p_id: id, p_datum, p_gueltig_bis });
+    expect((await merken(chefin, neu.datum)).error?.code, 'nur zum eigenen Versand').toBe('P0002');
+    expect((await merken(pl, '2098-01-01')).error?.code, 'kein Datum in der Zukunft').toBe('22023');
+    expect((await merken(pl, '2026-01-09')).error?.code, 'nicht zurück').toBe('22023');
+    expect((await merken(pl, neu.datum)).error).toBeNull();
+    expect((await admin.rpc('beleg_versand_festhalten', { p_id: id, p_ok: false, p_fehler: 'Probe' })).error).toBeNull();
+    expect(await lesen()).toEqual({ status: 'Entwurf', quote_date: '2026-01-10', valid_until: '2099-01-01' });
+
+    // Und über die Function: hinaus, dann gilt es — samt Eintrag im Verlauf.
+    const a = await senden(pl, auftrag('angebot', q.id, `Datum ${q.nummer}`, { angebotsdatum: neu }));
+    expect(a.status, JSON.stringify(a.daten)).toBe(200);
+    expect(await lesen()).toEqual({ status: 'Versendet', quote_date: neu.datum, valid_until: neu.gueltigBis });
+    const { data: journal } = await admin.from('aenderungsjournal').select('aenderungen').eq('objektart', 'angebot').eq('objekt_id', q.id).eq('art', 'geaendert');
+    expect(journal).toEqual([{ aenderungen: {
+      status: { alt: 'Entwurf', neu: 'Versendet' }, quote_date: { alt: '2026-01-10', neu: neu.datum }, valid_until: { alt: '2099-01-01', neu: neu.gueltigBis },
+    } }]);
+    // Schon versendet: das Datum bleibt, und es geht nichts mit einem anderen hinaus.
+    const zweite = await senden(pl, auftrag('angebot', q.id, `Datum ${q.nummer} zwei`, { angebotsdatum: neu }));
+    expect(zweite.status).toBe(409);
+    expect(await angekommen(`Datum ${q.nummer} zwei`)).toBeNull();
   });
 
   it('mit Annahme-Link nur, wenn es einen offenen gibt', async () => {

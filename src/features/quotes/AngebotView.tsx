@@ -953,6 +953,8 @@ export default function AngebotView() {
       {mail && company && kunde.zustand === 'bereit' && (() => {
         const neuesDatum = !mail.nachLink && q.status === 'Entwurf' && mailDatumHeute ? datumAufHeute(q, todayStr()) : null;
         const gilt = neuesDatum ? { ...q, ...neuesDatum } : q;
+        // Der beim Senden frisch gelesene Stand — auf ihm beruht ein vorab gesetztes Datum.
+        let gelesen = q;
         return (
           <BelegMailDialog
             key={`${q.id}-${mail.geaendert ?? 0}`}
@@ -983,15 +985,20 @@ export default function AngebotView() {
                 setMail({ ...mail, geaendert: (mail.geaendert ?? 0) + 1 });
                 throw new Error(GEAENDERT);
               }
+              gelesen = frisch;
               const quote = neuesDatum ? { ...frisch, ...neuesDatum } : frisch;
-              if (neuesDatum) {
-                await updateQuote(q.id, { ...neuesDatum, stand: frisch.updatedAt });
-                // Scheitert das Senden danach, ist das neue Datum trotzdem gespeichert.
-                setAngebot({ zustand: 'bereit', daten: quote });
-              }
               // Ein Entwurf mit den heutigen Firmendaten — der Versand hält genau diese fest.
               return angebotPdfBlob({ company: await belegFirma(company, quote.ausstellerStand), quote, kunde: kunde.daten });
             }}
+            // Scheitert das Senden, behält der Entwurf sein Datum (N-A-2).
+            angebotsdatum={neuesDatum ? {
+              datum: neuesDatum.quoteDate!,
+              gueltigBis: neuesDatum.validUntil,
+              vorher: async () => {
+                await updateQuote(q.id, { ...neuesDatum, stand: gelesen.updatedAt });
+                setAngebot({ zustand: 'bereit', daten: { ...gelesen, ...neuesDatum } });
+              },
+            } : undefined}
             pdfLaden={() => void pdf(gilt)}
             zusatz={<>
               {mail.geaendert && <Hinweiszeile stufe="warn" role="alert"><p>{GEAENDERT}</p></Hinweiszeile>}
