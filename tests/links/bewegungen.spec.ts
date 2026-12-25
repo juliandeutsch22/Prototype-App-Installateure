@@ -59,7 +59,14 @@ async function aufzeichnen(page: Page, sel: string, eigenschaft: 'transform' | '
         (B1 „reduzierte Bewegung“: 0 Bilder). Gemessen wird weiter ab dem
         ersten Bild mit Element; das Fenster schützt nur vor dem Hängen.
       */
-      if (t0 < 0 ? performance.now() - start < 15_000 : performance.now() - t0 < (ms as number) && el) requestAnimationFrame(bild);
+      /*
+        BIS DIE BEWEGUNG STEHT, mindestens `ms` (25.12.2026): ein Blatt fährt
+        jetzt 340 ms, und das ab dem ersten gezeichneten Bild. Unter Last ist
+        das nach 420 ms noch nicht zu Ende, und das letzte Bild der Spur wäre
+        nicht das Endbild. Bliebe sie hängen, steht sie nach 5 s noch daneben.
+      */
+      const laeuft = !!el && el.getAnimations().some((a) => a.playState !== 'finished') && performance.now() - t0 < 5000;
+      if (t0 < 0 ? performance.now() - start < 15_000 : (laeuft || performance.now() - t0 < (ms as number)) && el) requestAnimationFrame(bild);
       else w.spurFertig = true;
     };
     const start = performance.now();

@@ -104,7 +104,11 @@ export function bewegen(
 ): Animation | null {
   if (!kannBewegen(el)) return null;
   if (Array.isArray(bilder) && !el.hasAttribute('data-geist') && bilder.some((b) => SENKRECHT.test(String(b.transform ?? ''))) && traegtTakt(el)) {
-    bilder = bilder.map(({ transform: _, ...rest }) => rest);
+    bilder = bilder.map((b) => {
+      const ohne = { ...b };
+      delete ohne.transform;
+      return ohne;
+    });
     // Nur verschoben, nichts geblendet: dann bleibt es stehen.
     if (!bilder.some((b) => Object.keys(b).some((k) => k !== 'offset' && k !== 'easing'))) return null;
   }
