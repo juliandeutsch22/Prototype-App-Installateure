@@ -43,7 +43,7 @@ import { betriebsKonditionen, konditionenAbweichungen, kundenVorgabe, zahlungsbe
 import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
 import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
 import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
-import { useKundenFuer } from '@/features/customers/useKundenFuer';
+import { kundenDazu, ohneDoppelte, useKundenFuer } from '@/features/customers/useKundenFuer';
 import type { Abgezogene } from './bmdExport';
 import { buchungskonten, type Buchungskonto } from '@/lib/db/konten';
 import { listEntriesForProjects, unverrechneteStunden, type OffeneStunden } from '@/lib/db/timeEntries';
@@ -657,6 +657,8 @@ export default function InvoicesView() {
   const [wartungVorschlaege, setWartungVorschlaege] = useState<WartungVorschlag[]>([]);
   const [ohneBelege, setOhneBelege] = useState<string | null>(null);
   const [ausgabenFehler, setAusgabenFehler] = useState(false);
+  /** Der Kunde der Baustelle ließ sich beim Zusammenstellen nicht laden — die Vorschau sagt es. */
+  const [kundeFehler, setKundeFehler] = useState(false);
   /*
     Zwei Hinweise zum Material der Scheine (24.10.2026): ein Schein im schon
     abgerechneten Zeitraum, und Entwürfe, deren Material abgezogen ist.
@@ -886,12 +888,12 @@ export default function InvoicesView() {
    * Namen, aber nur, wenn der Name eindeutig ist. Zwei „Familie Huber" im
    * Stamm, und die Rechnung ginge an die Anschrift der falschen.
    */
-  function kundeZu(customerId: string | undefined, name: string | undefined) {
-    const verknuepft = customerId ? kunden.find((k) => k.id === customerId) : undefined;
+  function kundeZu(customerId: string | undefined, name: string | undefined, aus = kunden) {
+    const verknuepft = customerId ? aus.find((k) => k.id === customerId) : undefined;
     if (verknuepft) return verknuepft;
     const gesucht = (name ?? '').trim().toLowerCase();
     if (!gesucht) return undefined;
-    const treffer = kunden.filter((k) => k.name.trim().toLowerCase() === gesucht);
+    const treffer = aus.filter((k) => k.name.trim().toLowerCase() === gesucht);
     return treffer.length === 1 ? treffer[0] : undefined;
   }
   const [exportVon, setExportVon] = useState(() => exportZeitraum(exportVorwahl(todayStr()), todayStr()).von);
@@ -2158,7 +2160,24 @@ export default function InvoicesView() {
       ersten Änderung einer Position verloren (P2-09).
     */
     const baustelle = projects.find((x) => x.projectNumber === projectNumber);
-    const treffer = kundeZu(baustelle?.customerId, baustelle?.customerName);
+    /*
+      NOCH NICHT GELADEN IST NICHT DASSELBE WIE „OHNE VORGABE“ (G-11,
+      Nachtrag): Wer bei langsamem Netz gleich zusammenstellte, bekam eine
+      Rechnung ohne den Nachlass des Kunden und ohne seine UID, ohne Hinweis.
+      Fehlt der Kunde hier, wird er geholt; geht das nicht, steht es da.
+    */
+    let treffer = kundeZu(baustelle?.customerId, baustelle?.customerName);
+    let nichtGeladen = false;
+    if (!treffer && user && baustelle) {
+      try {
+        const geholt = await kundenDazu(user.companyId, [baustelle.customerId], [baustelle.customerName]);
+        treffer = kundeZu(baustelle.customerId, baustelle.customerName, geholt);
+        setKunden((alt) => ohneDoppelte([...alt, ...geholt]));
+      } catch {
+        nichtGeladen = true;
+      }
+    }
+    setKundeFehler(nichtGeladen);
     let gilt = assembled.discount ?? rabatt;
     /*
       DER NACHLASS DES KUNDEN (G-11) gilt, was nach Aufwand entsteht. Pauschale,
@@ -5082,6 +5101,16 @@ export default function InvoicesView() {
                     ? `Der Schein vom ${datumAT(entwuerfe[0].datum)} ist noch Entwurf.`
                     : `${entwuerfe.length} Scheine dieser Baustelle sind noch Entwurf (${entwuerfe.map((e) => datumAT(e.datum)).join(', ')}).`}
                 </p>
+              </Hinweiszeile>
+            </div>
+          )}
+          {kundeFehler && (
+            <div className="mt-4">
+              <Hinweiszeile stufe="warn" einzelheiten={<p>
+                Zahlungsziel, Skonto, Nachlass und UID stammen deshalb nicht aus der Kundenakte. Noch einmal
+                zusammenstellen holt sie nach.
+              </p>}>
+                <p>Die Angaben des Kunden konnten nicht geladen werden.</p>
               </Hinweiszeile>
             </div>
           )}

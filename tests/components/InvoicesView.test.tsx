@@ -6623,6 +6623,42 @@ describe('Konditionen gelten nur für die Rechnung, die gerade entsteht (G1)', (
       });
     });
 
+    /*
+      Nachtrag: Der Kunde war beim Klick noch nicht da (langsames Netz), und
+      Nachlass und UID fehlten still. Gegenprobe: ohne das Nachholen ist das
+      Rabattfeld leer bzw. steht kein Hinweis da.
+    */
+    it('kommt auch an, wenn der Kunde beim Zusammenstellen noch nicht geladen ist', async () => {
+      kunden = [{ ...HUBER, vatId: 'ATU55556666' }];
+      const db = await import('@/lib/db/customers');
+      const echt = vi.mocked(db.kundenNachNamen).getMockImplementation()!;
+      // Der erste Abruf (beim Öffnen der Seite) hängt; geholt wird beim Klick.
+      vi.mocked(db.kundenNachNamen).mockImplementationOnce(() => new Promise(() => undefined));
+      try {
+        await bisZurVorschau();
+        expect(screen.getByLabelText('Rabatt %')).toHaveValue('5');
+        expect(wert('Zahlungsziel')).toBe('30 Tage, bis 01.10.2026 — laut Kunde');
+        expect(screen.getByLabelText(/UID-Nummer des Kunden/)).toHaveValue('ATU55556666');
+        expect(screen.queryByText(/Angaben des Kunden konnten nicht/)).toBeNull();
+      } finally { vi.mocked(db.kundenNachNamen).mockImplementation(echt); }
+    });
+
+    it('sagt es, wenn der Kunde nicht zu laden ist — noch einmal zusammenstellen holt ihn nach', async () => {
+      kunden = [HUBER];
+      const db = await import('@/lib/db/customers');
+      const echt = vi.mocked(db.kundenNachNamen).getMockImplementation()!;
+      vi.mocked(db.kundenNachNamen).mockImplementation(async () => { throw new Error('offline'); });
+      try {
+        await bisZurVorschau();
+        expect(screen.getByText('Die Angaben des Kunden konnten nicht geladen werden.')).toBeInTheDocument();
+        expect(screen.getByLabelText('Rabatt %')).toHaveValue('');
+        vi.mocked(db.kundenNachNamen).mockImplementation(echt);
+        await zusammenstellen();
+        await waitFor(() => expect(screen.getByLabelText('Rabatt %')).toHaveValue('5'));
+        expect(screen.queryByText('Die Angaben des Kunden konnten nicht geladen werden.')).toBeNull();
+      } finally { vi.mocked(db.kundenNachNamen).mockImplementation(echt); }
+    });
+
     it('ein Skonto von 0 % heißt: dieser Kunde bekommt keinen, auch wenn der Betrieb einen zusagt', async () => {
       firma.rates = { ...firma.rates, skontoProzent: 2, skontoTage: 7 };
       kunden = [{ id: 'k1', name: 'Familie Huber', skontoProzent: 0 }];

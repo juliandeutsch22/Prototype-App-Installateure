@@ -142,10 +142,16 @@ Formular; Fehler stehen je Zeile im Probelauf, die Vorschau nennt die Werte, die
 Übernahme legt nur neue Kunden an: an bestehenden ändert sie nichts. Eine 0 bei Nachlass oder Frist heißt
 „nichts vereinbart“ (so schreiben es Altprogramme), Skonto 0 % heißt wie in der Akte „bekommt keinen“.
 
+**Nachtrag: der Kunde ist beim Klick noch nicht da.** Wer bei langsamem Netz gleich zusammenstellte, bekam eine
+Rechnung ohne den Nachlass und ohne die UID, ohne Hinweis. Fehlt der Kunde der Baustelle, wird er beim
+Zusammenstellen geholt (`kundenDazu`); geht das nicht, sagt es die Vorschau, und noch einmal zusammenstellen holt
+ihn nach.
+
 | Prüfung | Ergebnis | Gegenprobe |
 |---|---|---|
 | `konditionen`, `kundenZusammenfuehren` (App) | grün | siehe nächste Zeile |
 | `InvoicesView`, `QuotesView`, `KundenakteView`, `CustomersView` | grün | Vorgabe des Kunden ausgeschaltet: 13 der 17 Fälle rot |
+| `InvoicesView` (Kunde kommt erst beim Klick, Laden scheitert) | grün | ohne das Nachholen: beide rot |
 | `kundenCsv`, `KundenImport` | grün | ohne die Änderung an `kundenCsv.ts`: 3 rot |
 | `kundenEinspielen` (Probecontainer) | 6 grün | ohne die Migration: Felder leer, rot |
 | `kundeUmbenennenFelder`, `kundenZusammenfuehren` (Probecontainer) | 27 grün | ohne die Migration: Spalten fehlen, rot |
