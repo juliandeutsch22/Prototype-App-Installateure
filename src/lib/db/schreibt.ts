@@ -78,6 +78,7 @@ const TABELLEN: Record<string, string> = {
   mahnkosten_verzichten: 'invoices',
   mahnung_festhalten: 'invoices',
   mahnung_zuruecknehmen: 'invoices',
+  zahlstand_neu_rechnen: 'invoices',
   nachricht_loeschen: 'nachrichten_teilnehmer',
   nachricht_reagieren: 'nachrichten_teilnehmer',
   nachricht_senden: 'nachrichten_teilnehmer',

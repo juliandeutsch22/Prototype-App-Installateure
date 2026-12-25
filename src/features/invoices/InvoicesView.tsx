@@ -26,6 +26,7 @@ import {
   RECHNUNG_TREFFER,
   listInvoicesByIds,
   rechnungVersuchKlaeren,
+  zahlstandNeuRechnen,
   rechnungsnummernVorZeitraum,
   rechnungErsetzen,
 } from '@/lib/db/invoices';
@@ -2479,21 +2480,28 @@ export default function InvoicesView() {
     let versuchDiesesAusstellens: OffenerVersuch | null = null;
     try {
       const project = projects.find((p) => p.projectNumber === projectNumber);
-      const invoiceDate = todayStr();
+      const heute = todayStr();
       /*
-        DIESELBE RECHNUNG WIE DIE ZEILE „ZAHLUNG“ DER VORSCHAU (G1): was dort
-        stand, kommt so auf den Beleg. Mit Rücklass gilt der Skonto auf den
-        Zahlbetrag (seit 10.10.2026, `zugesagterSkonto`).
+        KEIN DATUM VOM GERÄT (Grenze 30): an die Datenbank geht die
+        Vereinbarung in Tagen, ihre Antwort trägt Rechnungsdatum, Zahlungsziel
+        und Skontofrist — die kommen auf das PDF. Ob ein Skonto zugesagt ist
+        und wie hoch, sagt dieselbe Rechnung wie die Zeile „Zahlung“ der
+        Vorschau (G1); mit Rücklass gilt er auf den Zahlbetrag.
       */
-      const bedingungen = zahlungsbedingungen({
+      const { skonto } = zahlungsbedingungen({
         konditionen: rates,
-        rechnungsdatum: invoiceDate,
+        rechnungsdatum: heute,
         art,
         forderungBrutto: summen.totalBrutto,
         ruecklassBetrag: ruecklass?.betrag ?? null,
       });
-      const dueDate = bedingungen.zahlungsziel;
-      const skonto = bedingungen.skonto;
+      /*
+        NUR WO EIN TAG DES GERÄTS AUF DEN BELEG KÄME — als Ende der Leistung
+        oder als vorgeschlagene Frist des Haftrücklasses —, geht er mit: geht
+        die Uhr falsch, weist die Datenbank ab, statt ihn einzufrieren.
+      */
+      const tagVomGeraet = leistungVon === heute || leistungBis === heute
+        || (ruecklass?.art === 'haft' && ruecklass.bis === haftruecklassBisVorschlag(heute));
 
       /**
        * Nummer JETZT verbindlich ziehen, nicht schon beim Aufbau der Vorschau.
@@ -2551,8 +2559,8 @@ export default function InvoicesView() {
         customerName: project?.customerName ?? '–',
         address: anschrift,
         leistungsort,
-        invoiceDate,
-        dueDate,
+        ...(tagVomGeraet ? { invoiceDate: heute } : {}),
+        zahlungszielTage: rates.dueDays,
         // Die Kennung der Wartung gehört in die Abdeckung, nicht auf die Zeile.
         positions: ohneWartungskennung(beleg.positions),
         vatRate: satz,
@@ -2597,7 +2605,7 @@ export default function InvoicesView() {
         gesamtVat: abzuege.length > 0 ? summen.gesamtVat : undefined,
         gesamtBrutto: abzuege.length > 0 ? summen.gesamtBrutto : undefined,
         skontoProzent: skonto?.skontoProzent ?? null,
-        skontoBis: skonto?.skontoBis ?? null,
+        skontoTage: skonto ? rates.skontoTage : null,
         paymentStatus: 'Offen',
         // Leerstring statt undefined: ein leeres Feld sagt ehrlich
         // „nicht angegeben".
@@ -2617,7 +2625,7 @@ export default function InvoicesView() {
         STORNIEREN UND NEU AUSSTELLEN IN EINEM ZUG (V6): scheitert das
         Ausstellen, bleibt auch der Storno aus — die alte gilt weiter.
       */
-      const { id: neueId, invoiceNumber: reserved } = ersatz
+      const ausgestellt = ersatz
         ? await rechnungErsetzen(user.companyId, { id: ersatz.alt.id, grund: ersatz.grund }, neueRechnung, {
             praefix: vorsaetze.rechnung,
             versuch: versuchDiesesAusstellens.kennung,
@@ -2635,6 +2643,7 @@ export default function InvoicesView() {
             bis zu ihrem Storno gesperrt.
           */
           zeitbuchungenMinuten(beleg.linkedEntries, beleg.entries));
+      const { id: neueId, invoiceNumber: reserved } = ausgestellt;
       const ersetzt = ersatz?.alt;
 
       // Ab jetzt steht die Rechnung. PDF-Ausgabe ist ein unabhängiger Folgeschritt.
@@ -2651,8 +2660,8 @@ export default function InvoicesView() {
           },
           leistungsort,
           invoiceNumber: reserved,
-          invoiceDate,
-          dueDate,
+          invoiceDate: ausgestellt.invoiceDate ?? '',
+          dueDate: ausgestellt.dueDate ?? '',
           // Der GEÄNDERTE Zeitraum, nicht der abgeleitete: auf dem Beleg steht,
           // was im Feld steht.
           assembled: {
@@ -2678,7 +2687,7 @@ export default function InvoicesView() {
           steuerbefreiung: brauchtBefreiung ? steuerbefreiung.trim() : undefined,
           bestellnummer: bestellnummer.trim() || undefined,
           ruecklass: ruecklass ? { art: ruecklass.art, prozent: ruecklass.prozent, betrag: ruecklass.betrag, bis: ruecklass.bis } : null,
-          skonto,
+          skonto: skonto && { ...skonto, skontoBis: ausgestellt.skontoBis ?? '' },
         });
       };
       try { await pdfErzeugen(); }
@@ -2688,6 +2697,10 @@ export default function InvoicesView() {
       toast.success(ersetzt
         ? `Rechnung ${reserved} erstellt — ${ersetzt.invoiceNumber} ist storniert`
         : `Rechnung ${reserved} erstellt`);
+      // Die Vorschau hat mit dem Tag des Geräts gerechnet — weicht er ab, soll es niemand erst am Beleg merken.
+      if (ausgestellt.invoiceDate && ausgestellt.invoiceDate !== heute) {
+        toast.wichtig(`Rechnung ${reserved} trägt das Datum ${datumAT(ausgestellt.invoiceDate)}. Das Datum dieses Geräts (${datumAT(heute)}) stimmt nicht — bitte berichtigen.`);
+      }
       /*
         WAR AUF DIE ALTE SCHON GEZAHLT, ist das jetzt ein Guthaben — die
         Stornorechnung sagt „verrechnen“. Angeboten wird, es gleich auf die
@@ -3731,6 +3744,14 @@ export default function InvoicesView() {
         ? [{ label: 'Verzicht auf Mahnkosten aufheben …', onSelect: ausDemFenster(() => setMahnFolge({ art: 'aufheben', inv })) }]
         : []),
       /*
+        NICHTS ZU ZAHLEN, ABER „OFFEN“ (Grenze 29): eine ältere
+        Schlussrechnung, deren Rest null ist. Ein Eingang über null Euro geht
+        nicht; die Datenbank rechnet auf Wunsch nach.
+      */
+      ...(inv.paymentStatus !== 'Storniert' && imArbeitsstand(inv) && stand.rest <= 0 && stand.guthaben <= 0 && !einblick
+        ? [{ label: 'Zahlstand neu rechnen', onSelect: ausDemFenster(() => void zahlstandRechnen(inv)) }]
+        : []),
+      /*
         DIE BANKGARANTIE (seit 10.10.2026): nur, wo ein Rücklass offen ist —
         oder schon abgelöst wurde, dann zum Ändern oder Zurücknehmen.
       */
@@ -3809,6 +3830,16 @@ export default function InvoicesView() {
           ]),
     ];
   };
+
+  async function zahlstandRechnen(inv: WithId<Invoice>) {
+    try {
+      const neu = await zahlstandNeuRechnen(inv.id);
+      offeneNeuLaden();
+      toast.success(`Rechnung ${inv.invoiceNumber}: Zahlstand „${neu}“`);
+    } catch (err) {
+      toast.error(grundAus(err, 'Der Zahlstand konnte nicht neu gerechnet werden.'));
+    }
+  }
 
   /** Die Zeile einer Rechnung — und, falls es sie gibt, die ihrer Stornorechnung direkt darunter. */
   const rechnungZeile = (inv: WithId<Invoice>) => (

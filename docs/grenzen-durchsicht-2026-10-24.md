@@ -606,7 +606,8 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
 - **Bestehende Schlussrechnungen mit Rest 0 bleiben „Offen“**, bis ihr
   Zahlstand neu gerechnet wird (G4). Grund Altdaten: ein Nachrechnen aller
   Rechnungen änderte Produktionszeilen; neue stehen gleich nach dem
-  Ausstellen als „Bezahlt“.
+  Ausstellen als „Bezahlt“. **Seit Paket 24 schließt der Betrieb sie selbst**
+  (Grenze 29): „Zahlstand neu rechnen“ im Menü der einzelnen Rechnung.
 - **Ältere Rechnungen haben keinen gespeicherten Leistungsnachweis; ihr
   Nachdruck bleibt ohne** (G6). Grund Altdaten: was damals angehängt war,
   ist nirgends festgehalten.
@@ -616,7 +617,12 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
   Grund Altdaten: ihre Summe wurde beim Festhalten nicht gespeichert.
 - **Die Oberfläche bietet kein abweichendes Rechnungsdatum an** (G5). Grund
   rechtlich: das Ausstellungsdatum ist der Tag der Ausstellung. Übernahmen
-  und Prüfungen setzen ein Datum ausdrücklich in der Datenbank.
+  und Prüfungen setzen ein Datum ausdrücklich in der Datenbank. Seit Paket 24
+  (Grenze 30) schickt die App keines mehr; auch Zahlungsziel und Skontofrist
+  rechnet die Datenbank. Ein Gerät mit falscher Uhr stellt damit aus —
+  abgewiesen wird nur noch, wenn sein Tag selbst auf den Beleg käme
+  (Leistungsende, vorgeschlagene Frist des Haftrücklasses). Grund rechtlich:
+  der Beleg ist eingefroren, ein falscher Tag stünde für immer darauf.
 - **Ob die Kanzlei die Umbuchungszeile Debitoren an Debitoren übernimmt oder
   den offenen Posten selbst ausgleicht** (V7). Grund: liegt bei der Kanzlei.
 - **Ein noch nicht neu geladenes Gerät schreibt Umbuchungen im

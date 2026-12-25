@@ -133,10 +133,10 @@ export function rechnungsnummernVorZeitraum(companyId: string, von: string, durc
  */
 export function rechnungAusstellen(
   companyId: string,
-  inv: Omit<NewInvoice, 'invoiceNumber'>,
+  inv: pg.Rechnungsentwurf,
   nummer: { praefix?: string; desired?: number; datumAusdruecklich?: boolean; versuch?: string },
   zeitStand?: Record<string, number>,
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<pg.Ausgestellt> {
   return pg.rechnungAusstellen(companyId, inv, nummer, zeitStand);
 }
 
@@ -146,9 +146,9 @@ export type { VersuchGeklaert } from './pg/invoices';
 export function rechnungErsetzen(
   companyId: string,
   alt: { id: string; grund: string },
-  inv: Omit<NewInvoice, 'invoiceNumber'>,
+  inv: pg.Rechnungsentwurf,
   nummer: { praefix?: string; versuch?: string },
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<pg.Ausgestellt> {
   return pg.rechnungErsetzen(companyId, alt, inv, nummer);
 }
 
@@ -200,6 +200,10 @@ export function mahnkostenOffen(companyId: string): Promise<pg.MahnkostenOffen[]
 
 export function mahnkostenVerzichten(rechnungId: string, grund: string): Promise<void> {
   return pg.mahnkostenVerzichten(rechnungId, grund);
+}
+
+export function zahlstandNeuRechnen(rechnungId: string): ReturnType<typeof pg.zahlstandNeuRechnen> {
+  return pg.zahlstandNeuRechnen(rechnungId);
 }
 
 export function mahnkostenVerzichtAufheben(rechnungId: string): Promise<void> {

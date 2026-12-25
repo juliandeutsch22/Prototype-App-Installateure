@@ -704,6 +704,30 @@ export async function listInvoicesForCustomer(
 export type NewInvoice = Omit<Invoice, 'id' | 'companyId' | 'createdAt'>;
 
 /**
+ * Eine Rechnung, wie die Ansicht sie zum Ausstellen gibt: ohne Nummer und
+ * ohne Tage. Datum, Zahlungsziel und Skontofrist rechnet die Datenbank aus der
+ * Vereinbarung in Tagen (Grenze 30) — ein Gerät mit falscher Uhr stellt so
+ * trotzdem richtig aus. Feste Tage nehmen Übernahme und Prüfungen; ein
+ * mitgeschicktes `invoiceDate` muss sonst der heutige Tag sein.
+ */
+export type Rechnungsentwurf = Omit<NewInvoice, 'invoiceNumber' | 'invoiceDate' | 'dueDate'> & {
+  invoiceDate?: string;
+  dueDate?: string;
+  zahlungszielTage?: number;
+  skontoTage?: number | null;
+};
+
+/** Was die Datenbank zu einer ausgestellten Rechnung sagt — diese Tage gehören auf den Beleg. */
+export interface Ausgestellt {
+  id: string;
+  invoiceNumber: string;
+  invoiceDate?: string;
+  dueDate?: string;
+  skontoBis?: string;
+  bereits?: boolean;
+}
+
+/**
  * Ein leeres Datumsfeld ist NICHT angegeben, nicht „der 1. Jänner".
  *
  * In der App heisst „nicht angegeben" ein Leerstring — so gibt es ein
@@ -732,11 +756,12 @@ function leerAlsNull(wert: string | undefined): string | null | undefined {
  * nächsten neuen Feld auseinander, und eine Rechnung verlöre es still.
  */
 function anlegeDaten(
-  inv: Omit<NewInvoice, 'invoiceNumber'> & { invoiceNumber?: string },
+  inv: Rechnungsentwurf,
   zeitStand?: Record<string, number>,
 ) {
   const {
-    positions, discount, linkedEntries, linkedOrders, linkedWorkSheets, linkedWartungen, linkedRuestPositionen, ...roh
+    positions, discount, linkedEntries, linkedOrders, linkedWorkSheets, linkedWartungen, linkedRuestPositionen,
+    zahlungszielTage, skontoTage, ...roh
   } = inv;
   const kopf = {
     ...roh,
@@ -765,6 +790,8 @@ function anlegeDaten(
       discount_mode: discount?.mode ?? null,
       discount_value: discount?.value ?? null,
       discount_label: discount?.label ?? null,
+      // Grenze 30: Tage statt Daten — keine Spalten, die Datenbank rechnet daraus (`app.rechnungsfristen`).
+      ...(zahlungszielTage != null ? { zahlungsziel_tage: zahlungszielTage, skonto_tage: skontoTage ?? null } : {}),
       /*
         G-5: die Minuten je Zeitbuchung, wie die Vorschau sie sah — ein
         eigener Schlüssel im Kopf, nie in `p_belege` (dort liest die
@@ -809,11 +836,11 @@ function anlegeDaten(
  */
 export async function rechnungAusstellen(
   companyId: string,
-  inv: Omit<NewInvoice, 'invoiceNumber'>,
+  inv: Rechnungsentwurf,
   nummer: { praefix?: string; desired?: number; datumAusdruecklich?: boolean; versuch?: string },
   /** G-5: Minuten je Zeitbuchung aus der Vorschau (`zeitbuchungenMinuten`) — die Datenbank vergleicht sie. */
   zeitStand?: Record<string, number>,
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<Ausgestellt> {
   void companyId;
   return ausstellenAufruf('rechnung_ausstellen', {
     ...anlegeDaten(inv, zeitStand),
@@ -834,7 +861,7 @@ export async function rechnungAusstellen(
 async function ausstellenAufruf(
   funktion: 'rechnung_ausstellen' | 'rechnung_ersetzen',
   args: Record<string, unknown>,
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<Ausgestellt> {
   const { data, error } = await derClient().rpc(funktion, args)
     .then((antwort) => antwort, () => { throw new RechnungsAntwortUnklar(); });
   if (error) {
@@ -848,11 +875,15 @@ async function ausstellenAufruf(
       || typeof data.invoice_number !== 'string' || !data.invoice_number.trim()) {
     throw new RechnungsAntwortUnklar();
   }
-  const r = data as { id: string; invoice_number: string; invoice_date?: string; bereits?: boolean };
+  const r = data as {
+    id: string; invoice_number: string; invoice_date?: string; due_date?: string | null; skonto_bis?: string | null; bereits?: boolean;
+  };
   return {
     id: String(r.id),
     invoiceNumber: String(r.invoice_number),
     ...(typeof r.invoice_date === 'string' ? { invoiceDate: r.invoice_date } : {}),
+    ...(typeof r.due_date === 'string' ? { dueDate: r.due_date } : {}),
+    ...(typeof r.skonto_bis === 'string' ? { skontoBis: r.skonto_bis } : {}),
     ...(r.bereits === true ? { bereits: true } : {}),
   };
 }
@@ -867,9 +898,9 @@ async function ausstellenAufruf(
 export async function rechnungErsetzen(
   companyId: string,
   alt: { id: string; grund: string },
-  inv: Omit<NewInvoice, 'invoiceNumber'>,
+  inv: Rechnungsentwurf,
   nummer: { praefix?: string; versuch?: string },
-): Promise<{ id: string; invoiceNumber: string; invoiceDate?: string; bereits?: boolean }> {
+): Promise<Ausgestellt> {
   void companyId;
   return ausstellenAufruf('rechnung_ersetzen', {
     p_alt: alt.id,
@@ -1076,6 +1107,16 @@ export async function mahnkostenVerzichten(rechnungId: string, grund: string): P
 export async function mahnkostenVerzichtAufheben(rechnungId: string): Promise<void> {
   const { error } = await derClient().rpc('mahnkosten_verzicht_aufheben', { p_invoice: rechnungId });
   if (error) throw new Error(error.message);
+}
+
+/**
+ * Den Zahlstand EINER Rechnung neu rechnen (Grenze 29) — für ältere
+ * Schlussrechnungen mit Rest null, die „Offen“ stehen. Gibt den neuen Stand zurück.
+ */
+export async function zahlstandNeuRechnen(rechnungId: string): Promise<Invoice['paymentStatus']> {
+  const { data, error } = await derClient().rpc('zahlstand_neu_rechnen', { p_invoice: rechnungId });
+  if (error) throw new Error(error.message);
+  return data as Invoice['paymentStatus'];
 }
 
 const MAHNUNGEN = 'mahnungen';

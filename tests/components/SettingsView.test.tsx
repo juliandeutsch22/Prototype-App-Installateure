@@ -61,7 +61,7 @@ vi.mock('@/lib/db/kosten', () => ({ kostensaetze: () => kostensaetze() }));
 const vorschlagen = vi.fn(async () => ({ gesetzt: 12, ohneEinkauf: 3, ohneAufschlag: 0 }));
 vi.mock('@/lib/db/materials', () => ({ verkaufspreiseVorschlagen: () => vorschlagen() }));
 
-const nummernschemaSetzen = vi.fn(async (_b: number, _d: boolean) => SERVERJAHR + 1);
+const nummernschemaSetzen = vi.fn<(beginn: number, durchlaufend: boolean) => Promise<number>>(async () => SERVERJAHR + 1);
 
 let firma: Partial<Company> = { id: 'perl', name: 'Perl Installationen' };
 

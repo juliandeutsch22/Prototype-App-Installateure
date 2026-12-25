@@ -172,3 +172,22 @@ Datenbank.
 | `nummernschema` (Probecontainer; Jahreswechsel, Rechte, gleichzeitig) | 11 grün | `naechste_nummer_kern` in alter Fassung: 6 rot |
 | sechs Dateien rund um Nummer und Rechnung (Probecontainer) | 44 grün | bleibt gleich |
 | `kontoauszugAbgleich`, `buchhaltungExport`, `invoiceNumbers`, `SettingsView` | grün | Einstellung in der App übergangen: 8 rot |
+
+## Grenzen 29 und 30 — Zahlstand neu rechnen, kein Rechnungsdatum vom Gerät
+
+**Gebaut** (`20261227070000_rechnung_fristen_und_zahlstand.sql`).
+
+- **Grenze 30.** Die App schickt `zahlungsziel_tage` und `skonto_tage`; `app.rechnungsfristen` rechnet Zahlungsziel
+  und Skontofrist ab dem Tag der Datenbank, `rechnung_ausstellen` und `rechnung_ersetzen` geben sie zurück, und so
+  stehen sie auf dem PDF. Weicht der Tag des Geräts ab, sagt es eine Meldung nach dem Ausstellen.
+- **Eine Ausnahme mit Absicht:** ist das Leistungsende der heutige Tag des Geräts oder die Frist des Haftrücklasses
+  daraus vorgeschlagen, geht der Tag mit, und die Datenbank weist bei falscher Uhr ab wie bisher — sonst stünde ein
+  falscher Tag eingefroren auf dem Beleg.
+- **Grenze 29.** `zahlstand_neu_rechnen` ruft für eine Rechnung dieselbe Funktion wie jeder Eingang. Der Handgriff steht
+  nur, wo er etwas ändert: offen, nicht storniert, Rest null.
+- **Ältere App-Fassung:** schickt weiter Tage und bekommt dasselbe Ergebnis wie bisher (eigener Test).
+
+| Prüfung | Ergebnis | Gegenprobe |
+|---|---|---|
+| `rechnungsdatumServer`, `schlussOhneRest` (Probecontainer) | 15 grün | Fristen und Nachrechnen ausgeschaltet: 6 rot |
+| `InvoicesView` | 460 grün | Tag des Geräts auf dem PDF, Handgriff weg: 2 rot |

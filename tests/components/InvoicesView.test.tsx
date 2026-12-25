@@ -13,6 +13,7 @@ import InvoicesView from '@/features/invoices/InvoicesView';
 import { bankgarantieSetzen, cancelInvoice } from '@/lib/db/invoices';
 import { updateCustomer } from '@/lib/db/customers';
 import { zurueckhalten } from './zurueckhalten';
+import { localDateStr } from '@/lib/time';
 
 /**
  * Die Rechnungsansicht — bis jetzt ohne eigenen Test, und dabei die Ansicht,
@@ -89,6 +90,21 @@ let scheine: (WorkSheet & { id: string })[] = [];
 let katalog: Material[] = [];
 let reservierteNummer = 'RE-2026-1099';
 let reservierungWirft: Error | null = null;
+/*
+  GRENZE 30: Datum, Zahlungsziel und Skontofrist rechnet die Datenbank aus den
+  Tagen (`app.rechnungsfristen`) und gibt sie zurück. `datenbankTag` weicht ab,
+  wenn die Uhr des Geräts falsch geht.
+*/
+let datenbankTag: string | null = null;
+function fristenDerDatenbank(inv: { zahlungszielTage?: number; skontoTage?: number | null; skontoProzent?: number | null }) {
+  const tag = datenbankTag ?? localDateStr(new Date());
+  const plus = (n: number) => new Date(Date.parse(`${tag}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  const ziel = inv.zahlungszielTage ?? 0;
+  return {
+    invoiceDate: tag, dueDate: plus(ziel),
+    ...(inv.skontoProzent ? { skontoBis: plus(Math.min(inv.skontoTage ?? 0, ziel)) } : {}),
+  };
+}
 let ausstellungWartet: Promise<{ id: string; invoiceNumber: string }> | null = null;
 
 const reserve = vi.fn();
@@ -102,6 +118,7 @@ const ersetze = vi.fn<(...a: unknown[]) => Promise<{ id: string; invoiceNumber: 
 /** Die Klärung eines unterbrochenen Versuchs (G2); ohne Vorgabe: weiter kein Netz. */
 const klaerung = vi.fn<(kennung: string) => Promise<unknown>>(async () => { throw new RechnungsAntwortUnklar(); });
 const mahnung = vi.fn();
+const zahlstandNeu = vi.fn<(id: string) => Promise<string>>(async () => 'Bezahlt');
 /** Die gespeicherten Mahnungen einer Rechnung (seit 10.10.2026). */
 const gespeicherteMahnungen = vi.fn<(...a: unknown[]) => Promise<unknown[]>>(async () => []);
 /** Beglichene Rechnungen mit offenen Mahnkosten (Paket 24, G-8) — ab Werk keine. */
@@ -246,7 +263,7 @@ vi.mock('@/lib/db/invoices', async () => {
     */
     rechnungAusstellen: (
       c: string,
-      inv: Invoice,
+      inv: Invoice & { zahlungszielTage?: number; skontoTage?: number | null },
       nummer: { praefix?: string; desired?: number },
       zeitStand?: Record<string, number>,
     ) => {
@@ -255,7 +272,7 @@ vi.mock('@/lib/db/invoices', async () => {
       zeitStandBeimAusstellen(zeitStand);
       if (reservierungWirft) return Promise.reject(reservierungWirft);
       lege(inv);
-      return ausstellungWartet ?? Promise.resolve({ id: 'neu', invoiceNumber: reservierteNummer });
+      return ausstellungWartet ?? Promise.resolve({ id: 'neu', invoiceNumber: reservierteNummer, ...fristenDerDatenbank(inv) });
     },
     /*
       Die Rechnungen EINER BAUSTELLE — für den Abzug auf der Schlussrechnung.
@@ -284,6 +301,7 @@ vi.mock('@/lib/db/invoices', async () => {
     mahnungZuruecknehmen: (...a: unknown[]) => zuruecknehmen(...a),
     mahnkostenVerzichten: (...a: unknown[]) => verzichten(...a),
     mahnkostenVerzichtAufheben: (...a: unknown[]) => verzichtAufheben(...a),
+    zahlstandNeuRechnen: (id: string) => zahlstandNeu(id),
     cancelInvoice: vi.fn(async () => undefined),
     reactivateInvoice: vi.fn(async () => undefined),
     deleteInvoice: vi.fn(async () => undefined),
@@ -583,6 +601,7 @@ beforeEach(() => {
   reservierteNummer = 'RE-2026-1099';
   reservierungWirft = null;
   ausstellungWartet = null;
+  datenbankTag = null;
   reihenfolge.length = 0;
   reserve.mockClear();
   lege.mockClear();
@@ -4834,7 +4853,7 @@ describe('Skonto beim Anlegen', () => {
     const knopf = await bisZurVorschau();
     await userEvent.click(knopf);
     await waitFor(() => expect(lege).toHaveBeenCalled());
-    expect(lege.mock.calls[0][0]).toMatchObject({ skontoProzent: 3, skontoBis: '2026-09-11' });
+    expect(lege.mock.calls[0][0]).toMatchObject({ skontoProzent: 3, skontoTage: 10, zahlungszielTage: 14 });
     await waitFor(() => expect(pdfAusgabe).toHaveBeenCalled());
     expect(pdfAusgabe.mock.calls[0][0]).toMatchObject({ skonto: { skontoProzent: 3, skontoBis: '2026-09-11' } });
   });
@@ -4843,7 +4862,30 @@ describe('Skonto beim Anlegen', () => {
     const knopf = await bisZurVorschau();
     await userEvent.click(knopf);
     await waitFor(() => expect(lege).toHaveBeenCalled());
-    expect(lege.mock.calls[0][0]).toMatchObject({ skontoProzent: null, skontoBis: null });
+    expect(lege.mock.calls[0][0]).toMatchObject({ skontoProzent: null, skontoTage: null });
+  });
+
+  // Grenze 30: das Datum kommt aus der Antwort der Datenbank, nicht vom Gerät.
+  it('ein Gerät mit falscher Uhr stellt aus — PDF und Hinweis nennen den Tag der Datenbank', async () => {
+    firma.rates = { fach: 65, helper: 45, nightSurcharge: 0.5, emergencySurcharge: 1, vatRate: 0.2, dueDays: 14,
+      skontoProzent: 3, skontoTage: 10 };
+    datenbankTag = '2026-10-05';
+    await userEvent.click(await bisZurVorschau());
+    await waitFor(() => expect(pdfAusgabe).toHaveBeenCalled());
+    const geschickt = lege.mock.calls[0][0];
+    for (const feld of ['invoiceDate', 'dueDate', 'skontoBis']) expect(geschickt).not.toHaveProperty(feld);
+    expect(pdfAusgabe.mock.calls[0][0]).toMatchObject({
+      invoiceDate: '2026-10-05', dueDate: '2026-10-19', skonto: { skontoBis: '2026-10-15' },
+    });
+    expect(await screen.findByText(/trägt das Datum 05\.10\.2026\. Das Datum dieses Geräts \(01\.09\.2026\) stimmt nicht/)).toBeInTheDocument();
+  });
+
+  it('kommt der Tag des Geräts auf den Beleg (Ende der Leistung), geht er zur Prüfung mit', async () => {
+    const knopf = await bisZurVorschau();
+    fireEvent.change(screen.getByLabelText(/Leistung bis/), { target: { value: '2026-09-01' } });
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    expect(lege.mock.calls[0][0].invoiceDate).toBe('2026-09-01');
   });
 });
 
@@ -4884,7 +4926,9 @@ describe('Rücklass beim Anlegen', () => {
     await userEvent.click(knopf);
     await waitFor(() => expect(lege).toHaveBeenCalled());
     expect(lege.mock.calls[0][0]).toMatchObject({ ruecklassArt: 'haft', skontoProzent: 3 });
-    expect(lege.mock.calls[0][0].skontoBis).toBeTruthy();
+    expect(lege.mock.calls[0][0].skontoTage).toBe(10);
+    // Die vorgeschlagene Frist des Rücklasses rechnet ab dem Tag des Geräts — er geht zur Prüfung mit.
+    expect(lege.mock.calls[0][0].invoiceDate).toBe('2026-09-01');
   });
 
   it('ohne Satz wird nicht ausgestellt — und es steht da, warum', async () => {
@@ -6378,7 +6422,7 @@ describe('Konditionen gelten nur für die Rechnung, die gerade entsteht (G1)', (
     await waitFor(() => expect(lege).toHaveBeenCalledTimes(1));
     // Bleibt gleich: für DIESE Rechnung gelten die angepassten Konditionen.
     const erste = lege.mock.calls[0][0] as Invoice;
-    expect(erste).toMatchObject({ dueDate: '2026-10-01', vatRate: 0.1, skontoProzent: 3, skontoBis: '2026-09-11' });
+    expect(erste).toMatchObject({ zahlungszielTage: 30, vatRate: 0.1, skontoProzent: 3, skontoTage: 10 });
     expect(erste.positions?.some((p) => p.unitPrice === 58)).toBe(true);
     await waitFor(() => expect(screen.queryByRole('button', { name: /Rechnung erstellen/ })).toBeNull());
 
@@ -6387,7 +6431,7 @@ describe('Konditionen gelten nur für die Rechnung, die gerade entsteht (G1)', (
     await userEvent.click(await zusammenstellen());
     await waitFor(() => expect(lege).toHaveBeenCalledTimes(2));
     const zweite = lege.mock.calls[1][0] as Invoice;
-    expect(zweite).toMatchObject({ dueDate: '2026-09-15', vatRate: 0.2, skontoProzent: null, skontoBis: null });
+    expect(zweite).toMatchObject({ zahlungszielTage: 14, vatRate: 0.2, skontoProzent: null, skontoTage: null });
     expect(zweite.positions?.some((p) => p.unitPrice === 68)).toBe(true);
     expect(zweite.positions?.some((p) => p.unitPrice === 58)).toBe(false);
   });
@@ -6505,7 +6549,7 @@ describe('Konditionen gelten nur für die Rechnung, die gerade entsteht (G1)', (
       await waitFor(() => expect(lege).toHaveBeenCalledOnce());
       // 8 h × 68 € = 544,00; 5 % Nachlass = 27,20 → 516,80 netto, 620,16 brutto.
       expect(lege.mock.calls[0][0]).toMatchObject({
-        dueDate: '2026-10-01', skontoProzent: 3, skontoBis: '2026-09-11',
+        zahlungszielTage: 30, skontoProzent: 3, skontoTage: 10,
         discount: { mode: 'percent', value: 5, label: 'Stammkunde' }, totalNetto: 516.8, totalBrutto: 620.16,
       });
     });
@@ -7798,5 +7842,36 @@ describe('Offene Mahnkosten (G-8)', () => {
     await screen.findByText(/RE-2026-0088/);
     expect(screen.queryByText(/^Zu mahnen/)).toBeNull();
     expect(screen.queryByText(/Mahnkosten offen:/)).toBeNull();
+  });
+});
+
+/* Grenze 29: eine ältere Schlussrechnung mit Rest null steht „Offen“ und ließ sich nicht schließen. */
+describe('Zahlstand neu rechnen (Grenze 29)', () => {
+  const schluss = {
+    id: 'r9', invoiceNumber: 'RE-2026-0090', projectNumber: '2026-042', customerName: 'Familie Huber', art: 'schluss',
+    invoiceDate: '2026-07-01', dueDate: '2099-01-01', totalNetto: 0, totalVat: 0, totalBrutto: 0, vatRate: 0.2,
+    gesamtNetto: 1000, gesamtVat: 200, gesamtBrutto: 1200, paymentStatus: 'Offen', bezahltBetrag: 0,
+  } as Invoice & { id: string };
+
+  it('steht nur an der offenen Rechnung ohne Rest und rechnet genau diese nach', async () => {
+    rechnungen = [schluss];
+    zeige('/invoices?ansicht=alle');
+    await rechnungOeffnen('RE-2026-0090');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Zahlstand neu rechnen' })));
+    expect(await screen.findByText('Rechnung RE-2026-0090: Zahlstand „Bezahlt“')).toBeInTheDocument();
+    expect(zahlstandNeu).toHaveBeenCalledWith('r9');
+  });
+
+  it.each([
+    ['mit offenem Rest', { totalNetto: 100, totalVat: 20, totalBrutto: 120 }],
+    ['schon bezahlt', { paymentStatus: 'Bezahlt' }],
+    ['storniert', { paymentStatus: 'Storniert' }],
+  ])('bleibt gleich: %s gibt es den Handgriff nicht', async (_fall, mehr) => {
+    rechnungen = [{ ...schluss, ...mehr } as Invoice & { id: string }];
+    zeige('/invoices?ansicht=alle');
+    await rechnungOeffnen('RE-2026-0090');
+    await waitFor(() => handlung({ name: /PDF/ }));
+    expect(screen.queryByRole('menuitem', { name: 'Zahlstand neu rechnen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zahlstand neu rechnen' })).toBeNull();
   });
 });
