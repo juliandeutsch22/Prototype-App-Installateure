@@ -65,7 +65,12 @@ vi.mock('@/lib/db/users', () => ({
 /** Abgeschlossene Baustellen: nicht unter den laufenden, nur nach Nummer zu finden. */
 let abgeschlossen: Project[] = [];
 vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: vi.fn(async () => BAUSTELLEN),
+  // Die laufenden, wie die Datenbank sie kennt: für die Auswahl — und daraus „Noch einzuplanen“.
+  listActiveProjects: vi.fn<(c?: string, max?: number) => Promise<Project[]>>(async () => BAUSTELLEN),
+  baustellenOhneEinsatzImZeitraum: vi.fn(async (von: string, bis: string, suche: string, anzahl: number) => {
+    const { ohneEinsatzAntwort } = await import('../faelle/baustellenStand');
+    return ohneEinsatzAntwort(await projekte.listActiveProjects('perl', 1000), einsaetze, von, bis, suche, anzahl);
+  }),
   // Für die Baustellenauswahl im Seitenfenster.
   listRecentProjects: vi.fn(async () => BAUSTELLEN),
   listProjectsByNumbers: vi.fn(async (_c: string, nummern: string[] = []) => [
@@ -1575,6 +1580,7 @@ describe('Der offene Plan bleibt aktuell (P-4)', () => {
     expect((await within(screen.getByRole('row', { name: /Max Mustermann/ })).findAllByText(/abwesend|fehlt/)).length).toBeGreaterThan(0);
     vi.mocked(urlaubDb.listAbwesendInRange).mockRejectedValue(new Error('Failed to fetch'));
     vi.mocked(projekte.listActiveProjects).mockRejectedValue(new Error('Failed to fetch'));
+    vi.mocked(projekte.listProjectsByNumbers).mockRejectedValueOnce(new Error('Failed to fetch'));
     act(() => aktualisierenAusloesen());
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     expect(within(screen.getByRole('row', { name: /Max Mustermann/ })).getAllByText(/abwesend|fehlt/).length).toBeGreaterThan(0);
@@ -1582,7 +1588,7 @@ describe('Der offene Plan bleibt aktuell (P-4)', () => {
   });
 
   it('scheiterte schon das Öffnen, holt das Nachsehen den Teil und nimmt den Hinweis weg', async () => {
-    vi.mocked(projekte.listActiveProjects).mockRejectedValueOnce(new Error('Failed to fetch'));
+    vi.mocked(projekte.listProjectsByNumbers).mockRejectedValueOnce(new Error('Failed to fetch'));
     zeige();
     expect(await screen.findByText(/Die Baustellen konnte.? nicht geladen werden/)).toBeInTheDocument();
     act(() => aktualisierenAusloesen());
@@ -1644,7 +1650,7 @@ describe('Einsatzplanung — Kunden erst mit den Baustellen', () => {
 
   it('kommen die Baustellen nach den Einsätzen, steht nie die Nummer statt des Kunden', async () => {
     let freigeben: () => void = () => undefined;
-    vi.mocked(projekte.listActiveProjects).mockImplementation(
+    vi.mocked(projekte.listProjectsByNumbers).mockImplementation(
       () => new Promise((fertig) => { freigeben = () => fertig(BAUSTELLEN); }),
     );
     zeige();
@@ -1899,16 +1905,43 @@ describe('Einsatzplanung — Planlinie', () => {
       expect(a.getByText(/Baustellen · auf Person und Tag ziehen/)).toHaveTextContent('9 Baustellen · auf Person und Tag ziehen');
       const feld = a.getByRole('searchbox', { name: 'Noch einzuplanen durchsuchen' });
       await userEvent.type(feld, 'heiz');
-      expect(a.getAllByRole('button', { name: /einplanen$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Bäckerei Hofer · Heizung (2026-103) einplanen']);
+      // Gesucht wird in der Datenbank, kurz nach dem letzten Tastendruck (Paket 29).
+      await waitFor(() => expect(a.getAllByRole('button', { name: /einplanen$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Bäckerei Hofer · Heizung (2026-103) einplanen']));
       await userEvent.clear(feld);
       await userEvent.type(feld, '2026-105');
-      expect(a.getAllByRole('button', { name: /einplanen$/ })).toHaveLength(1);
+      await waitFor(() => expect(a.getAllByRole('button', { name: /einplanen$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Familie F (2026-105) einplanen']));
       await userEvent.clear(feld);
       await userEvent.type(feld, 'gibt es nicht');
-      expect(a.queryAllByRole('button', { name: /einplanen$/ })).toHaveLength(0);
+      await waitFor(() => expect(a.queryAllByRole('button', { name: /einplanen$/ })).toHaveLength(0));
       expect(a.getByText('Keine Baustelle passt zu „gibt es nicht“.')).toBeInTheDocument();
       // Die Zahl bleibt die aller Baustellen — die Suche grenzt nur die Liste ein.
       expect(a.getByText(/Baustellen · auf Person und Tag ziehen/)).toHaveTextContent('9 Baustellen');
+    });
+
+    /*
+      P-3 (Durchsicht 23.11.2026): gerechnet wurde mit den geladenen
+      Baustellen, höchstens 500. Gegenprobe (gesehen): am Stand davor
+      steht dort „500 Baustellen“.
+    */
+    it('520 laufende: die Zahl aller, geholt nur zwanzig; „weitere“ holt die nächsten, die Suche findet die 519.', async () => {
+      const alle = Array.from({ length: 520 }, (_, i) => ({
+        id: `g${i}`, companyId: 'perl', projectNumber: `G-${String(i).padStart(3, '0')}`, customerName: `Kunde ${String(i).padStart(3, '0')}`, status: 'Aktiv',
+      }) as Project);
+      vi.mocked(projekte.listActiveProjects).mockImplementation(async (_c, max = 500) => alle.slice(0, max));
+      const geholt = vi.mocked(projekte.baustellenOhneEinsatzImZeitraum);
+      geholt.mockClear();
+      zeige();
+      const a = within(await screen.findByRole('complementary', { name: 'Noch einzuplanen' }));
+      expect(a.getByText(/Baustellen · auf Person und Tag ziehen/)).toHaveTextContent('520 Baustellen');
+      expect(hinweiszeile(/520 laufende Baustellen ohne Einsatz in dieser Woche: Kunde 000 \(G-000\), Kunde 001 \(G-001\), Kunde 002 \(G-002\) und 517 weitere/)).toBeInTheDocument();
+      expect(a.getAllByRole('button', { name: /einplanen$/ })).toHaveLength(20);
+      expect(geholt.mock.calls.every((c) => c[3] === 20)).toBe(true);
+      await userEvent.click(a.getByRole('button', { name: 'und 500 weitere anzeigen' }));
+      await waitFor(() => expect(a.getAllByRole('button', { name: /einplanen$/ })).toHaveLength(40));
+      await userEvent.type(a.getByRole('searchbox', { name: 'Noch einzuplanen durchsuchen' }), '518');
+      expect(await a.findByRole('button', { name: 'Kunde 518 (G-518) einplanen' })).toBeInTheDocument();
+      // Während gesucht wird, nennt die Zeile darüber weiter die ersten aller.
+      expect(hinweiszeile(/520 laufende Baustellen ohne Einsatz in dieser Woche: Kunde 000/)).toBeInTheDocument();
     });
 
     it('einklappen: schmale Leiste mit Zahl, und es bleibt eingeklappt — für diese Person', async () => {

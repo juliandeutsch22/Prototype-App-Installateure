@@ -56,11 +56,11 @@ vi.mock('@/lib/db/termine', () => ({
   terminLoeschen: vi.fn(async () => undefined),
 }));
 vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: vi.fn(async () => {
+  listActiveProjects: vi.fn(async () => [PROJEKT]),
+  listProjectsByNumbers: vi.fn(async () => {
     if (ladefehler) throw new Error('kein Netz');
     return [PROJEKT];
   }),
-  listProjectsByNumbers: vi.fn(async () => [PROJEKT]),
 }));
 let personen: AppUser[] = [MONTEUR, KOLLEGE];
 vi.mock('@/lib/db/users', () => ({ listUsers: vi.fn(async () => personen) }));
@@ -518,6 +518,8 @@ describe('Einsatzplanung — löschen', () => {
 describe('Einsatzplanung — wenn etwas nicht lädt', () => {
   it('sagt es, statt eine leere Baustellenliste zu zeigen', async () => {
     ladefehler = true;
+    // Geholt werden die Baustellen der Einsätze dieses Tages (Paket 29).
+    einsaetze = [{ id: 'a1', companyId: 'perl', date: HEUTE, projectNumber: '2026-042', userId: 'u1', userName: 'Max Mustermann' } as Assignment & { id: string }];
     zeige();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Die Baustellen konnte nicht geladen werden.',

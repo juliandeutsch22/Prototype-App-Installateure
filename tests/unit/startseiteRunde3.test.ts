@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { forderungsStand } from '@shared/forderungen';
+import { baustellenStand } from '../faelle/baustellenStand';
 import type { Invoice, Project, Wartung } from '@/types';
 import { tageWort, tageWortDativ } from '@/lib/time';
 import { endeUeberschritten, unterMindestmenge, wartungenOhneBaustelle } from '@/features/dashboard/start/regeln';
@@ -30,7 +31,7 @@ describe('Tage nach einer Präposition (G2)', () => {
 
   it('„Ende überschritten“ sagt „seit 5 Tagen“', () => {
     const p = { id: 'p1', projectNumber: 'PR-187', status: 'Aktiv', endDate: '2026-10-01', customerName: 'Max Musterkunde' } as Project;
-    const a = endeUeberschritten([p], HEUTE)!;
+    const a = endeUeberschritten({ anzahl: 1, zeilen: [p as Project & { id: string }] }, HEUTE)!;
     expect(a.zeilen[0].status).toEqual({ text: 'seit 5 Tagen', ton: 'fehl' });
   });
 
@@ -92,7 +93,7 @@ describe('Handlungsbedarf der Leitung (G6)', () => {
     invoiceDate: '2026-08-01', dueDate: '2026-08-15', mahnstufe: 0 } as Invoice & { id: string };
 
   it('heißt der dringliche Abschnitt „Dringend“ — nicht wie die Kennzahl „Überfällig“', () => {
-    const s = startseite({ projekte: [ende], forderungen: forderungsStand([rechnung], HEUTE, undefined, 3) }, umfeld);
+    const s = startseite({ baustellen: baustellenStand([ende], HEUTE), forderungen: forderungsStand([rechnung], HEUTE, undefined, 3) }, umfeld);
     const titel = s.abschnitte.map((a) => a.titel);
     expect(titel[0]).toBe('Dringend');
     const kennzahlen = s.kennzahlen.map((k) => k.label);
@@ -100,7 +101,7 @@ describe('Handlungsbedarf der Leitung (G6)', () => {
   });
 
   it('die Baustelle über dem Endtermin steht darin als „Ende überschritten“', () => {
-    const s = startseite({ projekte: [ende] }, umfeld);
+    const s = startseite({ baustellen: baustellenStand([ende], HEUTE) }, umfeld);
     const zeile = s.abschnitte[0].zeilen.find((z) => z.key === 'ende');
     expect(zeile?.status).toEqual({ text: 'Ende überschritten', ton: 'fehl' });
   });

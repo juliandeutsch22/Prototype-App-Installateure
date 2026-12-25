@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import type { Project } from '@/types';
@@ -28,12 +28,12 @@ const alle: (Project & { id: string })[] = [
   },
 ];
 
-const listActiveProjects = vi.fn(async () => aktiv);
+const listActiveProjects = vi.fn<(companyId: string, max?: number, fuer?: string) => Promise<(Project & { id: string })[]>>(async () => aktiv);
 const listRecentProjects = vi.fn(async () => alle);
 const listProjectsByNumbers = vi.fn(async () => alle);
 
 vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: () => listActiveProjects(),
+  listActiveProjects: (c: string, max?: number, fuer?: string) => listActiveProjects(c, max, fuer),
   listRecentProjects: () => listRecentProjects(),
   listProjectsByNumbers: () => listProjectsByNumbers(),
   // A11: die Suche über die Grenze hinaus.
@@ -242,10 +242,10 @@ describe('Baustellenauswahl — wenn die Grenze greift', () => {
     );
 
   it('sagt es, sobald die Grenze erreicht ist', async () => {
-    listActiveProjects.mockResolvedValue(viele(500));
+    listActiveProjects.mockResolvedValue(viele(50));
     render(<BaustellenSelect companyId="perl" value="" onChange={vi.fn()} />);
 
-    expect(await screen.findByText(/zeigt die ersten 500 laufenden Baustellen — jede andere findet die Suche/)).toBeInTheDocument();
+    expect(await screen.findByText(/zeigt 50 laufende Baustellen: die zugeteilten, die zuletzt gebuchten und die jüngsten\. Jede andere findet die Suche/)).toBeInTheDocument();
   });
 
   /*
@@ -253,7 +253,7 @@ describe('Baustellenauswahl — wenn die Grenze greift', () => {
     über „Baustellen“. Jetzt sucht die Datenbank über alle.
   */
   it('findet über die Suche eine Baustelle jenseits der Grenze und wählt sie', async () => {
-    listActiveProjects.mockResolvedValue(viele(500));
+    listActiveProjects.mockResolvedValue(viele(50));
     gesucht = [{ id: 'weit', companyId: 'perl', projectNumber: '2026-777', customerName: 'Kunde Weit', status: 'Aktiv' } as Project & { id: string }];
     const gewaehlt = vi.fn();
     render(<BaustellenSelect companyId="perl" value="" onChange={gewaehlt} />);
@@ -263,31 +263,50 @@ describe('Baustellenauswahl — wenn die Grenze greift', () => {
     gesucht = [];
   });
 
+  /*
+    WER VORNE STEHT, HÄNGT AN DER PERSON (L-6): die Datenbank bekommt gesagt,
+    für wen gewählt wird. Gegenprobe (gesehen): vorher wurde ohne Grenze und
+    ohne Person gefragt.
+  */
+  it('fragt fünfzig, für die Person, für die gebucht wird — und beim Wechsel neu, ohne die Wahl zu verlieren', async () => {
+    const gewaehlt = { id: 'w', companyId: 'perl', projectNumber: 'B-77', customerName: 'Nur bei Max', status: 'Aktiv' } as Project & { id: string };
+    listActiveProjects.mockImplementation(async (_c, _m, fuer) => (fuer === 'max' ? [gewaehlt, ...aktiv] : aktiv));
+    listProjectsByNumbers.mockResolvedValue([]);
+    const { rerender } = render(<BaustellenSelect companyId="perl" value="B-77" onChange={vi.fn()} meineUid="max" />);
+    await screen.findByText('Nur bei Max (B-77)');
+    expect(listActiveProjects).toHaveBeenLastCalledWith('perl', 50, 'max');
+    rerender(<BaustellenSelect companyId="perl" value="B-77" onChange={vi.fn()} meineUid="eva" />);
+    await waitFor(() => expect(listActiveProjects).toHaveBeenLastCalledWith('perl', 50, 'eva'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('combobox')).toHaveValue('B-77');
+    expect(screen.getByRole('combobox')).toBeEnabled();
+  });
+
   it('schweigt bei einem gewöhnlichen Betrieb', async () => {
-    // Achtzig laufende Baustellen sind viel — und weit unter der Grenze. Ein
-    // Hinweis, der dort erschiene, wäre täglicher Lärm über dem Feld, das der
-    // Monteur bei jeder Buchung bedient.
-    listActiveProjects.mockResolvedValue(viele(80));
+    // Unter der Grenze steht alles im Feld. Ein Hinweis, der dort erschiene,
+    // wäre täglicher Lärm über dem Feld, das der Monteur bei jeder Buchung
+    // bedient.
+    listActiveProjects.mockResolvedValue(viele(40));
     render(<BaustellenSelect companyId="perl" value="" onChange={vi.fn()} />);
 
     await screen.findByText(/Kunde 0/);
-    expect(screen.queryByText(/die ersten \d+ laufenden/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/zeigt \d+ laufende/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Andere Baustelle suchen')).toBeNull();
   });
 
   it('verwechselt den Ausweichweg nicht mit der Grenze', async () => {
     /*
       Gibt es keine laufende Baustelle, weicht die Komponente auf die zuletzt
-      angelegten aus — und die bringen ihre EIGENE Grenze mit. Dort „nur die
-      ersten 500 laufenden" zu behaupten wäre schlicht falsch: laufend ist
+      angelegten aus — und die bringen ihre EIGENE Grenze mit. Dort „50 laufende
+      Baustellen" zu behaupten wäre schlicht falsch: laufend ist
       keine davon.
     */
     listActiveProjects.mockResolvedValue([]);
-    listRecentProjects.mockResolvedValue(viele(500));
+    listRecentProjects.mockResolvedValue(viele(50));
     render(<BaustellenSelect companyId="perl" value="" onChange={vi.fn()} />);
 
     expect(await screen.findByText(/Keine laufende Baustelle/)).toBeInTheDocument();
-    expect(screen.queryByText(/die ersten \d+ laufenden/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/zeigt \d+ laufende/)).not.toBeInTheDocument();
   });
 });
 

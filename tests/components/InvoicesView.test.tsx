@@ -368,10 +368,15 @@ const umbuchen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'u1');
 const createZahlungMitSkonto = vi.fn(async () => undefined);
 const createZahlungAufgeteilt = vi.fn<(c: string, z: Record<string, unknown>, teile: Record<string, number>) => Promise<void>>(async () => undefined);
 
-vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: vi.fn(async () => [PROJEKT]),
-  listProjectsByNumbers: vi.fn(async () => [PROJEKT]),
-}));
+vi.mock('@/lib/db/projects', () => {
+  const listActiveProjects = vi.fn(async (): Promise<Project[]> => [PROJEKT]);
+  return {
+    listActiveProjects,
+    // Wie die Datenbank: genau die gefragten Nummern.
+    listProjectsByNumbers: vi.fn(async (_c: string, nummern: readonly string[]) =>
+      (await listActiveProjects()).filter((p) => nummern.includes(p.projectNumber))),
+  };
+});
 let kunden: Array<{
   id?: string; name: string; vatId?: string; address?: string;
   plz?: string; ort?: string; adressePruefen?: boolean; kundenart?: 'privat' | 'unternehmen' | null;
@@ -1269,6 +1274,34 @@ describe('Reverse Charge in der Rechnungsmaske', () => {
     const gefragt = vi.mocked(db.kundenNachNamen).mock.calls.flatMap((c) => [...c[1]]);
     expect(gefragt).toContain('familie huber');
     expect('listCustomers' in db).toBe(false);
+  });
+
+  /*
+    L-6 (Durchsicht 23.11.2026): beim Öffnen kamen alle laufenden Baustellen,
+    für jede ihr Kunde und dazu jeder Kunde noch einmal über den Namen.
+    Gegenprobe (gesehen): am Stand davor wird nach den laufenden gefragt und
+    „Verknüpft GmbH“ über den Namen gesucht.
+  */
+  it('holt beim Öffnen nur, was die Rechnungen brauchen: verknüpfte Kunden über die Kennung, Baustellen nur für unverknüpfte (L-6)', async () => {
+    const db = await import('@/lib/db/customers');
+    const projekte = await import('@/lib/db/projects');
+    for (const f of [db.kundenNachNamen, db.listCustomersByIds, projekte.listProjectsByNumbers, projekte.listActiveProjects]) vi.mocked(f).mockClear();
+    kunden = [{ id: 'k7', name: 'Verknüpft GmbH' }, { id: 'k8', name: 'Alt & Söhne' }];
+    const basis = {
+      companyId: 'perl', dateIso: '2026-09-01', laborItems: [], materialItems: [], totalNetto: 100, vatRate: 20, totalVat: 20, totalBrutto: 120, paymentStatus: 'Offen',
+    } as unknown as Invoice;
+    rechnungen = [
+      { ...basis, id: 'r7', invoiceNumber: '2026-0007', projectNumber: 'B-7', customerId: 'k7', customerName: 'Verknüpft GmbH' },
+      { ...basis, id: 'r8', invoiceNumber: '2026-0008', projectNumber: 'B-8', customerId: undefined, customerName: 'Alt & Söhne' },
+    ];
+    zeige();
+    await screen.findAllByText(/Verknüpft GmbH/);
+    await waitFor(() => expect(db.kundenNachNamen).toHaveBeenCalled());
+    expect(vi.mocked(db.kundenNachNamen).mock.calls.flatMap((c) => [...c[1]])).toEqual(['alt & söhne']);
+    expect(vi.mocked(db.listCustomersByIds).mock.calls.flatMap((c) => [...c[1]])).toEqual(['k7']);
+    expect(vi.mocked(projekte.listProjectsByNumbers).mock.calls.flatMap((c) => [...c[1]])).toEqual(['B-8']);
+    // Das Auswahlfeld fragt selbst, erst wenn es dasteht — die Ansicht nicht mehr.
+    expect(vi.mocked(projekte.listActiveProjects).mock.calls.length).toBeLessThanOrEqual(1);
   });
 
   it('weist auf eine UID hin, die keine sein kann', async () => {

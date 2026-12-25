@@ -9,18 +9,19 @@
  * mit ihm das „alle im Budget“ (`aufbau.ts`).
  *
  * Gegenprobe: ohne die Änderung scheitert `leitung` als Ganzes.
+ *
+ * Seit P-3 (Durchsicht 23.11.2026) rechnet `startseite_budget` in der
+ * Datenbank; die Rechte sind dieselben, also gilt dasselbe.
  */
 import { describe, it, expect, vi } from 'vitest';
 
-const stunden = vi.fn<(n: string[]) => Promise<unknown[]>>();
+const budget = vi.fn<(ab: number, je: number) => Promise<unknown>>();
 vi.mock('@/lib/db/timeEntries', () => ({
-  stundenDerBaustellen: (n: string[]) => stunden(n),
   listOwnEntriesSince: vi.fn(), listOwnEntriesInRange: vi.fn(), listEntriesInRange: vi.fn(),
 }));
 vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: vi.fn(async () => [
-    { id: 'p1', projectNumber: 'B-1', customerName: 'Huber', status: 'Aktiv', estimatedHours: 10 },
-  ]),
+  startseiteBaustellen: vi.fn(async () => ({ aktiv: 1, ende: { anzahl: 0, zeilen: [] }, ohneLeitung: { anzahl: 0, zeilen: [] } })),
+  startseiteBudget: (ab: number, je: number) => budget(ab, je),
   listProjectsByNumbers: vi.fn(async () => []),
 }));
 vi.mock('@/lib/db/users', () => ({ listUsers: vi.fn(async () => []), getUserByUid: vi.fn() }));
@@ -30,15 +31,16 @@ const k = { user: { uid: 'u1', companyId: 'c1', role: 'Administrator' as const }
 
 describe('Startseite der Leitung: Budgetstand', () => {
   it('scheitern die Stunden, fehlt nur der Budgetstand — die Baustellen bleiben', async () => {
-    stunden.mockRejectedValueOnce(new Error('Die Stunden der Baustellen sieht nur die Leitung'));
+    budget.mockRejectedValueOnce(new Error('Die Stunden der Baustellen sieht nur die Leitung'));
     const d = await leitung(k, { einsatzplanung: false, wartung: false, budget: true });
-    expect(d.projekte?.map((p) => p.projectNumber)).toEqual(['B-1']);
+    expect(d.baustellen?.aktiv).toBe(1);
     expect(d.budget).toBeUndefined();
   });
 
   it('mit den Stunden steht der Budgetstand da — wie bisher', async () => {
-    stunden.mockResolvedValueOnce([{ projectNumber: 'B-1', art: 'fach', minuten: 540, userId: 'x', userName: 'X', zuletzt: '2026-10-01' }]);
+    budget.mockResolvedValueOnce({ ueber: 0, nah: 1, zeilen: [{ projectNumber: 'B-1', customerName: 'Huber', estimatedHours: 10, minuten: 540, pct: 90 }] });
     const d = await leitung(k, { einsatzplanung: false, wartung: false, budget: true });
-    expect(d.budget?.map((b) => [b.projectNumber, b.pct])).toEqual([['B-1', 90]]);
+    expect(budget).toHaveBeenLastCalledWith(90, 3);
+    expect(d.budget).toEqual({ ueber: 0, nah: 1, zeilen: [{ projectNumber: 'B-1', titel: 'Huber', pct: 90, usedMin: 540, estimatedHours: 10 }] });
   });
 });

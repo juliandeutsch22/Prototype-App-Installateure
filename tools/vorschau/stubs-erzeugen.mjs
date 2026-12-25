@@ -325,7 +325,15 @@ const FEST = {
     "  return A({ gruppen: ['Offen', 'In Bearbeitung', 'Abholbereit'].map((status) => { const z = offen.filter((o) => o.status === status); return { status, anzahl: z.length, zeilen: z.slice(0, f.anzahl[status] ?? 20) }; }),\n" +
     '    projekte: [...new Set(offen.map((o) => o.projectNumber).filter(Boolean))], zuBestellen: 0 });\n' +
     '};\n' +
-    'export const anforderungenBeobachten = () => () => {};\n',
+    'export const anforderungenBeobachten = () => () => {};\n' +
+    // „Zuletzt angefordert“ (Paket 29) über alle eigenen: je Artikel die jüngste, der Baustelle oder der letzten Tage.
+    'export const zuletztAngefordert = (nr: string, tage: number, anzahl: number) => {\n' +
+    "  const alle = (D.bestellungen as unknown as Array<{ transactionType?: string; materialId?: string; projectNumber?: string; quantity: number; createdAt: number }>).filter((o) => o.transactionType === 'order' && o.materialId).sort((a, b) => b.createdAt - a.createdAt);\n" +
+    '  const derBaustelle = nr ? alle.filter((o) => o.projectNumber === nr) : [];\n' +
+    '  const quelle = derBaustelle.length ? derBaustelle : alle.filter((o) => o.createdAt >= Date.now() - tage * 864e5);\n' +
+    '  const je = [...new Map([...quelle].reverse().map((o) => [o.materialId, o])).values()].sort((a, b) => b.createdAt - a.createdAt).slice(0, anzahl);\n' +
+    '  return A({ fuerBaustelle: derBaustelle.length > 0, artikel: je.map((o) => ({ materialId: o.materialId!, menge: o.quantity, am: o.createdAt })) });\n' +
+    '};\n',
   projects:
     /* Die Baustellenliste seit 15.11.2026 aus der Datenbank (`baustellen_liste`): je Gruppe Zahl und erste Zeilen. */
     'export const baustellenListe = (f: { anzahl: Record<string, number>; teilenAb?: number }) => {\n' +
@@ -337,6 +345,29 @@ const FEST = {
     "    aktiv: alle.filter((p) => p.status === 'Aktiv').length, ende: 0, gesamt: alle.length, neuesteNummern: alle.map((p) => p.projectNumber) });\n" +
     '};\n' +
     'export const baustellenBudgetLage = () => A({ ueber: 0, nah: 0, nummern: [] });\n' +
+    /*
+      SEIT PAKET 29 (P-3, L-6) kommen Zahlen, Auswahl und „Noch einzuplanen“
+      aus der Datenbank: hier dieselben Regeln über die Beispiele, begrenzt wie
+      dort — sonst zeigte der gewachsene Bestand tausende Zeilen, die es in der
+      App nicht mehr gibt.
+    */
+    "type P = { id: string; projectNumber: string; customerName?: string; bezeichnung?: string; status?: string; endDate?: string; projectManagers?: string[] };\n" +
+    'const PROJEKTE = D.baustellen as unknown as P[];\n' +
+    "export const listActiveProjects = (_c: string, max = 50) => A(PROJEKTE.filter((p) => p.status === 'Aktiv' || p.status === 'Pausiert').slice(0, max));\n" +
+    'export const listProjectsByNumbers = (_c: string, nummern: string[]) => { const n = new Set(nummern); return A(PROJEKTE.filter((p) => n.has(p.projectNumber))); };\n' +
+    'const TEIL = (z: P[], je: number) => ({ anzahl: z.length, zeilen: z.slice(0, je) });\n' +
+    'export const startseiteBaustellen = (heute: string, je: number) => {\n' +
+    "  const aktiv = PROJEKTE.filter((p) => p.status === 'Aktiv');\n" +
+    "  return A({ aktiv: aktiv.length, ende: TEIL(aktiv.filter((p) => p.endDate && p.endDate < heute).sort((a, b) => a.endDate!.localeCompare(b.endDate!)), je), ohneLeitung: TEIL(aktiv.filter((p) => !p.projectManagers?.length), je) });\n" +
+    '};\n' +
+    'export const startseiteBudget = () => A({ ueber: 0, nah: 0, zeilen: [] });\n' +
+    'export const baustellenOhneEinsatzImZeitraum = (von: string, bis: string, suche: string, anzahl: number) => {\n' +
+    '  const mit = new Set((D.einsaetze as Array<{ date: string; projectNumber: string }>).filter((e) => e.date >= von && e.date <= bis).map((e) => e.projectNumber));\n' +
+    "  const offen = PROJEKTE.filter((p) => p.status === 'Aktiv' && !mit.has(p.projectNumber)).sort((a, b) => (a.customerName ?? '').localeCompare(b.customerName ?? '', 'de'));\n" +
+    "  const woerter = suche.toLowerCase().split(/\\s+/).filter(Boolean);\n" +
+    "  const treffer = offen.filter((p) => woerter.every((w) => [p.customerName, p.projectNumber, p.bezeichnung].join(' ').toLowerCase().includes(w)));\n" +
+    '  return A({ gesamt: offen.length, treffer: treffer.length, zeilen: treffer.slice(0, anzahl) });\n' +
+    '};\n' +
     'export const baustellenBeobachten = () => () => {};\n' +
     /*
       Der vereinbarte Umfang (A-10), nur für die gefragten Baustellen: mit `*`

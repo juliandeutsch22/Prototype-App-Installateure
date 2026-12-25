@@ -1,13 +1,13 @@
-import { useEffect, useId, useMemo, useState } from 'react';
-import type { Project } from '@/types';
+import { useId, useState } from 'react';
+import type { OhneEinsatzZeitraum } from '@/lib/db/projects';
 import Icon from '@/components/Icon';
 import IconButton from '@/components/IconButton';
 import { MehrAnzeigen, Suchfeld } from '@/components/LotBausteine';
 import type { Last } from './umplanen';
-import { ABLAGE_SUCHE_AB, ablageTreffer, ablageZuLesen, ablageZuMerken } from './ablage';
+import { ABLAGE_SUCHE_AB, ablageZuLesen, ablageZuMerken } from './ablage';
+import type { useOhneEinsatz } from './ohneEinsatz';
 
-/** So viele Baustellen stehen auf einmal in der Liste; der Rest kommt mit „weitere anzeigen“. */
-const ABLAGE_SEITE = 20;
+type Baustelle = OhneEinsatzZeitraum['zeilen'][number];
 
 type Griff = (last: Last) => Record<string, unknown>;
 
@@ -28,33 +28,30 @@ type Griff = (last: Last) => Record<string, unknown>;
  *   Person auf diesem Gerät gemerkt.
  */
 export default function PlanungsAblage({
-  baustellen,
+  stand,
   griff,
   onEinplanen,
   name,
   mitNummer,
   uid,
 }: {
-  baustellen: Project[];
+  /** Zahl, Suche und gezeigte Zeilen — gesucht wird in der Datenbank über alle. */
+  stand: ReturnType<typeof useOhneEinsatz>;
   griff: Griff;
-  onEinplanen: (p: Project) => void;
+  onEinplanen: (p: Baustelle) => void;
   /** Der sichtbare Name (Kunde, sonst Nummer). */
-  name: (p: Project) => string;
+  name: (p: Baustelle) => string;
   /** Name mit Nummer, wie in jeder Auswahl — für die Vorlesehilfe. */
-  mitNummer: (p: Project) => string;
+  mitNummer: (p: Baustelle) => string;
   uid: string;
 }) {
   const [zu, setZu] = useState(() => ablageZuLesen(uid));
-  const [suche, setSuche] = useState('');
-  const [gezeigt, setGezeigt] = useState(ABLAGE_SEITE);
+  const { gesamt, zeilen, suche, gesucht } = stand;
   const listeId = useId();
   const sucheId = useId();
 
-  // Eine neue Suche beginnt wieder oben — sonst stünde „weitere anzeigen“ für eine Liste, die es nicht mehr gibt.
-  useEffect(() => setGezeigt(ABLAGE_SEITE), [suche]);
-
-  const mitSuche = baustellen.length >= ABLAGE_SUCHE_AB;
-  const treffer = useMemo(() => (mitSuche ? ablageTreffer(baustellen, suche) : baustellen), [baustellen, mitSuche, suche]);
+  // Auch solange gesucht wird: sonst verschwände das Feld unter den Fingern.
+  const mitSuche = gesamt >= ABLAGE_SUCHE_AB || suche !== '';
 
   const umschalten = () => {
     setZu((alt) => {
@@ -66,10 +63,10 @@ export default function PlanungsAblage({
   if (zu) {
     return (
       <aside className="planung-ablage" data-zu="" aria-label="Noch einzuplanen">
-        <IconButton label={`Noch einzuplanen (${baustellen.length}) aufklappen`} aria-expanded={false} onClick={umschalten}>
+        <IconButton label={`Noch einzuplanen (${gesamt}) aufklappen`} aria-expanded={false} onClick={umschalten}>
           <Icon name="zurueck" size={18} />
         </IconButton>
-        <span className="planung-ablage-zahl" aria-hidden="true">{baustellen.length}</span>
+        <span className="planung-ablage-zahl" aria-hidden="true">{gesamt}</span>
         <span className="planung-ablage-senkrecht" aria-hidden="true">Noch einzuplanen</span>
       </aside>
     );
@@ -85,17 +82,17 @@ export default function PlanungsAblage({
       </div>
       {/* Die Zahl unter dem Titel, nicht daneben: vierstellig passte sie mit dem Knopf nicht in die Breite. */}
       <p className="planung-ablage-hinweis">
-        <span className="planung-ablage-zahl">{baustellen.length}</span> {baustellen.length === 1 ? 'Baustelle' : 'Baustellen'} · auf Person und Tag ziehen
+        <span className="planung-ablage-zahl">{gesamt}</span> {gesamt === 1 ? 'Baustelle' : 'Baustellen'} · auf Person und Tag ziehen
       </p>
       {mitSuche && (
-        <Suchfeld id={sucheId} className="planung-ablage-suche" name="Noch einzuplanen durchsuchen" platzhalter="Baustelle suchen" wert={suche} onChange={setSuche} />
+        <Suchfeld id={sucheId} className="planung-ablage-suche" name="Noch einzuplanen durchsuchen" platzhalter="Baustelle suchen" wert={suche} onChange={stand.setSuche} />
       )}
       <div className="planung-ablage-liste" id={listeId}>
-        {treffer.length === 0 ? (
-          <p className="planung-ablage-leer">Keine Baustelle passt zu „{suche.trim()}“.</p>
+        {zeilen.length === 0 ? (
+          <p className="planung-ablage-leer">Keine Baustelle passt zu „{gesucht}“.</p>
         ) : (
           <ul>
-            {treffer.slice(0, gezeigt).map((p) => {
+            {zeilen.map((p) => {
               const bezeichnung = p.bezeichnung?.trim();
               return (
                 <li key={p.projectNumber}>
@@ -119,7 +116,7 @@ export default function PlanungsAblage({
             })}
           </ul>
         )}
-        <MehrAnzeigen anzahl={Math.max(0, treffer.length - gezeigt)} onClick={() => setGezeigt((n) => n + ABLAGE_SEITE)} />
+        <MehrAnzeigen anzahl={Math.max(0, stand.treffer - zeilen.length)} onClick={stand.mehr} />
       </div>
     </aside>
   );

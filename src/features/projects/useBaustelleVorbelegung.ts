@@ -24,22 +24,27 @@ import { baustelleVorbelegen, zuletztLesen, type Vorbelegung } from '@/lib/baust
 export function useBaustelleVorbelegung({
   aktiv = true,
   datum,
-  waehlbar,
+  nurLaufende = false,
   mehrdeutigErster = false,
 }: {
   aktiv?: boolean;
   datum?: string;
-  waehlbar?: (nr: string) => boolean;
+  /** Nur laufende und pausierte vorbelegen — auch vom Timer und vom Einsatz (Material: eine abgeschlossene steht nicht zur Wahl). */
+  nurLaufende?: boolean;
   mehrdeutigErster?: boolean;
 } = {}): Vorbelegung | null | undefined {
   const { user } = useAuth();
   const z = useZeitsitzung();
   const tag = datum || todayStr();
-  const [stand, setStand] = useState<{ tag: string; nummern: string[]; zuletzt: string | null } | null>(null);
+  const [stand, setStand] = useState<{ tag: string; nummern: string[]; zuletzt: string | null; laufend: ReadonlySet<string> } | null>(null);
 
   // Nach Betrieb und Person, nicht nach dem Objekt: ein neu gebautes `user` holte sonst bei jedem Zeichnen neu.
   const betrieb = user?.companyId;
   const uid = user?.uid;
+  // Der Timer gilt nur für heute: ein Schein für gestern gehört nicht auf die Baustelle von jetzt.
+  const timer = tag === todayStr() && z.laeuft ? timerBaustelle(z.laeuft) : null;
+  // Den Stand der Timer-Baustelle braucht nur, wer Abgeschlossenes ausschließt.
+  const timerZuPruefen = nurLaufende ? timer : null;
   useEffect(() => {
     if (!aktiv || !betrieb || !uid) return;
     let weg = false;
@@ -54,25 +59,21 @@ export function useBaustelleVorbelegung({
       const zuletzt = zuletztLesen(betrieb, uid)
         ?? (new Set(nummern).size === 1 ? null
           : await Promise.resolve().then(() => letzteEigeneBaustelle(betrieb, uid)).catch(() => null));
-      let gueltig: string | null = null;
-      if (zuletzt) {
-        const treffer = await Promise.resolve().then(() => listProjectsByNumbers(betrieb, [zuletzt])).catch(() => []);
-        if (treffer.some((p) => p.projectNumber === zuletzt && p.status !== 'Abgeschlossen')) gueltig = zuletzt;
-      }
-      if (!weg) setStand({ tag, nummern, zuletzt: gueltig });
+      const pruefen = [...new Set([zuletzt, ...(nurLaufende ? [timerZuPruefen, ...nummern] : [])].filter((nr): nr is string => !!nr))];
+      const treffer = pruefen.length ? await Promise.resolve().then(() => listProjectsByNumbers(betrieb, pruefen)).catch(() => []) : [];
+      const laufend = new Set(treffer.filter((p) => p.status !== 'Abgeschlossen').map((p) => p.projectNumber));
+      if (!weg) setStand({ tag, nummern, zuletzt: zuletzt && laufend.has(zuletzt) ? zuletzt : null, laufend });
     })();
     return () => { weg = true; };
-  }, [aktiv, betrieb, uid, tag]);
+  }, [aktiv, betrieb, uid, tag, nurLaufende, timerZuPruefen]);
 
   if (!aktiv || !user) return null;
   if (!stand || stand.tag !== tag) return undefined;
-  // Der Timer gilt nur für heute: ein Schein für gestern gehört nicht auf die Baustelle von jetzt.
-  const timer = tag === todayStr() && z.laeuft ? timerBaustelle(z.laeuft) : null;
   return baustelleVorbelegen({
     timer,
     einsaetze: stand.nummern,
     zuletzt: stand.zuletzt,
-    waehlbar,
+    waehlbar: nurLaufende ? (nr) => stand.laufend.has(nr) : undefined,
     mehrdeutigErster,
   });
 }

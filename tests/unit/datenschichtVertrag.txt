@@ -73,7 +73,7 @@ src/lib/db/prefs.ts#savePrefs: (companyId: string, uid: string, prefs: NotifyPre
 src/lib/db/prefs.ts#subscribePrefs: (uid: string, cb: (p: UserPrefs | null) => void, onError?: (e: Error) => void) => () => void
 src/lib/db/projects.ts#createProject: (companyId: string, p: NewProject, kennung?: string) => Promise<string>
 src/lib/db/projects.ts#deleteProject: (id: string) => Promise<void>
-src/lib/db/projects.ts#listActiveProjects: (companyId: string, max?: number) => Promise<WithId<Project>[]>
+src/lib/db/projects.ts#listActiveProjects: (companyId: string, max?: number, fuer?: string) => Promise<WithId<Project>[]>
 src/lib/db/projects.ts#listProjectsByIds: (companyId: string, ids: string[]) => Promise<WithId<Project>[]>
 src/lib/db/projects.ts#listProjectsByNumbers: (companyId: string, numbers: string[]) => Promise<WithId<Project>[]>
 src/lib/db/projects.ts#listProjectsForEmployee: (companyId: string, uid: string) => Promise<WithId<Project>[]>

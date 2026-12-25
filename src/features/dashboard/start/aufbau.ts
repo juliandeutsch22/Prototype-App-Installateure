@@ -7,7 +7,6 @@ import {
   abholbereitEigen,
   bestelltUeberfaellig,
   budgetNahe,
-  BUDGET_AB_PROZENT,
   eilanforderungen,
   ueberLinkAngenommen,
   ueberLinkAngenommenThema,
@@ -131,8 +130,13 @@ const MONATE = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', '
  * darüber hinaus „und N weitere“; derselbe Name zweimal steht einmal (zwei
  * Baustellen eines Kunden). Die ganze Liste zeigt die Fachseite.
  */
-export function aufzaehlen(namen: string[]): string {
+export function aufzaehlen(namen: string[], alle = namen.length): string {
   const eindeutig = [...new Set(namen.map((n) => n.trim()).filter(Boolean))];
+  // Mehr, als hier namentlich bekannt sind: die Datenbank gab die Zahl und nur die ersten.
+  if (alle > namen.length) {
+    const vorne = eindeutig.slice(0, 2);
+    return `${vorne.join(', ')} und ${alle - vorne.length} weitere`;
+  }
   if (eindeutig.length <= 2) return eindeutig.join(', ');
   return `${eindeutig.slice(0, 2).join(', ')} und ${eindeutig.length - 2} weitere`;
 }
@@ -471,7 +475,7 @@ function projektleitung(d: StartDaten, u: Umfeld): Startseite {
     erlaubt(neueScheineAbschnitt(d.neueScheine), u),
     // M04b: Einsätze der nächsten sieben Tage, deren Material niemand deckt.
     erlaubt(materialFehlt(d.materialFehlt ?? [], titelVon(d)), u),
-    erlaubt(budgetNahe(d.budget ?? []), u),
+    erlaubt(budgetNahe(d.budget), u),
     erlaubt(ohneEinsatz(d.ohneEinsatz ?? [], titelVon(d)), u),
     d.wartungen ? erlaubt(wartungenOhneBaustelle(d.wartungen.ohne, u.heute), u) : null,
     // A9: eingeplante Wartungen bleiben stehen, bis jemand „Erledigt“ einträgt.
@@ -483,8 +487,8 @@ function projektleitung(d: StartDaten, u: Umfeld): Startseite {
     erlaubt(ueberLinkAngenommen(d.ueberLinkAngenommen ?? []), u),
     // A-16: Bindefristen und liegen gebliebene Entwürfe.
     erlaubt(angeboteNachfassen(d.angeboteOffen, u.heute), u),
-    erlaubt(endeUeberschritten(d.projekte ?? [], u.heute), u),
-    erlaubt(ohneProjektleitung(d.projekte ?? []), u),
+    erlaubt(endeUeberschritten(d.baustellen?.ende, u.heute), u),
+    erlaubt(ohneProjektleitung(d.baustellen?.ohneLeitung), u),
     urlaubAbschnitt(d, u),
     u.urlaubEntscheiden ? erlaubt(urlaubVerjaehrtBald(d.baldVerjaehrt ?? []), u) : null,
     erlaubt(ungeleseneNachrichten(d.ungeleseneNachrichten), u),
@@ -502,13 +506,12 @@ function leitungHeute(d: StartDaten, u: Umfeld): HeuteArt {
 
 function baustellenKennzahlen(d: StartDaten, u: Umfeld, mitAuslastung: boolean): Kennzahl[] {
   const out: Kennzahl[] = [];
-  if (d.projekte && u.darf(ZIEL.baustellen('aktiv'))) {
-    const aktiv = d.projekte.filter((p) => p.status === 'Aktiv').length;
-    const amLimit = (d.budget ?? []).filter((b) => b.pct >= BUDGET_AB_PROZENT).length;
+  if (d.baustellen && u.darf(ZIEL.baustellen('aktiv'))) {
+    const amLimit = d.budget ? d.budget.ueber + d.budget.nah : 0;
     out.push({
       key: 'baustellen',
       label: 'Aktive Baustellen',
-      wert: aktiv,
+      wert: d.baustellen.aktiv,
       // Ohne Budgetstand kein Satz dazu: „alle im Budget“ wäre eine Entwarnung ohne Grundlage (Runde 5, M1).
       zusatz: !d.budget ? undefined : amLimit ? `${amLimit} am Budgetlimit` : 'alle im Budget',
       to: ZIEL.baustellen('aktiv'),
@@ -699,14 +702,12 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
     }));
   }
   // Am längsten überzogen zuerst — sie nennt die Zeile vorne.
-  const ende = (d.projekte ?? [])
-    .filter((p) => p.status === 'Aktiv' && p.endDate && p.endDate < h)
-    .sort((a, b) => a.endDate!.localeCompare(b.endDate!));
-  if (ende.length) {
+  const ende = d.baustellen?.ende;
+  if (ende?.anzahl) {
     themen.push(wenn(ZIEL.baustellen('ende-ueberschritten'), {
       key: 'ende', wann: 'ueberfaellig',
-      titel: `${anzahl(ende.length, 'Baustelle', 'Baustellen')} über dem Endtermin`,
-      detail: aufzaehlen(ende.map(baustellenTitel)),
+      titel: `${anzahl(ende.anzahl, 'Baustelle', 'Baustellen')} über dem Endtermin`,
+      detail: aufzaehlen(ende.zeilen.map(baustellenTitel), ende.anzahl),
       status: { text: 'Ende überschritten', ton: 'fehl' },
     }));
   }
@@ -836,13 +837,13 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
   }
 
   // ── Diese Woche
-  const budget = (d.budget ?? []).filter((b) => b.pct >= BUDGET_AB_PROZENT);
-  if (budget.length) {
-    const ueber = budget.filter((b) => b.pct > 100).length;
+  const amBudget = d.budget ? d.budget.ueber + d.budget.nah : 0;
+  if (d.budget && amBudget) {
+    const { ueber, nah } = d.budget;
     themen.push(wenn(ZIEL.baustellen('budget'), {
       key: 'budget', wann: 'woche',
-      titel: `${anzahl(budget.length, 'Baustelle', 'Baustellen')} am Budgetlimit`,
-      detail: [ueber ? `${ueber} über Budget` : '', budget.length - ueber ? `${budget.length - ueber} ab 90 %` : ''].filter(Boolean).join(', '),
+      titel: `${anzahl(amBudget, 'Baustelle', 'Baustellen')} am Budgetlimit`,
+      detail: [ueber ? `${ueber} über Budget` : '', nah ? `${nah} ab 90 %` : ''].filter(Boolean).join(', '),
       schritt: 'Prüfen',
     }));
   }
@@ -885,12 +886,12 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
       schritt: 'Einplanen',
     }));
   }
-  const ohneLeitung = (d.projekte ?? []).filter((p) => p.status === 'Aktiv' && !(p.projectManagers?.length));
-  if (ohneLeitung.length) {
+  const ohneLeitung = d.baustellen?.ohneLeitung;
+  if (ohneLeitung?.anzahl) {
     themen.push(wenn(ZIEL.baustellen('ohne-leitung'), {
       key: 'ohne-leitung', wann: 'woche',
-      titel: `${anzahl(ohneLeitung.length, 'Baustelle', 'Baustellen')} ohne Projektleiter`,
-      detail: baustellenTitel(ohneLeitung[0]),
+      titel: `${anzahl(ohneLeitung.anzahl, 'Baustelle', 'Baustellen')} ohne Projektleiter`,
+      detail: baustellenTitel(ohneLeitung.zeilen[0]),
       schritt: 'Zuteilen',
     }));
   }

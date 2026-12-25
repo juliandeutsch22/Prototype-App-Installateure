@@ -28,11 +28,8 @@ vi.mock('@/lib/db/assignments', () => ({
   }),
 }));
 vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: vi.fn(async () => [
-    { id: 'p1', projectNumber: 'B-1', status: 'Aktiv' },
-    { id: 'p2', projectNumber: 'B-2', status: 'Aktiv' },
-    { id: 'p3', projectNumber: 'B-3', status: 'Aktiv' },
-  ]),
+  startseiteBaustellen: vi.fn(async () => ({ aktiv: 0, ende: { anzahl: 0, zeilen: [] }, ohneLeitung: { anzahl: 0, zeilen: [] } })),
+  startseiteBudget: vi.fn(async () => ({ ueber: 0, nah: 0, zeilen: [] })),
   listProjectsByNumbers: vi.fn(async () => []),
 }));
 vi.mock('@/lib/db/users', () => ({

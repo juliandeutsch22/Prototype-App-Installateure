@@ -1,4 +1,4 @@
-import type { AppUser, EinkaufPosten, Freistellung, Invoice, MaterialOrder, Project, Vacation } from '@/types';
+import type { AppUser, EinkaufPosten, Freistellung, Invoice, MaterialOrder, Vacation } from '@/types';
 import { ART_NAME } from '@shared/freistellungGrund';
 import { lehrzeitEnde } from '@/lib/einstufung';
 import { canEditTime, darfUrlaubEntscheiden, isTopLevel } from '@/lib/permissions';
@@ -17,10 +17,11 @@ import { baustellenTitel } from '@/lib/baustellenTitel';
 import type { BaldVerjaehrt } from '@/features/vacations/urlaubHinweise';
 import { abschnitt, JE_ABSCHNITT, type Abschnitt, type Zeile } from './abschnitte';
 import { istAbholbereitAlt, istLieferungHeute, istLieferungUeberfaellig } from '@/features/orders/anforderungStand';
-import { BUDGET_AB_PROZENT, endeVorbei, ohneProjektleiter, type BudgetZeile } from '@/features/projects/baustellenLage';
+import type { BudgetZeile } from '@/features/projects/baustellenLage';
+import type { BaustellenAbschnitt } from '@/lib/db/projects';
 
-export { BUDGET_AB_PROZENT, type BudgetZeile };
-export { ohneEinsatzListe, OHNE_EINSATZ_TAGE } from '@/features/projects/baustellenLage';
+export type { BudgetZeile };
+export { BUDGET_AB_PROZENT, ohneEinsatzListe, OHNE_EINSATZ_TAGE } from '@/features/projects/baustellenLage';
 
 export { istAbholbereitAlt, istLieferungUeberfaellig };
 import { ZIEL } from './ziele';
@@ -30,7 +31,7 @@ import type { WartungErledigtVorschlag, WartungenStand } from '@/lib/db/wartunge
 import type { VerbrauchOffenStand } from '@/lib/db/workSheets';
 import type { Zaehlliste } from '@/lib/db/inventur';
 import type { NotzugangMeldung } from '@/lib/db/support';
-import type { OffeneEingaenge } from './laden';
+import type { OffeneEingaenge, StartDaten } from './laden';
 
 /**
  * WAS AUF DER STARTSEITE STEHT — je Abschnitt eine reine Funktion
@@ -774,10 +775,9 @@ export function zahlungenHeute(zahlungen: ZahlungHeute[]): Zeile[] {
 
 // ───────────────────────────────────────────────────────── Projektleitung ──
 
-export function budgetNahe(alle: BudgetZeile[]): Abschnitt | null {
-  const zeilen: Zeile[] = alle
-    .filter((b) => b.pct >= BUDGET_AB_PROZENT)
-    .sort((a, b) => b.pct - a.pct)
+export function budgetNahe(stand: StartDaten['budget']): Abschnitt | null {
+  if (!stand) return null;
+  const zeilen: Zeile[] = stand.zeilen
     .map((b) => ({
       key: `budget-${b.projectNumber}`,
       titel: b.titel,
@@ -790,7 +790,7 @@ export function budgetNahe(alle: BudgetZeile[]): Abschnitt | null {
       status: { text: `${b.pct} %`, ton: 'warn' },
       to: ZIEL.baustelle(b.projectNumber),
     }));
-  return abschnitt('budget', 'Baustellen über oder nahe Budget', zeilen, ZIEL.baustellen('budget'));
+  return abschnittMitZahl('budget', 'Baustellen über oder nahe Budget', zeilen, stand.ueber + stand.nah, ZIEL.baustellen('budget'));
 }
 
 export interface TagesBaustelle {
@@ -996,10 +996,9 @@ export function eilanforderungen(orders: MaterialOrder[]): Abschnitt | null {
   return abschnitt('eil', 'Eilanforderungen', zeilen, ZIEL.anforderungen('eil'));
 }
 
-export function ohneProjektleitung(projekte: Project[]): Abschnitt | null {
-  const zeilen: Zeile[] = projekte
-    .filter(ohneProjektleiter)
-    .sort((a, b) => a.projectNumber.localeCompare(b.projectNumber))
+export function ohneProjektleitung(stand: BaustellenAbschnitt | undefined): Abschnitt | null {
+  if (!stand) return null;
+  const zeilen: Zeile[] = stand.zeilen
     .map((p) => ({
       key: `ohnepl-${p.id}`,
       titel: baustellenTitel(p),
@@ -1007,13 +1006,12 @@ export function ohneProjektleitung(projekte: Project[]): Abschnitt | null {
       schritt: 'Zuteilen',
       to: ZIEL.baustelle(p.projectNumber),
     }));
-  return abschnitt('ohne-leitung', 'Baustellen ohne Projektleiter', zeilen, ZIEL.baustellen('ohne-leitung'));
+  return abschnittMitZahl('ohne-leitung', 'Baustellen ohne Projektleiter', zeilen, stand.anzahl, ZIEL.baustellen('ohne-leitung'));
 }
 
-export function endeUeberschritten(projekte: Project[], heute: string): Abschnitt | null {
-  const zeilen: Zeile[] = projekte
-    .filter((p) => endeVorbei(p, heute))
-    .sort((a, b) => (a.endDate ?? '').localeCompare(b.endDate ?? ''))
+export function endeUeberschritten(stand: BaustellenAbschnitt | undefined, heute: string): Abschnitt | null {
+  if (!stand) return null;
+  const zeilen: Zeile[] = stand.zeilen
     .map((p) => ({
       key: `ende-${p.id}`,
       titel: baustellenTitel(p),
@@ -1021,7 +1019,7 @@ export function endeUeberschritten(projekte: Project[], heute: string): Abschnit
       status: { text: `seit ${tageWortDativ(tageZwischen(p.endDate!, heute))}`, ton: 'fehl' },
       to: ZIEL.baustelle(p.projectNumber),
     }));
-  return abschnitt('ende', 'Ende überschritten', zeilen, ZIEL.baustellen('ende-ueberschritten'));
+  return abschnittMitZahl('ende', 'Ende überschritten', zeilen, stand.anzahl, ZIEL.baustellen('ende-ueberschritten'));
 }
 
 // ─────────────────────────────────────────────────────────── Personen ──

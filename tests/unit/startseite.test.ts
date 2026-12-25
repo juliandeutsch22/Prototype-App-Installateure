@@ -25,7 +25,7 @@ import {
   neueScheineAbschnitt,
 } from '@/features/dashboard/start/regeln';
 import { auslastung } from '@/features/dashboard/start/laden';
-import { budgetStand } from '@/features/projects/baustellenLage';
+import { baustellenStand, budgetAntwort } from '../faelle/baustellenStand';
 import { startseite, type Umfeld } from '@/features/dashboard/start/aufbau';
 import { themenAbschnitte } from '@/features/dashboard/start/themen';
 import { ZIEL, ANFORDERUNGS_FILTER, BAUSTELLEN_FILTER, SCHEIN_FILTER, RECHNUNGS_SICHTEN, grundpfad } from '@/features/dashboard/start/ziele';
@@ -402,11 +402,11 @@ describe('Projektleitung', () => {
   });
 
   it('am Budget erst ab 90 %', () => {
-    const a = budgetNahe([
-      { projectNumber: 'A', titel: 'A', pct: 89, usedMin: 0, estimatedHours: 10 },
+    // Seit P-3 wählt die Datenbank (`startseite_budget`, geprüft in `grosseBetriebe.test.ts`); hier zählt, was die Seite daraus macht.
+    const a = budgetNahe({ ueber: 1, nah: 1, zeilen: [
       { projectNumber: 'B', titel: 'B', pct: 112, usedMin: 0, estimatedHours: 10 },
       { projectNumber: 'C', titel: 'C', pct: 90, usedMin: 0, estimatedHours: 10 },
-    ])!;
+    ] })!;
     expect(a.zeilen.map((z) => z.key)).toEqual(['budget-B', 'budget-C']);
   });
 
@@ -416,10 +416,10 @@ describe('Projektleitung', () => {
     wieder „27,9 von 30 Std“.
   */
   it('nennt verbrauchte und geplante Stunden in Std:Min', () => {
-    const a = budgetNahe([
-      { projectNumber: 'PR-2026-0001', titel: 'Huber', pct: 93, usedMin: 1675, estimatedHours: 30 },
+    const a = budgetNahe({ ueber: 1, nah: 1, zeilen: [
       { projectNumber: 'PR-2026-0189', titel: 'CT Bau', pct: 208, usedMin: 1500, estimatedHours: 12.5 },
-    ])!;
+      { projectNumber: 'PR-2026-0001', titel: 'Huber', pct: 93, usedMin: 1675, estimatedHours: 30 },
+    ] })!;
     expect(a.zeilen.map((z) => z.detail)).toEqual([
       'PR-2026-0189 · 25:00 Std von 12:30 Std',
       'PR-2026-0001 · 27:55 Std von 30:00 Std',
@@ -429,31 +429,34 @@ describe('Projektleitung', () => {
   /*
     TESTBERICHT RUNDE 5, M1. Die Kennzahl sagt „alle im Budget“ nur, wenn der
     Budgetstand geladen ist — und rechnet aus Summen aller Buchungen
-    (`budgetStand` aus `stundenDerBaustellen`), nicht aus den eigenen.
+    (`startseite_budget`, dieselbe Rechnung wie `budgetStand`), nicht aus den eigenen.
   */
   describe('Kennzahl „Aktive Baustellen“', () => {
     const umfeld = (): Umfeld => ({
       rolle: 'projektleitung', heute: HEUTE, jetzt: JETZT, darf: () => true, urlaubEntscheiden: false,
     });
-    const kennzahl = (budget: ReturnType<typeof budgetStand> | undefined) =>
-      startseite({ projekte: [p({ projectNumber: 'A', estimatedHours: 8 })], budget }, umfeld())
+    const kennzahl = (b: ReturnType<typeof budgetAntwort> | undefined) =>
+      startseite({
+        baustellen: baustellenStand([p({ projectNumber: 'A', estimatedHours: 8 })], HEUTE),
+        budget: b && { ...b, zeilen: b.zeilen.map((z) => ({ ...z, titel: z.customerName!, usedMin: z.minuten })) },
+      }, umfeld())
         .kennzahlen.find((k) => k.key === 'baustellen');
 
     it('zählt die Stunden aller, nicht nur die eigenen', () => {
       // 18:45 Std bei 8 Std Budget — zwei Personen, die Art entscheidet.
-      const budget = budgetStand([p({ projectNumber: 'PR-A', estimatedHours: 8 })], [
+      const budget = budgetAntwort([p({ projectNumber: 'PR-A', estimatedHours: 8 })], [
         { projectNumber: 'A', art: 'fach', minuten: 600 },
         { projectNumber: 'A', art: 'fach', minuten: 525 },
         { projectNumber: 'A', art: 'helfer', minuten: 600 },
         { projectNumber: 'A', art: 'lehrling', minuten: 600 },
         { projectNumber: 'B', art: 'fach', minuten: 9999 },
       ]);
-      expect(budget).toEqual([expect.objectContaining({ projectNumber: 'PR-A', usedMin: 1125, pct: 234 })]);
+      expect(budget.zeilen).toEqual([expect.objectContaining({ projectNumber: 'PR-A', minuten: 1125, pct: 234 })]);
       expect(kennzahl(budget)?.zusatz).toBe('1 am Budgetlimit');
     });
 
     it('Gegenprobe: im Rahmen heißt weiter „alle im Budget“', () => {
-      expect(kennzahl(budgetStand([p({ projectNumber: 'A', estimatedHours: 8 })], [
+      expect(kennzahl(budgetAntwort([p({ projectNumber: 'A', estimatedHours: 8 })], [
         { projectNumber: 'A', art: 'fach', minuten: 60 },
       ]))?.zusatz).toBe('alle im Budget');
     });
@@ -1124,7 +1127,7 @@ describe('Sammelzeile „über dem Endtermin“ (Runde 6, G10)', () => {
   const bau = (nr: string, kunde: string, ende: string) =>
     ({ id: nr, projectNumber: nr, companyId: 'b', customerName: kunde, address: '', status: 'Aktiv', endDate: ende }) as Project;
   const zeile = (projekte: Project[]) =>
-    startseite({ projekte }, leitung()).abschnitte
+    startseite({ baustellen: baustellenStand(projekte, HEUTE) }, leitung()).abschnitte
       .flatMap((a) => [...a.zeilen, ...(a.weiter && 'aufklappen' in a.weiter ? a.weiter.aufklappen : [])])
       .find((z) => z.key === 'ende');
 

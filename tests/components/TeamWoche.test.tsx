@@ -76,6 +76,7 @@ const users = vi.hoisted(() => ({ listUsers: vi.fn() }));
 vi.mock('@/lib/db/users', () => users);
 vi.mock('@/lib/db/projects', () => ({
   listActiveProjects: vi.fn(async () => BAUSTELLEN),
+  baustellenOhneEinsatzImZeitraum: vi.fn(async () => ({ gesamt: 0, treffer: 0, zeilen: [] })),
   listRecentProjects: vi.fn(async () => BAUSTELLEN),
   listProjectsByNumbers: vi.fn(async () => BAUSTELLEN),
 }));

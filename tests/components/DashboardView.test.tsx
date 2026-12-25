@@ -141,11 +141,15 @@ vi.mock('@/lib/db/users', () => ({
 let baustellenUeberschreibung: Project[] | null = null;
 
 vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: vi.fn(async () =>
-    baustellenUeberschreibung ??
-    // Wie die echte Abfrage: abgeschlossene Baustellen kommen gar nicht erst zurück.
-    baustellen.filter((p) => p.status === 'Aktiv' || p.status === 'Pausiert'),
-  ),
+  // Zahlen und die ersten je Abschnitt, wie die Datenbank sie gibt (P-3).
+  startseiteBaustellen: vi.fn(async (heute: string, je: number) => {
+    const { baustellenStand } = await import('../faelle/baustellenStand');
+    return baustellenStand(baustellenUeberschreibung ?? baustellen, heute, je);
+  }),
+  startseiteBudget: vi.fn(async (_ab: number, je: number) => {
+    const { budgetAntwort } = await import('../faelle/baustellenStand');
+    return budgetAntwort((baustellenUeberschreibung ?? baustellen).filter((p) => p.status !== 'Abgeschlossen'), zeitenJeBaustelle, je);
+  }),
   listProjectsByNumbers: vi.fn(async (_c: string, nummern: string[]) =>
     baustellen.filter((p) => nummern.includes(p.projectNumber)),
   ),
@@ -206,7 +210,6 @@ vi.mock('@/lib/db/timeEntries', () => ({
   listOwnEntriesInRange: vi.fn(async () => buchungen),
   listEntriesInRange: vi.fn(async () => buchungen),
   buchungstage: vi.fn(async () => buchungen.map((b) => ({ userId: b.userId, date: b.date }))),
-  stundenDerBaustellen: vi.fn(async () => zeitenJeBaustelle),
 }));
 /** Offene Anforderungen, wie `listOpenOrders` sie liefert. */
 const anforderungen: { wert: MaterialOrder[] } = { wert: [] };

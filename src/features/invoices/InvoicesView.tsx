@@ -45,8 +45,9 @@ import type { RuecklassFaellig } from './RuecklassFaelligDialog';
 import { skontoZumAusgleich } from './skonto';
 import { betriebsKonditionen, konditionenAbweichungen, kundenVorgabe, zahlungsbedingungen } from './konditionen';
 import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
-import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
+import { listProjectsByNumbers } from '@/lib/db/projects';
 import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
+import { useBaustellenNachNummer } from '@/features/projects/useBaustellenNachNummer';
 import { kundenDazu, ohneDoppelte, useKundenFuer } from '@/features/customers/useKundenFuer';
 import type { Abgezogene } from './bmdExport';
 import { buchungskonten, type Buchungskonto } from '@/lib/db/konten';
@@ -107,7 +108,7 @@ import { discountLabel, istPreiszeile, positionsRabattText, type InvoicePosition
 import { exportVorwahl, exportZeitraum } from './exportZeitraum';
 import { todayStr, localDateStr, fmtDauer, tageWort, tageWortDativ } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
-import type { Invoice, LeistungsnachweisZeile, Mahnung, Project, RechnungsArt, RechnungsKopf, Rechnungskorrektur, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
+import type { Invoice, LeistungsnachweisZeile, Mahnung, RechnungsArt, RechnungsKopf, Rechnungskorrektur, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Metric, { MetricRow } from '@/components/Metric';
@@ -240,7 +241,6 @@ export default function InvoicesView() {
   const vorsaetze = praefixeVon(company);
   const toast = useToast();
   const [invoices, setInvoices] = useState<WithId<RechnungsKopf>[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   /*
@@ -892,19 +892,30 @@ export default function InvoicesView() {
    */
   const [grenze, setGrenze] = useState(RECHNUNGEN_JE_SEITE);
   /*
-    DIE KUNDEN DER ANSICHT (Ladezeit, 19.10.2026): die der laufenden
-    Baustellen (nach Kennung) und der Belege, die ihren Kunden nur beim Namen
-    kennen — für die UID-Vorbelegung, die Anschrift, den Mahnlauf und den
+    DIE BAUSTELLEN DER ANSICHT (L-6): die gewählte und die der Rechnungen, die
+    ihren Kunden nicht selbst tragen (aus der Zeit vor der Verknüpfung). Bis
+    Paket 29 alle laufenden — und für jede davon ihr Kunde.
+  */
+  const baustellenNummern = useMemo(
+    () => [projectNumber, ...[...invoices, ...offeneRechnungen].flatMap((i) => (i.customerId || !i.projectNumber ? [] : [i.projectNumber]))],
+    [projectNumber, invoices, offeneRechnungen],
+  );
+  const { projects, fehler: baustellenFehler, dazu: baustelleDazu } = useBaustellenNachNummer(user?.companyId, baustellenNummern);
+  useEffect(() => { if (baustellenFehler) setNebenFehler('Die Baustellen'); }, [baustellenFehler]);
+  /*
+    DIE KUNDEN DER ANSICHT (Ladezeit, 19.10.2026): die der Rechnungen und
+    ihrer Baustellen (nach Kennung) und der Belege, die ihren Kunden nur beim
+    Namen kennen — für die UID-Vorbelegung, die Anschrift, den Mahnlauf und den
     Export. Bis hierher die ersten 500 Kunden des Betriebs; was dahinter lag,
     fehlte still.
   */
   const [kunden, setKunden] = useKundenFuer(
     user?.companyId,
-    projects.map((p) => p.customerId),
+    [...projects.map((p) => p.customerId), ...invoices.map((i) => i.customerId), ...offeneRechnungen.map((i) => i.customerId)],
     [
       ...projects.filter((p) => !p.customerId).map((p) => p.customerName),
-      ...invoices.map((i) => i.customerName),
-      ...offeneRechnungen.map((i) => i.customerName),
+      // Verknüpfte kommen über die Kennung; über den Namen nur, wer sonst keine hat.
+      ...[...invoices, ...offeneRechnungen].filter((i) => !i.customerId).map((i) => i.customerName),
     ],
     () => setNebenFehler('Die Kunden'),
   );
@@ -930,15 +941,6 @@ export default function InvoicesView() {
 
   useEffect(() => {
     if (!user) return;
-    // Nur laufende Baustellen: abgerechnet wird, was laeuft oder gerade
-    // fertig wurde. Vorher stand der gesamte Bestand im Auswahlfeld — nach
-    // Jahren eine Liste, in der man die aktuelle Baustelle suchen muss.
-    // Schlaegt eines davon fehl, bleibt das Auswahlfeld leer — und „keine
-    // Baustellen" sieht dann genauso aus wie „nicht geladen". Der Hinweis
-    // unterscheidet die beiden.
-    listActiveProjects(user.companyId)
-      .then(setProjects)
-      .catch(() => setNebenFehler('Die Baustellen'));
     /*
       Der Kontenrahmen entscheidet, ob es den Buchungsstapel überhaupt gibt.
       Scheitert er, bleibt die Liste leer — dann wird der Knopf nicht
@@ -2830,9 +2832,9 @@ export default function InvoicesView() {
     return () => { weg = true; };
   }, [user?.companyId, mahnFuerId]); // eslint-disable-line react-hooks/exhaustive-deps -- die Kennung trägt die Rechnung
 
-  /** Der Kunde einer Rechnung im Stamm — über die Baustelle, sonst über den Namen. */
+  /** Der Kunde einer Rechnung im Stamm — über die Verknüpfung auf der Rechnung, die der Baustelle, sonst über den Namen. */
   function kundeDerRechnung(inv: Invoice) {
-    return kundeZu(projects.find((p) => p.projectNumber === inv.projectNumber)?.customerId, inv.customerName);
+    return kundeZu(inv.customerId ?? projects.find((p) => p.projectNumber === inv.projectNumber)?.customerId, inv.customerName);
   }
 
   /**
@@ -4394,7 +4396,7 @@ export default function InvoicesView() {
               // Abgerechnet wird typischerweise NACH dem Abschluss der
               // Baustelle. Sie muss deshalb auch dann auffindbar sein, wenn
               // sie nicht mehr laeuft — und ihre Stammdaten mit ihr.
-              if (p) setProjects((alt) => (alt.some((x) => x.projectNumber === p.projectNumber) ? alt : [...alt, p]));
+              if (p) baustelleDazu(p);
             }}
           />
           {/*
@@ -6159,7 +6161,7 @@ export default function InvoicesView() {
           open
           art="rechnung"
           belegId={mailFuer.id}
-          kundenEmail={kundeZu((mailFuer as WithId<Invoice> & { customerId?: string }).customerId, mailFuer.customerName)?.email || undefined}
+          kundenEmail={kundeZu(mailFuer.customerId, mailFuer.customerName)?.email || undefined}
           werte={{
             nummer: mailFuer.invoiceNumber,
             kunde: mailFuer.customerName,
@@ -6179,7 +6181,7 @@ export default function InvoicesView() {
           open
           art="mahnung"
           belegId={mahnMail.m.id}
-          kundenEmail={kundeZu((mahnMail.inv as WithId<Invoice> & { customerId?: string }).customerId, mahnMail.inv.customerName)?.email || undefined}
+          kundenEmail={kundeZu(mahnMail.inv.customerId, mahnMail.inv.customerName)?.email || undefined}
           werte={{
             nummer: mahnMail.inv.invoiceNumber,
             kunde: mahnMail.inv.customerName,

@@ -20,7 +20,7 @@ import type {
 } from '@/types';
 import { getUserByUid, listPasswortAnfragen, listUsers } from '@/lib/db/users';
 import { notzugangMeldungen, type NotzugangMeldung } from '@/lib/db/support';
-import { listOwnEntriesSince, listOwnEntriesInRange, buchungstage, stundenDerBaustellen, unverrechneteStunden } from '@/lib/db/timeEntries';
+import { listOwnEntriesSince, listOwnEntriesInRange, buchungstage, unverrechneteStunden } from '@/lib/db/timeEntries';
 import { getGeburtsdatum } from '@/lib/db/arbeitszeitGrenzen';
 import { grenzArbeitszeit, grenzfaelle, istJugendlich, type Grenzfall } from '@/features/accounting/arbeitszeitGrenzen';
 import {
@@ -40,7 +40,7 @@ import { lagerListe } from '@/lib/db/materials';
 import { knappGrenze } from '@/features/orders/lagerartikel';
 import type { Zaehlliste } from '@/lib/db/inventur';
 import { JE_ABSCHNITT } from './abschnitte';
-import { listActiveProjects, listProjectsByNumbers } from '@/lib/db/projects';
+import { listProjectsByNumbers, startseiteBaustellen, startseiteBudget, type StartseiteBaustellen } from '@/lib/db/projects';
 import {
   listGarantienEndenIn, listInvoicesByIds, rueckgabenNachRechnung, scheineUnverrechnetStand,
   type GarantieRechnung, type RueckgabeNachRechnung,
@@ -87,7 +87,7 @@ import { startseiteForderungen } from '@/lib/db/forderungen';
 import { basiszinsVerlauf, halbjahresbeginn } from '@/features/invoices/mahnung';
 import { VORLAUF_TAGE } from '@/features/maintenance/wartungsplan';
 import { eigenerResturlaub, eigenerSaldo } from './eigeneKonten';
-import { budgetStand } from '@/features/projects/baustellenLage';
+import { BUDGET_AB_PROZENT } from '@/features/projects/baustellenLage';
 import { firmaSperrtRechnung } from '@/features/invoices/firmaSperre';
 import {
   type BudgetZeile,
@@ -223,8 +223,12 @@ export interface StartDaten {
   /** Offene Korrekturanträge der Zeiterfassung (M06c) — fürs Büro, das sie prüft. */
   korrekturen?: Zeitkorrektur[];
   // Leitung
+  /** Die Baustellen, deren Namen auf der Seite stehen — nicht alle. */
   projekte?: Project[];
-  budget?: BudgetZeile[];
+  /** Aktive, Ende überschritten, ohne Projektleiter: Zahl über alle und die ersten (P-3). */
+  baustellen?: StartseiteBaustellen;
+  /** Am Budgetlimit: Zahlen über alle und die ersten. Fehlt es, ist der Stand unbekannt. */
+  budget?: { ueber: number; nah: number; zeilen: BudgetZeile[] };
   ohneEinsatz?: { projectNumber: string; zuletzt?: string }[];
   /** Einsätze der nächsten sieben Tage, deren Material nicht gedeckt ist (M04b). */
   materialFehlt?: MaterialFehltZeile[];
@@ -809,12 +813,14 @@ export async function leitung(
       ? still(() => wartungenFaelligStand(heute, wartungBis, JE_ABSCHNITT, v.map((x) => x.wartungId)), undefined)
       : stand))
     : undefined;
-  const projekteZusage = listActiveProjects(user.companyId);
   /*
-    Der Budgetstand braucht nur die Baustellen, nicht Belegschaft und
-    Einsätze: er startet, sobald sie da sind (Nachweis mit dreifachem
-    Bestand, 19.10.2026) — vorher wartete er auf den ganzen Block.
-
+    ZAHLEN UND DIE ERSTEN STATT ALLER BAUSTELLEN (P-3, Durchsicht 23.11.2026):
+    vorher kamen die laufenden, höchstens 500 — darüber stimmten die Zahlen
+    nicht mehr mit der Seite überein, auf die sie führen.
+  */
+  const baustellenZusage = startseiteBaustellen(heute, JE_ABSCHNITT);
+  /*
+    Der Budgetstand rechnet in der Datenbank und wartet auf nichts hier.
     Scheitert er, fehlt nur er — nicht der ganze Block mit Baustellen,
     Einsätzen und Wartungen. So im Support-Einblick: die Stunden der
     Baustellen bekommt nur die Leitung des Betriebs selbst. Ohne
@@ -822,15 +828,21 @@ export async function leitung(
     Scheitern die Baustellen selbst, scheitert der Block wie bisher.
   */
   const budget = was.budget
-    ? still<BudgetZeile[] | undefined>(async () => {
-      const mitBudget = (await projekteZusage).filter((pr) => (pr.estimatedHours ?? 0) > 0);
-      return mitBudget.length ? budgetStand(mitBudget, await stundenDerBaustellen(mitBudget.map((pr) => pr.projectNumber))) : [];
+    ? still<StartDaten['budget']>(async () => {
+      const b = await startseiteBudget(BUDGET_AB_PROZENT, JE_ABSCHNITT);
+      return {
+        ueber: b.ueber,
+        nah: b.nah,
+        zeilen: b.zeilen.map((z) => ({
+          projectNumber: z.projectNumber, titel: baustellenTitel(z), pct: z.pct, usedMin: z.minuten, estimatedHours: z.estimatedHours,
+        })),
+      };
     }, undefined)
     : undefined;
   // V1: auch morgen — wer dann fehlt, soll die Planung heute schon sehen.
   const morgen = tageVerschoben(heute, 1);
-  const [projekte, alle, einsaetzeHeute, abwesend, plan, einsaetzeMorgen, terminePlan] = await Promise.all([
-    projekteZusage,
+  const [baustellen, alle, einsaetzeHeute, abwesend, plan, einsaetzeMorgen, terminePlan] = await Promise.all([
+    baustellenZusage,
     belegschaftVon(k),
     was.einsatzplanung ? listAssignmentsForDate(user.companyId, heute) : Promise.resolve([]),
     /*
@@ -867,11 +879,27 @@ export async function leitung(
     was.einsatzplanung ? still(() => listAssignmentsForDate(user.companyId, morgen), []) : Promise.resolve([]),
     was.einsatzplanung ? still(() => listTermineImZeitraum(user.companyId, heute, morgen), []) : Promise.resolve([]),
   ]);
-  out.projekte = projekte;
   out.hatVerwaltung = alle.some((u) => u.role === 'Verwaltung' && u.active !== false);
   const abwesendUnklar = abwesend === null;
   const abwesendBekannt = abwesend ?? [];
   const nameVon = new Map(alle.map((u) => [u.uid, u.name]));
+  const fehlt = material ? await material : undefined;
+  // Am längsten nicht mehr dort zuerst — in dieser Reihenfolge zeigt sie die Seite.
+  const ohneVorne = [...(plan.ohne ?? [])].sort((a, b) => (a.zuletzt ?? '').localeCompare(b.zuletzt ?? '')).slice(0, JE_ABSCHNITT);
+  /*
+    NAMEN NUR FÜR DAS, WAS DASTEHT: die Einsätze von heute, morgen die mit
+    jemandem, der fehlt, und die ersten der beiden Listen darunter.
+  */
+  const fehltBis = [...(fehlt ?? [])].sort((a, b) => a.datum.localeCompare(b.datum))[JE_ABSCHNITT - 1]?.datum;
+  const projekte = await listProjectsByNumbers(user.companyId, [
+    ...einsaetzeHeute.map((a) => a.projectNumber),
+    ...einsaetzeMorgen.filter((a) => abwesendBekannt.some((w) => w.userId === a.userId)).map((a) => a.projectNumber),
+    ...ohneVorne.map((o) => o.projectNumber),
+    // Unter demselben Tag ordnet der Name: alle Tage bis zum letzten gezeigten.
+    ...(fehlt ?? []).filter((f) => !fehltBis || f.datum <= fehltBis).map((f) => f.projectNumber),
+  ]);
+  out.projekte = projekte;
+  out.baustellen = baustellen;
 
   if (was.einsatzplanung) {
     out.belegschaftNamen = alle.map((u) => ({ uid: u.uid, name: u.name }));
@@ -970,7 +998,7 @@ export async function leitung(
     if (stand) out.wartungen = stand;
   }
   if (wartungVorschlaege) out.wartungVorschlaege = await wartungVorschlaege;
-  if (material) out.materialFehlt = await material;
+  if (fehlt) out.materialFehlt = fehlt;
   return out;
 }
 

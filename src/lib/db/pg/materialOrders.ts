@@ -649,3 +649,27 @@ export function anforderungenBeobachten(companyId: string, beiAenderung: () => v
     stopp();
   };
 }
+
+export interface ZuletztArtikel {
+  materialId: string;
+  /** Die Menge der letzten Anforderung — als Erinnerung, nicht als Vorgabe. */
+  menge: number;
+  am: number | null;
+}
+
+export interface ZuletztAngefordert {
+  artikel: ZuletztArtikel[];
+  /** Die Artikel dieser Baustelle — sonst die der letzten Tage. */
+  fuerBaustelle: boolean;
+}
+
+/** Die zuletzt selbst angeforderten Katalogartikel (`zuletzt_angefordert`) — über alle eigenen Anforderungen, nie über fremde. */
+export async function zuletztAngefordert(projectNumber: string, tage: number, anzahl: number): Promise<ZuletztAngefordert> {
+  const { data, error } = await derClient().rpc('zuletzt_angefordert', { p_projekt: projectNumber, p_tage: tage, p_anzahl: anzahl });
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as { fuer_baustelle?: boolean; artikel?: { material_id: string; menge: number | null; am: string | null }[] };
+  return {
+    fuerBaustelle: !!d.fuer_baustelle,
+    artikel: (d.artikel ?? []).map((a) => ({ materialId: a.material_id, menge: Number(a.menge) || 0, am: a.am ? Date.parse(a.am) : null })),
+  };
+}

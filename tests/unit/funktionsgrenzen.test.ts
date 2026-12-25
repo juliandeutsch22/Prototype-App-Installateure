@@ -80,6 +80,7 @@ const AUSNAHMEN: Record<string, Ausnahme> = {
   suche_auftragseingaenge: { grund: 'Der Eingang blättert mit Schlüssel (`.limit(EINGANG_SEITE)` und `weiter`, `pg/auftragseingaenge.ts`) — in der Anweisung danach, die der Wächter nicht sieht' },
   // Die Funktion begrenzt selbst — `begrenzt` steht so in ihrer letzten Definition.
   rechnungen_des_kunden: { grund: 'Begrenzt im Rumpf (Kundenakte, höchstens 2.000)', begrenzt: 'limit greatest(1, least(coalesce(p_grenze, 500), 2000))' },
+  baustellen_auswahl: { grund: 'Begrenzt im Rumpf (Auswahlfeld, höchstens 500; die App fragt 50)', begrenzt: 'limit least(greatest(coalesce(p_anzahl, 50), 1), 500)' },
   katalog_nummern_suche: { grund: 'Begrenzt im Rumpf (Suchtreffer)', begrenzt: 'limit p_anzahl' },
   liegenschaften_suche: { grund: 'Begrenzt im Rumpf (Suchtreffer, höchstens 200)', begrenzt: 'limit least(greatest(coalesce(p_grenze, 50), 1), 200)' },
   preisverlauf: { grund: 'Begrenzt im Rumpf', begrenzt: 'limit p_anzahl' },

@@ -14,16 +14,17 @@ import { rufMitStand, standAus } from './rufMitStand';
 const BAUSTELLEN = 'projects';
 
 /**
- * Laufende Baustellen — die Auswahlliste überall im Programm.
- *
- * Der Statusfilter läuft serverseitig; abgeschlossene Baustellen wandern gar
- * nicht erst über die Leitung. Das war schon in Firestore so und bleibt.
+ * Laufende Baustellen für ein Auswahlfeld, höchstens `max`
+ * (`baustellen_auswahl`): zuerst die zugeteilten und geleiteten, dann die in
+ * den letzten 90 Tagen gebuchten oder eingeteilten, dann die jüngsten — für
+ * `fuer`, sonst für das eigene Konto. Den Betrieb bestimmt die Datenbank.
  */
-export function listActiveProjects(companyId: string, max = BAUSTELLEN_AUSWAHL_GRENZE) {
-  return abfragen<Project>(BAUSTELLEN, companyId, {
-    wo: [{ art: 'in', feld: 'status', werte: ['Aktiv', 'Pausiert'] }],
-    grenze: max,
-  });
+export async function listActiveProjects(
+  _companyId: string, max = BAUSTELLEN_AUSWAHL_GRENZE, fuer?: string,
+): Promise<WithId<Project>[]> {
+  const { data, error } = await derClient().rpc('baustellen_auswahl', { p_anzahl: max, p_fuer: fuer ?? null });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Record<string, unknown>[]).map((z) => zeileAlsObjekt<WithId<Project>>(BAUSTELLEN, z));
 }
 
 /**
@@ -485,6 +486,89 @@ export async function baustellenBudgetLage(abProzent: number): Promise<{ ueber: 
   if (error) throw new Error(error.message);
   const d = (data ?? {}) as { ueber?: number; nah?: number; nummern?: string[] };
   return { ueber: Number(d.ueber ?? 0), nah: Number(d.nah ?? 0), nummern: d.nummern ?? [] };
+}
+
+/** Zahl über alle, dazu die ersten Zeilen. */
+export interface BaustellenAbschnitt { anzahl: number; zeilen: WithId<Project>[] }
+
+/** Die Baustellenzahlen der Startseite (`startseite_baustellen`). */
+export interface StartseiteBaustellen {
+  aktiv: number;
+  /** Endtermin vorbei, der früheste zuerst. */
+  ende: BaustellenAbschnitt;
+  /** Ohne Projektleiter, nach Nummer. */
+  ohneLeitung: BaustellenAbschnitt;
+}
+
+/**
+ * WAS DIE STARTSEITE VON DEN BAUSTELLEN ZEIGT: drei Zahlen und je Abschnitt
+ * die ersten `je` (P-3, Durchsicht 23.11.2026). Vorher kamen dafür die
+ * laufenden Baustellen selbst, höchstens 500 — bei 520 stand „Aktive
+ * Baustellen 500“, und im Abschnitt fehlten beliebige.
+ */
+export async function startseiteBaustellen(heute: string, je: number): Promise<StartseiteBaustellen> {
+  const { data, error } = await derClient().rpc('startseite_baustellen', { p_heute: heute, p_je: je });
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as Record<string, unknown>;
+  const teil = (w: unknown): BaustellenAbschnitt => {
+    const t = (w ?? {}) as { anzahl?: number; zeilen?: Record<string, unknown>[] };
+    return { anzahl: Number(t.anzahl ?? 0), zeilen: (t.zeilen ?? []).map((z) => zeileAlsObjekt<WithId<Project>>(BAUSTELLEN, z)) };
+  };
+  return { aktiv: Number(d.aktiv ?? 0), ende: teil(d.ende), ohneLeitung: teil(d.ohne_leitung) };
+}
+
+export interface StartseiteBudget {
+  ueber: number;
+  nah: number;
+  zeilen: (Pick<Project, 'projectNumber' | 'customerName' | 'bezeichnung'> & { estimatedHours: number; minuten: number; pct: number })[];
+}
+
+/**
+ * „Am Budgetlimit“ der Startseite — aktive und pausierte (`startseite_budget`,
+ * E-F18). Nur für die Leitung des Betriebs; für andere ein Fehler.
+ */
+export async function startseiteBudget(abProzent: number, je: number): Promise<StartseiteBudget> {
+  const { data, error } = await derClient().rpc('startseite_budget', { p_ab: abProzent, p_je: je });
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as { ueber?: number; nah?: number; zeilen?: Record<string, unknown>[] };
+  return {
+    ueber: Number(d.ueber ?? 0),
+    nah: Number(d.nah ?? 0),
+    zeilen: (d.zeilen ?? []).map((z) => ({
+      projectNumber: String(z.project_number),
+      customerName: String(z.customer_name ?? ''),
+      bezeichnung: (z.bezeichnung as string | null) ?? undefined,
+      estimatedHours: Number(z.estimated_hours),
+      minuten: Number(z.minuten),
+      pct: Number(z.pct),
+    })),
+  };
+}
+
+/**
+ * „NOCH EINZUPLANEN“ (`baustellen_ohne_einsatz_zeitraum`): aktive Baustellen
+ * ohne Einsatz im Zeitraum, nach Kunde. `gesamt` zählt alle, `treffer` was zur
+ * Suche passt, `zeilen` sind die ersten `anzahl`.
+ */
+export interface OhneEinsatzZeitraum {
+  gesamt: number;
+  treffer: number;
+  zeilen: Pick<WithId<Project>, 'id' | 'projectNumber' | 'customerName' | 'bezeichnung' | 'status'>[];
+}
+
+export async function baustellenOhneEinsatzImZeitraum(
+  von: string, bis: string, suche: string, anzahl: number,
+): Promise<OhneEinsatzZeitraum> {
+  const { data, error } = await derClient().rpc('baustellen_ohne_einsatz_zeitraum', {
+    p_von: von, p_bis: bis, p_suche: suche, p_anzahl: anzahl,
+  });
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as { gesamt?: number; treffer?: number; zeilen?: Record<string, unknown>[] };
+  return {
+    gesamt: Number(d.gesamt ?? 0),
+    treffer: Number(d.treffer ?? 0),
+    zeilen: (d.zeilen ?? []).map((z) => zeileAlsObjekt<WithId<Project>>(BAUSTELLEN, z)),
+  };
 }
 
 /** Meldet Änderungen an den Baustellen — gebündelt, auch nach jedem Wiederaufbau des Kanals. */

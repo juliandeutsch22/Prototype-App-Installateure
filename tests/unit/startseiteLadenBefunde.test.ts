@@ -59,7 +59,8 @@ vi.mock('@/lib/db/workSheets', () => ({
   listOwnWorkSheetsSince: vi.fn(async () => []),
 }));
 vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: vi.fn(async () => []),
+  startseiteBaustellen: vi.fn(async () => ({ aktiv: 0, ende: { anzahl: 0, zeilen: [] }, ohneLeitung: { anzahl: 0, zeilen: [] } })),
+  startseiteBudget: vi.fn(async () => ({ ueber: 0, nah: 0, zeilen: [] })),
   listProjectsByNumbers: vi.fn(async () => []),
 }));
 // Seit 15.11.2026 zählt die Datenbank die fälligen Wartungen (`wartungen_faellig_stand`) bis zum selben Stichtag.
