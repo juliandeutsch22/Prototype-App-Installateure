@@ -221,6 +221,8 @@ describe('Interne Kostensätze', () => {
   it('schreibt sie, sobald beide eingetragen sind', async () => {
     const nutzer = userEvent.setup();
     zeige();
+    // Eingeben lässt es sich, sobald feststeht, dass nichts gespeichert ist.
+    await waitFor(() => expect(feld('Kosten Facharbeiterstunde')).toBeEnabled());
     await nutzer.type(feld('Kosten Facharbeiterstunde'), '38,50');
     await nutzer.type(feld('Kosten Helferstunde'), '24');
     await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
@@ -239,6 +241,8 @@ describe('Interne Kostensätze', () => {
     */
     const nutzer = userEvent.setup();
     zeige();
+    // Eingeben lässt es sich, sobald feststeht, dass nichts gespeichert ist.
+    await waitFor(() => expect(feld('Kosten Facharbeiterstunde')).toBeEnabled());
     await nutzer.type(feld('Kosten Facharbeiterstunde'), '38,50');
     await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
 
@@ -252,10 +256,37 @@ describe('Interne Kostensätze', () => {
     expect(feld('Kosten Helferstunde').value).toBe('24');
   });
 
-  it('sagt es, wenn die Kostensätze nicht geladen werden konnten — statt leerer Felder', async () => {
+  /*
+    NICHT GELADEN IST NICHT „NIE HINTERLEGT“ (Paket 29, K2). Gegenprobe
+    (gesehen): am Stand davor stehen leere Felder da, und das Speichern
+    schickt { fach, helper } — in der Datenbank der Satz von Anfang an, also
+    rückwirkend für jede Stunde.
+  */
+  it('sagt es, wenn die Kostensätze nicht geladen werden konnten — statt leerer Felder, und schickt keine mit', async () => {
+    gespeicherteKosten = { fach: 38.5, helper: 24 };
     kostensaetze.mockRejectedValueOnce(new Error('Keine Verbindung.'));
+    const nutzer = userEvent.setup();
     zeige();
-    expect(await screen.findByText(/Keine Verbindung/)).toBeInTheDocument();
+    expect(await screen.findByText(/Der Stand der Kostensätze konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Kosten Facharbeiterstunde')).toBeNull();
+    // Die übrigen Sätze lassen sich weiter speichern.
+    await nutzer.clear(feld('Monteur / Facharbeiter'));
+    await nutzer.type(feld('Monteur / Facharbeiter'), '80');
+    await nutzer.click(screen.getByRole('button', { name: 'Sätze speichern' }));
+    expect(updateCompany.mock.calls[0][1]).not.toHaveProperty('costRates');
+    // „Erneut versuchen“ bringt den gespeicherten Stand.
+    await nutzer.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
+    await waitFor(() => expect(feld('Kosten Facharbeiterstunde').value).toBe('38,5'));
+  });
+
+  it('solange sie laden, lässt sich nichts eintragen — danach steht der gespeicherte Satz da', async () => {
+    let fertig: (k: Kostensaetze) => void = () => undefined;
+    kostensaetze.mockReturnValueOnce(new Promise((r) => { fertig = r; }));
+    zeige();
+    expect(feld('Kosten Facharbeiterstunde')).toBeDisabled();
+    fertig({ fach: 38.5, helper: 24 });
+    await waitFor(() => expect(feld('Kosten Facharbeiterstunde')).toBeEnabled());
+    expect(feld('Kosten Facharbeiterstunde').value).toBe('38,5');
   });
 
   /*

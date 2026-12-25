@@ -39,7 +39,7 @@ import PersonPicker from '@/components/PersonPicker';
 import InfoHint from '@/components/InfoHint';
 import { useToast } from '@/components/Toast';
 import { WeitereAngaben } from '@/components/LotBausteine';
-import { ErrorState } from '@/components/States';
+import { ErrorState, TeilFehler } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
@@ -344,6 +344,12 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
   */
   const companyId = user?.companyId;
   const [kostenStand, setKostenStand] = useState(0);
+  /**
+   * Nur „da“ sagt, was gespeichert ist. Ohne diese Unterscheidung sähe „nicht
+   * geladen“ aus wie „nie hinterlegt“, und das Speichern überschriebe den Satz
+   * von Anfang an, also rückwirkend (G-15).
+   */
+  const [kostenLage, setKostenLage] = useState<'laedt' | 'da' | 'fehler'>('laedt');
   /** Die Kostensätze, wie sie heute gelten — der Vergleich für die Speicherleiste (U1). `kosten`: alles Gespeicherte samt späteren Sätzen (G-15). */
   const [kostenBasis, setKostenBasis] = useState<{ satz: { fach: string; helper: string }; stufen: Partial<Record<Stufe, string>>; kosten: Kostensaetze | null }>({ satz: { fach: '', helper: '' }, stufen: {}, kosten: null });
   const heute = todayStr();
@@ -355,9 +361,12 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     // die Buchhaltung auf ihrem Reiter bekäme sonst eine Fehlermeldung.
     if (!companyId || teil !== 'saetze') return;
     let weg = false;
+    setKostenLage('laedt');
     kostensaetze(companyId)
       .then((alle) => {
-        if (weg || !alle) return;
+        if (weg) return;
+        setKostenLage('da');
+        if (!alle) return;
         const k = kostensaetzeAm(alle, todayStr());
         const basis = {
           kosten: alle,
@@ -371,10 +380,8 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
         setCostStufen(basis.stufen);
         setKostenGilt({ art: 'ab', ab: todayStr() });
       })
-      // Nicht still leer lassen: leere Felder sähen aus wie „nie hinterlegt".
-      .catch((err) => {
-        if (!weg) setError({ wo: 'saetze', text: grundAus(err, 'Die Kostensätze konnten nicht geladen werden.') });
-      });
+      // Nicht still leer lassen: leere Felder sähen aus wie „nie hinterlegt". Der Hinweis steht in der Karte, statt der Felder.
+      .catch(() => { if (!weg) setKostenLage('fehler'); });
     return () => {
       weg = true;
     };
@@ -547,10 +554,11 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
     setSteuerbefreiungVorgabe(steuerGespeichert);
     setRechnungsarten(artenGespeichert);
   };
-  const kostenGeaendert = !gleich(costRates, kostenBasis.satz) || !gleich(
+  // Nur gegen einen geladenen Stand: ohne ihn geht von den Kostensätzen nichts hinaus.
+  const kostenGeaendert = kostenLage === 'da' && (!gleich(costRates, kostenBasis.satz) || !gleich(
     Object.fromEntries(Object.entries(costStufen).filter(([, v]) => (v ?? '') !== '')),
     Object.fromEntries(Object.entries(kostenBasis.stufen).filter(([, v]) => (v ?? '') !== '')),
-  );
+  ));
   const kostenVoll = costRates.fach.trim() !== '' && costRates.helper.trim() !== '';
   /** Beim ersten Eintragen gilt der Satz von Anfang an; gefragt wird erst bei einer Änderung (G-15). */
   const kostenFragtAb = kostenVoll && kostenGeaendert && kostenBasis.kosten !== null;
@@ -913,6 +921,9 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
             </>
           }
         >
+          {kostenLage === 'fehler' ? (
+            <TeilFehler was="Der Stand der Kostensätze" onRetry={() => setKostenStand((n) => n + 1)} />
+          ) : (
           <div className="formular">
           <FormGrid>
             <ZahlFeld
@@ -920,6 +931,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
               label="Kosten Facharbeiterstunde"
               einheit="€/h"
               placeholder="noch nicht hinterlegt"
+              disabled={kostenLage !== 'da'}
               value={costRates.fach}
               onChange={(t) => setCostRates({ ...costRates, fach: t })}
             />
@@ -928,6 +940,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
               label="Kosten Helferstunde"
               einheit="€/h"
               placeholder="noch nicht hinterlegt"
+              disabled={kostenLage !== 'da'}
               value={costRates.helper}
               onChange={(t) => setCostRates({ ...costRates, helper: t })}
             />
@@ -944,6 +957,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
                 label={`Kosten ${satzName(s)}`}
                 einheit="€/h"
                 placeholder={stufeLeerHeisst(s).replace('satz', 'kosten')}
+                disabled={kostenLage !== 'da'}
                 value={costStufen[s] ?? ''}
                 onChange={(t) => setCostStufen({ ...costStufen, [s]: t })}
               />
@@ -981,6 +995,7 @@ export default function SettingsView({ teil = 'saetze' }: { teil?: EinstellungsT
             <KostensatzVerlauf kosten={kostenBasis.kosten} heute={heute} onZuruecknehmen={setKostenWeg} />
           )}
           </div>
+          )}
         </Card>
 
         <MaterialaufschlagKarte
