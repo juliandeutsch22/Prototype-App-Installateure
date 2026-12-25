@@ -1457,6 +1457,13 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
 - **„Angebote nachfassen“ sieht nur die Führung**, nicht wer „Angebote schreiben“ darf (A-16). Grund: fachlich —
   nachgefasst wird von dem, der auch annimmt; in der Liste stehen dieselben Gruppen für beide.
 
+### Neu mit Paket 16, Material im Büro (25.12.2026)
+
+- **Die freie Menge an einer Anforderung ist die des Hauptlagers**, auch mit weiteren Lagerorten; der Ort steht dabei
+  (D3-C7). Grund: fachlich — „Aus Lager“ nimmt nur von dort, die Ware im Fahrzeug steht dessen Rüstliste zu.
+- **Die Vorschau eines Katalogs nennt den bisherigen Preis nur bei gleicher Preisart** (D3-C8). Grund: fachlich — ein
+  Listenpreis neben einem Einkaufspreis sähe wie ein Preissprung aus und wäre keiner.
+
 ### Neu mit Paket 20, Einstellungen (25.12.2026)
 
 - **Die Liste aller Einstellungsseiten neben dem Inhalt gibt es erst am Schreibtisch** (ab 1.200 px); am Tablet

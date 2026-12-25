@@ -87,6 +87,7 @@ import { NeuKnopf } from '@/components/Symbolknoepfe';
 import KnopfLink from '@/components/KnopfLink';
 import { canAccess } from '@/app/navigation';
 import { lagerFrei, type LagerStand } from '@/lib/db/materials';
+import '@/styles/ansicht-anforderungen.css';
 
 /** Was ein Filter aus der Adresse zeigt (Startseite, Nachtest 01.10.2026). */
 const FILTER_TEXT: Record<AnforderungsFilter, string> = {

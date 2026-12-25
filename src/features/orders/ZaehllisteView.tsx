@@ -47,6 +47,7 @@ import {
   zeilenFiltern,
   type ZaehlFilter,
 } from './inventur';
+import '@/styles/ansicht-zaehlliste.css';
 
 type Stand = { zustand: 'laedt' } | { zustand: 'fehler'; text: string } | { zustand: 'bereit'; liste: ZaehllisteVoll };
 

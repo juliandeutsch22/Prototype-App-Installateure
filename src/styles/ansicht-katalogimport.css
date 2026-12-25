@@ -1,0 +1,24 @@
+/*
+ * Katalog einspielen — von dieser Ansicht eingebunden und mit ihr geladen
+ * (Leistungsbudget, Paket 16): vor dem ersten Bild steht nur, was jede Seite
+ * braucht. Ohne `@layer`, weil Tailwind die Schichten nur aus `index.css`
+ * zusammensetzt. Hier stehen nur Klassen, die es sonst nirgends gibt; ein
+ * Baustein gehört nach lot*.css.
+ */
+/* Der Weg steht über dem Inhalt, so breit, dass die drei Schritte zusammengehören. */
+.import-weg { max-width: 28rem; margin: 0.25rem auto 1.25rem; }
+/* Am Tablet hat jede Spalte nur das Nötige: engere Zellen, und der Satz zur Einheit darf umbrechen — sonst ragte der Preis hinaus. */
+@media (max-width: 1199px) {
+  .tabelle.import-vorschau :is(th, td) { padding-inline: 0.5rem; }
+  .import-vorschau .stand { white-space: normal; }
+}
+/* Die Vorschau beginnt an derselben Kante wie der Titel ihres Blatts, der Abschluss ebenso. */
+.import-vorschau :is(th, td):first-child { padding-left: var(--blatt-rand); }
+.import-vorschau :is(th, td):last-child { padding-right: var(--blatt-rand); }
+.import-abschluss { padding: 0 var(--blatt-rand) 1.5rem; }
+/* Rabattsätze: Gruppe links, ein Feld für zwei Ziffern rechts in derselben Zeile. */
+.rabatt-liste { max-width: 28rem; margin: 0; padding: 0; list-style: none; }
+.rabatt-zeile + .rabatt-zeile { margin-top: 0.5rem; }
+.rabatt-zeile > div > div:first-child { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
+.rabatt-zeile label { font-size: var(--groesse-inhalt); color: var(--text); }
+.rabatt-zeile .feld-einheit { flex: none; width: 6rem; }

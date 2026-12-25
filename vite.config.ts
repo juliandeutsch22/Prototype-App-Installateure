@@ -651,8 +651,10 @@ const GEMEINSAM_GEHOLT: [string, RegExp][] = [
  *     Änderung an den Daten der Rechnungen trifft die Bausteine der
  *     Rechnungen, nicht die App.
  *
- * Die Stile bleiben beim Einstieg (eine Datei, wie bisher); ihre Reihenfolge
- * ändert sich damit nicht.
+ * Die Stile der Hülle und der Bausteine bleiben beim Einstieg (eine Datei);
+ * ihre Reihenfolge ändert sich damit nicht. Was nur eine Ansicht braucht,
+ * bindet sie selbst ein (`src/styles/ansicht-*.css`, seit Paket 16) — es kommt
+ * mit ihr und zählt nicht zum ersten Bild.
  */
 export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefined {
   if (/\.css($|\?)/.test(id)) return undefined;

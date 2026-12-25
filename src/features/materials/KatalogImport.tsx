@@ -37,6 +37,7 @@ import { useAbTablet } from '@/lib/useAbTablet';
 import { useModul } from '@/lib/useModule';
 import { fmtMenge } from '@/lib/belegLayout';
 import { VerkaufspreiseHinweis } from './VerkaufspreiseNachziehen';
+import '@/styles/ansicht-katalogimport.css';
 
 /**
  * Den Artikelkatalog des Grosshändlers einspielen — erst ansehen, dann

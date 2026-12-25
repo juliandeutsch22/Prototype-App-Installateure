@@ -101,55 +101,6 @@
   */
   @media (min-width: 760px) { .anf-seite > .sammelleiste { top: auto; bottom: var(--reiter-hoehe, 0px); } }
 
-  /* ── Anforderungen: Arbeitszeile ──────────────────────────────────────── */
-  /*
-    DREI ZEILEN AM HANDY, SPALTEN DARÜBER (D3-P7): Material und rechts die
-    Menge; Person und Baustelle; der Zustand samt Frist. Eine Notiz steht nur
-    da, wo es sie gibt. Der Großhändler wird am Handy gekürzt statt über die Kante
-    des Blatts zu laufen (D3-10) — der Zustand bleibt eine Zeile, der ganze
-    Name steht im Fenster.
-  */
-  .anf-zeile { flex: 1; min-width: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name menge' 'wer wer' 'stand stand' 'dazu dazu'; column-gap: 1rem; align-items: start; }
-  .anf-name { grid-area: name; font-size: var(--groesse-inhalt); line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
-  .anf-menge { grid-area: menge; font-size: var(--groesse-inhalt); line-height: 1.5rem; font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; color: var(--ink-deep); }
-  .anf-wer { grid-area: wer; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; min-width: 0; font-size: var(--groesse-begleit); line-height: 1.5rem; color: var(--text-muted); }
-  .anf-stand { grid-area: stand; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; min-width: 0; font-size: var(--groesse-begleit); line-height: 1.5rem; color: var(--text); }
-  .anf-stand > * { min-width: 0; max-width: 100%; }
-  .anf-stand .stand { min-height: 1.5rem; }
-  .anf-woher { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .anf-dazu { grid-area: dazu; min-width: 0; }
-  .anf-zusatz { display: block; font-size: var(--groesse-begleit); line-height: 1.5rem; color: var(--text); }
-  /*
-    Am Handy steht der Pfeil neben der zweiten Zeile, die Menge darüber am Rand:
-    ein eigener Streifen für ihn nähme jeder Zeile 28 px, und lange Namen brächen um.
-  */
-  @media (max-width: 759px) {
-    .anf-seite .arbeitszeile-inhalt { padding-right: 0; }
-    .anf-seite .arbeitszeile-inhalt > .zeile-pfeil { top: max(calc(50% - 0.5rem), 2.125rem); }
-    :is(.anf-wer, .anf-stand, .anf-dazu) { padding-right: 1.75rem; }
-  }
-  /* Der Platz des Schritts bleibt auch ohne Knopf frei, sonst liefen die Spalten je Zeile auseinander. */
-  @media (min-width: 760px) {
-    .anf-seite .arbeitszeile-schritt { width: 6.75rem; }
-    .anf-seite .arbeitszeile:not(:has(> .arbeitszeile-schritt)) > .arbeitszeile-inhalt { padding-right: 7.5rem; }
-  }
-  /*
-    AM SCHREIBTISCH DER ZUSTAND IN SEINER SPALTE, am großen auch Person und
-    Baustelle. Am Tablet bliebe dem Material dafür zu wenig: es bräche nach
-    jedem zweiten Wort. In der Spalte darf der Großhändler auf eine zweite Zeile.
-  */
-  @media (min-width: 1200px) {
-    .anf-zeile { grid-template-columns: minmax(0, 1fr) auto 13rem; grid-template-areas: 'name menge stand' 'wer wer stand' 'dazu dazu stand'; grid-template-rows: auto auto 1fr; }
-    .anf-stand { flex-direction: column; align-items: flex-start; }
-    .anf-woher { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  }
-  @media (min-width: 1440px) {
-    .anf-zeile { grid-template-columns: minmax(0, 1fr) 5.5rem 16rem 13rem; grid-template-areas: 'name menge wer stand' 'dazu dazu wer stand'; grid-template-rows: auto 1fr; }
-    .anf-wer { flex-wrap: nowrap; }
-    .anf-person { flex: 1; min-width: 0; }
-  }
-  /* Solange etwas gewählt ist, gehört der untere Rand der Sammelleiste — der Kreis läge am Handy darauf. */
-  @media (max-width: 759px) { .anf-seite:has(> .sammelleiste) .daumen[data-symbol] { display: none; } }
   /*
     Am Handy steht die Sammelleiste fest über der unteren Leiste. Der
     Platzhalter am Ende der Liste hält die letzte Zeile frei, solange etwas
@@ -178,27 +129,10 @@
     .lager-masslinie { width: 100%; }
     .zeile-zustand:has(> .lager-ohne-zustand) { display: none; }
   }
-  /* Katalog einspielen: der Weg steht über dem Inhalt, so breit, dass die drei Schritte zusammengehören. */
-  .import-weg { max-width: 28rem; margin: 0.25rem auto 1.25rem; }
-  /* Die Vorschau beginnt an derselben Kante wie der Titel ihres Blatts, der Abschluss ebenso. */
-  /* Am Tablet hat jede Spalte nur das Nötige: engere Zellen, und der Satz zur Einheit darf umbrechen — sonst ragte der Preis hinaus. */
-  @media (max-width: 1199px) {
-    .tabelle.import-vorschau :is(th, td) { padding-inline: 0.5rem; }
-    .import-vorschau .stand { white-space: normal; }
-  }
-  .import-vorschau :is(th, td):first-child { padding-left: var(--blatt-rand); }
-  .import-vorschau :is(th, td):last-child { padding-right: var(--blatt-rand); }
-  .import-abschluss { padding: 0 var(--blatt-rand) 1.5rem; }
   /* Ein Feld mit seinem „i“ daneben: das Zeichen steht auf der Mitte des Felds, die Erklärung klappt darunter auf. */
   .feld-mit-hilfe { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 0.5rem; }
   .feld-mit-hilfe > :first-child { flex: 1 1 10rem; min-width: 0; }
   .feld-mit-hilfe > button { margin-block: 0 2px; }
-  /* Rabattsätze: Gruppe links, ein Feld für zwei Ziffern rechts in derselben Zeile. */
-  .rabatt-liste { max-width: 28rem; margin: 0; padding: 0; list-style: none; }
-  .rabatt-zeile + .rabatt-zeile { margin-top: 0.5rem; }
-  .rabatt-zeile > div > div:first-child { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
-  .rabatt-zeile label { font-size: var(--groesse-inhalt); color: var(--text); }
-  .rabatt-zeile .feld-einheit { flex: none; width: 6rem; }
 
   /* ── Seitenfenster: Angaben, Kennzahlen, Aktionen ─────────────────────── */
   .angaben { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; margin: 0; }
@@ -327,28 +261,4 @@
     .korb-lang { display: none; }
     .korb-kurz { display: inline; }
   }
-
-  /* ── Die Zählliste der Inventur (F14, 17.11.2026) ─────────────────────── */
-  /*
-    DIE GANZE ZEILE IST DIE BESCHRIFTUNG DES FELDS: ein Tipp irgendwo setzt
-    den Cursor ins Zählfeld — am Handy mit Handschuh trifft man die Zeile,
-    nicht das Feld. Das Feld steht rechts, 48 px hoch, die Zahl in Mono wie
-    alles Gemessene; die Einheit daneben, damit niemand Meter als Rollen
-    zählt. Gezählte Zeilen tragen die Auswahl (warme Fläche, feine Kontur).
-  */
-  .zaehl-liste { list-style: none; margin: 0; padding: 0; }
-  .zaehl-liste > li + li { border-top: 1px solid var(--border); }
-  .zaehl-zeile { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.5rem 1rem; cursor: text; }
-  .zaehl-zeile:hover { background: var(--hover-flaeche); }
-  .zaehl-zeile[data-gezaehlt] { background: var(--auswahl); box-shadow: inset 0 0 0 1px var(--auswahl-kontur); border-radius: var(--radius-sm); }
-  .zaehl-zeile-text { display: flex; flex: 1; flex-direction: column; gap: 0.125rem; min-width: 0; }
-  .zaehl-zeile-name { font-size: var(--groesse-inhalt); line-height: 1.375rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); overflow-wrap: anywhere; }
-  .zaehl-zeile-meta { font-size: var(--groesse-begleit); line-height: 1.125rem; color: var(--text-muted); }
-  .zaehl-zeile-fehler { font-size: var(--groesse-begleit); line-height: 1.125rem; color: var(--danger); }
-  .zaehl-zeile-menge { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; }
-  .zaehl-zeile-feld { width: 5.5rem; height: 3rem; padding: 0 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); text-align: right; font-family: var(--schrift-zahl); font-size: var(--groesse-feld); font-weight: var(--gewicht-zahl); font-variant-numeric: tabular-nums; }
-  .zaehl-zeile-feld:focus { outline: none; border-color: var(--brand-fixed); }
-  .zaehl-zeile-feld[aria-invalid='true'] { border-color: var(--danger); }
-  .zaehl-zeile-einheit { min-width: 2rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
-  @media (max-width: 759px) { .zaehl-zeile-feld { width: 4.5rem; } }
 }
