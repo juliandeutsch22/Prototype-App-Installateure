@@ -173,3 +173,11 @@ deshalb geteilt: `shared/freistellungGrund.ts` (Arten, Namen, Arztbesuch, Tage) 
 und Kontingent (`shared/freistellung.ts`) holt erst, wer mit Anträgen arbeitet. Berechnungen unverändert, Grenzen des
 Budgets auch. Dazu wartet die Prüfung „Nachtrag nur an eine Baustelle desselben Kunden“ auf das Nachtragsfeld: es
 ruft dieselbe Abfrage und verbrauchte unter Last den eingespielten Fehler.
+
+## Nachtrag: keine englischen Meldungen mehr (25.12.2026)
+
+Antwortete eine Edge Function ohne Text oder gar nicht, stand in Plattform, Anmeldung, Einstellungen und Rechtstexten
+der Satz der Bibliothek („Edge Function returned a non-2xx status code“). Alle Ansichten dieser vier Bereiche gehen
+jetzt durch `grundAus`; der Wächter `fehlertextWaechter` führt sie nicht mehr. Neu übersetzt: Function nicht erreicht,
+zu viele Versuche, dasselbe Passwort wie bisher, zu schwaches Passwort. Steht vor dem Maschinentext ein eigener Satz
+(„Das Passwort wurde gesetzt, der Protokolleintrag aber abgewiesen: …“), bleibt dieser stehen.

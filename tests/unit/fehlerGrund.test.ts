@@ -78,6 +78,29 @@ describe('grundAus', () => {
     ]) expect(grundAus(new TypeError(t), ERSATZ), t).toBe(ERSATZ);
   });
 
+  // 25.12.2026: beide Sätze der Bibliothek standen so in der Plattform.
+  it('eine Edge Function ohne Antwort oder ohne Text zeigt keinen englischen Satz', () => {
+    expect(grundAus(new Error('Failed to send a request to the Edge Function'), ERSATZ)).toBe(
+      `${ERSATZ} Keine Verbindung zum Server — bitte noch einmal, sobald das Netz wieder da ist.`,
+    );
+    expect(grundAus(new Error('Edge Function returned a non-2xx status code'), ERSATZ)).toBe(ERSATZ);
+  });
+
+  it('nennt zu viele Versuche beim Namen', () => {
+    for (const t of ['Request rate limit reached', 'For security purposes, you can only request this after 30 seconds.']) {
+      expect(grundAus(new Error(t), ERSATZ), t).toMatch(/^Zu viele Versuche/);
+    }
+  });
+
+  it('behält unseren Satz vor dem Maschinentext — der Ersatz kehrte die Aussage um', () => {
+    expect(grundAus(new Error('Das Passwort wurde gesetzt, der Protokolleintrag aber abgewiesen: canceling statement due to statement timeout'), 'Das Passwort wurde nicht gesetzt.'))
+      .toBe('Das Passwort wurde gesetzt, der Protokolleintrag aber abgewiesen.');
+    expect(grundAus(new Error('Die Dateien ließen sich nicht vollständig löschen; die Zeilen sind unberührt. TypeError: error sending request for url'), ERSATZ))
+      .toBe('Die Dateien ließen sich nicht vollständig löschen; die Zeilen sind unberührt.');
+    // Kein deutscher Satz davor: es bleibt beim Satz der Maske.
+    expect(grundAus(new Error('PGRST200: Could not find a relationship for the column'), ERSATZ)).toBe(ERSATZ);
+  });
+
   it('bleibt gleich: deutsche Gründe der Datenbank kommen wörtlich an', () => {
     for (const t of [
       'Diese Baustelle ist abgeschlossen — Buchungen sind nicht mehr möglich.',

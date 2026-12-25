@@ -80,8 +80,8 @@ export default function SupportzugangView() {
   }
 
   useEffect(() => {
-    laden().catch((e: Error) => {
-      setFehler(e.message);
+    laden().catch((e) => {
+      setFehler(grundAus(e, 'Die Supportzugänge konnten nicht geladen werden.'));
       setListe([]);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,7 +104,7 @@ export default function SupportzugangView() {
       window.dispatchEvent(new Event(SUPPORT_GEAENDERT));
       toast.success('Einblick gewährt');
     } catch (err) {
-      setFehler((err as Error).message);
+      setFehler(grundAus(err, 'Der Einblick wurde nicht gewährt.'));
     } finally {
       setLaeuft(false);
     }
@@ -134,7 +134,7 @@ export default function SupportzugangView() {
       window.dispatchEvent(new Event(SUPPORT_GEAENDERT));
       toast.success('Zugang beendet');
     } catch (err) {
-      setFehler((err as Error).message);
+      setFehler(grundAus(err, 'Der Zugang wurde nicht beendet.'));
     } finally {
       setLaeuft(false);
     }

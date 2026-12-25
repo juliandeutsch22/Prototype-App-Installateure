@@ -12,6 +12,7 @@ import { halbjahresbeginn, halbjahreZurWahl } from '@/features/invoices/mahnung'
 import { datumAT } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
 import { LoeschenKnopf } from '@/components/Symbolknoepfe';
+import { grundAus } from '@/lib/fehlerGrund';
 
 const pz = (n: number) => `${n.toLocaleString('de-AT', { maximumFractionDigits: 2 })} %`;
 
@@ -37,7 +38,7 @@ export default function BasiszinsZentral() {
     try {
       setListe(await listBasiszinssaetze());
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : String(e));
+      setFehler(grundAus(e, 'Die Basiszinssätze konnten nicht geladen werden.'));
     }
   }
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function BasiszinsZentral() {
       await schritt();
       await laden();
     } catch (e) {
-      setAktionsFehler(e instanceof Error ? e.message : String(e));
+      setAktionsFehler(grundAus(e, 'Die Änderung am Basiszinssatz ging nicht.'));
     } finally {
       setLaeuft(false);
     }

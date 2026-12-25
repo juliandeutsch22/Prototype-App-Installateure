@@ -314,7 +314,7 @@ export default function KontenrahmenView() {
         setGeladen(rows);
         uebernehmen(rows);
       })
-      .catch((e: Error) => setFehler(e.message));
+      .catch((e) => setFehler(grundAus(e, 'Die Konten konnten nicht geladen werden.')));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `uebernehmen` setzt nur Zustand
   }, [betrieb]);
 

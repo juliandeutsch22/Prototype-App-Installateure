@@ -216,6 +216,17 @@ describe('Betrieb verwalten', () => {
     await nutzer.click(await screen.findByRole('button', { name: 'Betrieb deaktivieren' }));
     expect(await screen.findByText('Das darf nur die Plattform')).toBeInTheDocument();
   });
+
+  it('zeigt bei einer Function ohne Antwort keinen englischen Satz', async () => {
+    const nutzer = userEvent.setup();
+    db.betriebDeaktivieren.mockRejectedValueOnce(new Error('Failed to send a request to the Edge Function'));
+    zeige({});
+    await nutzer.type(screen.getByLabelText(/Grund/), 'x');
+    await nutzer.click(screen.getByRole('button', { name: 'Deaktivieren' }));
+    await nutzer.click(await screen.findByRole('button', { name: 'Betrieb deaktivieren' }));
+    expect(await screen.findByText(/^Das ging nicht\. Keine Verbindung zum Server/)).toBeInTheDocument();
+    expect(screen.queryByText(/Edge Function/)).not.toBeInTheDocument();
+  });
 });
 
 describe('Das Protokoll als Lot (Linie „Lot“)', () => {

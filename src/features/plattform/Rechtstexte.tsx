@@ -68,7 +68,7 @@ export default function Rechtstexte() {
       const [betreiber, impressum, datenschutz] = await Promise.all(ARTEN.map((a) => rechtstextVerlauf(a)));
       setVerlauf({ betreiber, impressum, datenschutz });
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : String(e));
+      setFehler(grundAus(e, 'Die Rechtstexte konnten nicht geladen werden.'));
     }
   }, []);
   useEffect(() => {
@@ -194,7 +194,7 @@ function Editor({ art, verlauf, geaendert, zurueck }: {
     try {
       await schritt();
     } catch (err) {
-      setAktionsFehler(err instanceof Error ? err.message : String(err));
+      setAktionsFehler(grundAus(err, 'Das ging nicht.'));
     } finally {
       setLaeuft(false);
     }

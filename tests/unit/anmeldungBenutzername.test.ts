@@ -161,6 +161,13 @@ describe('Passwort ändern mit `secure_password_change` (offene Punkte B5)', () 
     expect(anmelden).not.toHaveBeenCalled();
   });
 
+  it('sagt auf Deutsch, was der Dienst am neuen Passwort beanstandet', async () => {
+    aendern.mockResolvedValueOnce({ error: { message: 'New password should be different from the old password.', code: 'same_password' } });
+    await expect(sitzung.passwortSetzen('alt-und-lang')).rejects.toThrow(/dasselbe wie das bisherige/);
+    aendern.mockResolvedValueOnce({ error: { message: 'Password is known to be weak and easy to guess', code: 'weak_password' } });
+    await expect(sitzung.passwortSetzen('passwort')).rejects.toThrow(/zu leicht zu erraten/);
+  });
+
   it('Gegenprobe: ein anderer Fehler führt zu keiner neuen Anmeldung', async () => {
     aendern.mockResolvedValueOnce({ error: { message: 'Password should be at least 8 characters.' } });
     await expect(sitzung.passwortSetzen('kurz', 'alt-und-lang')).rejects.toThrow(/at least 8/);

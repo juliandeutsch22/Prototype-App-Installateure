@@ -13,6 +13,7 @@ import {
   loeschungAbbrechen, loeschungPlanen, testbetriebSetzen,
   type BetriebProtokollEintrag, type PlattformBetrieb, type Uebergabe,
 } from '@/lib/db/plattform';
+import { grundAus } from '@/lib/fehlerGrund';
 
 /**
  * EINEN BETRIEB DEAKTIVIEREN UND LÖSCHEN (Nachtest 01.10.2026, Paket D).
@@ -103,7 +104,7 @@ export default function BetriebVerwalten({
       await geaendert();
       await protokollLaden();
     } catch (e) {
-      setFehler(e instanceof Error ? e.message : 'Abgewiesen.');
+      setFehler(grundAus(e, 'Das ging nicht.'));
     } finally {
       setLaeuft(false);
     }
