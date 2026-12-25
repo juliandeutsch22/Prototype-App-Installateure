@@ -32,7 +32,7 @@ function tastatur(e: Element): string {
 const KENNUNG = /Kennzeichen(?! des Fuhrparks)|UID-Nummer|\bIBAN\b|\bBIC\b|z\. B\. (W-)?12345A/;
 const FREMDER_NAME = /^(Name des Helfers|Mitarbeiter$|Ansprechpartner|.*\(Name in Druckbuchstaben\))/;
 /** Ganze Zahlen ohne Vorzeichen — an der Beschriftung erkannt (wie `zahleneingabeQuelle.test.ts`). */
-const GANZ = /\((Tage|Wochen|Min\.|Minuten[^)]*|%|1–24|Arbeitstage|Kalendertage[^)]*)\)|\s%$|Tagen|Urlaubstage|^PLZ$|^Code |Höchstens Zeichen|^Urlaubsjahr$|mitWiederherstellung|kennzeichen|Erste Nummer/;
+const GANZ = /\((Tage|Wochen|Min\.|Minuten[^)]*|%|1–24|Arbeitstage|Kalendertage[^)]*)\)|\s%$|Tagen|Urlaubstage|^PLZ$|^Code |Höchstens Zeichen|^Urlaubsjahr$|^Gilt ab 1\. Jänner$|mitWiederherstellung|kennzeichen|Erste Nummer/;
 
 /** Was an diesem Feld nicht stimmt; leer, wenn es passt. */
 export function feldfehler(e: Element): string[] {

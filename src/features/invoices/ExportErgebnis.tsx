@@ -220,8 +220,8 @@ export default function ExportErgebnis({
         <div className="mt-3">
           <Hinweiszeile stufe="warn" einzelheiten={<p>
             {art === 'einnahmen'
-              ? 'Ihr Erlös steht schon seit der Rechnung in den Büchern. Zahlungen darauf stehen in der Liste mit einem Hinweis, aber in keiner Summe und nicht im Stapel; auch ein Storno oder eine Korrektur schreibt dort nichts.'
-              : 'Ihr Erlös entstand mit der Zahlung und nicht mit der Rechnung. Zahlungen, Storno und Korrektur dazu stehen deshalb in keinem Stapel, und eine abgezogene Anzahlung wird nicht noch einmal umgebucht.'}
+              ? 'Der Erlös daraus steht schon seit der Rechnung in den Büchern. Zahlungen darauf stehen in der Liste mit einem Hinweis, aber in keiner Summe und nicht im Stapel; auch ein Storno oder eine Korrektur schreibt dort nichts.'
+              : 'Der Erlös daraus entstand mit der Zahlung und nicht mit der Rechnung. Zahlungen, Storno und Korrektur dazu stehen deshalb in keinem Stapel, und eine abgezogene Anzahlung wird nicht noch einmal umgebucht.'}
           </p>}>
             <p>
               <strong>Rechnungen von vor dem Wechsel der Buchhaltung:</strong> {wechsel.join(', ')}. Wie sie im
