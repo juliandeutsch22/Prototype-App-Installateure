@@ -80,19 +80,12 @@ Gegenprobe heißt: dieselbe Prüfung gegen eine Kopie des Stands `052cede`, selb
 | `rollen.spec.ts` ohne die Ausnahme V-9 | rot mit fünf Beschriftungen (15 statt 13 px) |
 | `wichtigFalle.test.ts`, `klasseEinmal.test.ts` | Gegenprobe steht in der Prüfung selbst |
 
-**Ergebnis am neuen Stand:**
+**Ergebnis am auszuliefernden Stand** (mit Paket 20 zusammengeführt):
 
-- Modulprüfungen, alle sechs Teile: 10.843 von 10.865 grün. Die 22 roten sind auch am Stand
-  `052cede` rot: sie beschreiben die Überschriften vor dessen Umbau (Zahl im Kreis, Versalien,
-  Schriftgröße). Dasselbe gilt für den einen Typfehler in `Lotwege.test.tsx`, der `npm run build`
-  schon vor dem Bau anhält; `vite build` allein läuft durch.
-- Leistungsbudget eingehalten, nicht angehoben: 288,3 KB vor dem ersten Bild, 259 Bausteine.
-- Durchklick gegen den örtlichen Stapel, 55 von 56 grün: `termine`, `einsatzFormularLive`, `materialbereitschaft`,
-  `mehrtage`, `runde4`, `runde5`, `raster`, `rand`, `blattKanten`, `startEinsatz`, `einsatzplanUmplanen`,
-  `wochenplanTrennung`, `zusammenhang`, `monatHeute`, `handyInhalt`, `planWiderruf`, `objektVerlauf`,
-  `leerUnterLeiste`. Rot ist in `handyInhalt` die Lage der Hauptaktion, während der Arbeitstag läuft —
-  am Stand `052cede` mit demselben Fehler rot (das runde Plus steht seither unten).
-- Rundgang unter der Inhaltsregel (`pruefen:inhaltsregel`): 18 von 18 grün.
-- Links-Lauf in Chromium und WebKit: rot nur, was am alten Stand ebenso rot ist (Schriftgrößen der
-  Überschriften in `rollen` und `schriftskala`, der Kartenkopf in `zeileUndFlucht`, das Plus in
-  `bewegungen` am iPhone).
+- Typen und Lint ohne Befund; Modulprüfungen 10.964 von 10.964 grün.
+- Leistungsbudget eingehalten, nicht angehoben: 287 KB vor dem ersten Bild, 256 Bausteine.
+- Seitenprüfungen in Chromium 537, in WebKit 102 grün. Rot war eine Prüfung mit einem überholten Wähler
+  (`zeileUndFlucht`, D1-A3): Ein Formular, das beim Drehen stehen bleibt, ist auch am Handy das Fenster und nicht mehr
+  das Blatt. Der Abstand selbst war und ist 16 px; ohne ihn ist die Prüfung rot.
+- Durchklick gegen den örtlichen Stapel in Chromium und am Tablet: 126 grün, 2 übersprungen.
+- Rundgang unter der Inhaltsregel: 18 von 18 grün (vor dem Zusammenführen; die CI wiederholt ihn).
