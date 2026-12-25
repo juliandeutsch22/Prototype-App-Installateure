@@ -84,11 +84,10 @@ describe('V10 App-Hülle', () => {
     }
   });
 
-  // V11: das Neue steht am Handy als Plus im Seitenkopf und schwebt erst nach dem Wegrollen (Browser: `links/bewegungen.spec.ts`, B9).
-  it('die Hauptaktion am Handy ist ein 44-px-Plus im Kopf, schwebend ein Kreis von 48 px — nie ein Balken', () => {
-    expect(LOT).toMatch(/\.daumen\[data-symbol\] \{[^}]*width: 2\.75rem; height: 2\.75rem;/);
-    const kreis = /\.daumen\[data-eingezogen\] > \* \{([^}]*)\}/.exec(readFileSync('src/styles/lot-bewegung.css', 'utf8'))![1];
-    expect(kreis).toMatch(/position: fixed; inset: auto 1rem var\(--reiter-hoehe, 0px\) auto;[^}]*width: 3rem; height: 3rem;/);
+  // Seit 25.12.2026 schwebt am Handy von Anfang an EIN Kreis (Browser: `links/bewegungen.spec.ts`, B9).
+  it('die Hauptaktion am Handy ist ein schwebender Kreis von 48 px — nie ein Balken, nie ein zweites Plus im Kopf', () => {
+    const kreis = /\.daumen\[data-symbol\] \{([^}]*)\}/.exec(LOT)![1];
+    expect(kreis).toMatch(/position: fixed; inset: auto 1rem var\(--reiter-hoehe, 0px\) auto;[^}]*width: 3rem; height: 3rem;\s*border-radius: 999px;/);
     expect(LOT).not.toMatch(/\.daumen \{[^}]*position: fixed/);
   });
 
@@ -331,13 +330,19 @@ describe('V10 Start und Zeit', () => {
     expect(/\bshadow-(sm|md|lg|xl)\b/.test('rounded border shadow-sm transition')).toBe(true);
   });
 
-  /* Bis zur zweiten Runde von V11 in normaler Schreibung — damit sahen sie neben den Karten aus wie Zeilen. */
-  it('Abschnittsköpfe der Startseite tragen die Schreibweise jedes Abschnittskopfs (V11)', () => {
-    const werte = ['font-size: var(--groesse-klein);', 'letter-spacing: 0.1em;', 'text-transform: uppercase;', 'font-weight: 400;'];
-    const muster = regeln(ohneKommentare(quelle('src/styles/lot-planlinie.css'))).find(([s]) => s === '.abschnitt h2, .abschnitt h3')![1];
-    for (const w of werte) {
-      expect(muster, w).toContain(w);
-      expect(koerper(S, '.start-seite .start-abschnitt'), w).toContain(w);
+  /*
+    DIE STUFE „GRUPPE“ STEHT EINMAL (Rangfolge, 25.12.2026): Listen, Startseite
+    und die Achsen der Pläne nehmen dieselbe Regel; keine Datei schreibt sie ab.
+    Gegenprobe: mit dem Stand davor (sechs Abschriften in Versalien) rot.
+  */
+  it('jeder Gruppenkopf nimmt die eine Regel der Stufe „Gruppe“ — keine Abschrift, keine Versalien', () => {
+    const planlinie = ohneKommentare(quelle('src/styles/lot-planlinie.css'));
+    const regel = /:is\(([^)]*\.abschnitt h3[^)]*)\) \{([^}]*)\}/.exec(planlinie)!;
+    expect(regel[1].split(', ').sort()).toEqual(['.abschnitt h2', '.abschnitt h3', '.abschnitt-kopf', '.mo-gruppe', '.planung-gruppe', '.start-seite .start-abschnitt', '.tl-achse']);
+    expect(regel[2]).toContain('font-size: var(--titel-gruppe);');
+    expect(regel[2]).toContain('font-weight: var(--gewicht-titel);');
+    for (const [css, sel] of [[S, '.start-seite .start-abschnitt'], [stil('lot-planung.css'), '.planung-gruppe'], [stil('lot-planung.css'), '.tl-achse'], [stil('lot-monat.css'), '.mo-gruppe']] as const) {
+      expect(koerper(ohneKommentare(css), sel), sel).not.toMatch(/font-size|text-transform|letter-spacing|font-weight/);
     }
   });
 
@@ -373,9 +378,10 @@ describe('V10 Aufträge', () => {
     expect(aRegel(stil('lot-plattform.css'), '.plattform-kontext')).toContain('border-left: 1px solid var(--border);');
     expect(AKTEN).toMatch(/@media \(min-width: 760px\) \{[^}]*\}\s*\.akten-kontext \{ padding-left: 1\.375rem; border-left: 1px solid var\(--border\); \}/);
     expect(aRegel(AUFTRAEGE, '.beleg-kontext')).toContain('padding: 0.75rem 0 1rem 1.375rem; border-left: 1px solid var(--border);');
-    // Gleiche Überschriften: Versalien und Sperrung, aber nicht fett.
-    expect(aRegel(AKTEN, '.akten-kontext .karte-kopf h2')).toContain('font-weight: 400;');
-    expect(aRegel(AUFTRAEGE, '.beleg-kontext .karte-kopf h2')).toContain('font-weight: 400;');
+    // Gleiche Überschriften, eine Stufe unter dem Blatt: die Randspalte ist nie lauter als der Inhalt.
+    for (const [css, sel] of [[AKTEN, '.akten-kontext'], [AUFTRAEGE, '.beleg-kontext']] as const) {
+      expect(aRegel(css, `${sel} .karte-kopf .titel-karte`)).toContain('font-size: var(--titel-gruppe);');
+    }
     // Gegenprobe: der Stand mit Passermarken fiele auf.
     expect(eckmarken(' min-width: 0; background-color: transparent; background-image: linear-gradient(var(--border-strong), var(--border-strong)); ')).toBe(true);
   });
@@ -684,10 +690,8 @@ describe('V10 Planung', () => {
     }
   });
 
-  it('die Einstufungen sind Abschnittsköpfe wie überall (V11): Versalien mit Sperrung, ohne Gewicht — die Ablage bleibt ein Titel', () => {
-    for (const [css, sel] of [[PLANUNG, '.planung-gruppe'], [PLANUNG, '.tl-achse'], [MONAT, '.mo-gruppe']] as const) {
-      expect(rumpf(css, sel), sel).toMatch(/letter-spacing: 0\.1em; text-transform: uppercase; font-weight: 400;/);
-    }
+  it('die Ablage trägt den Titel eines Blatts, keine Versalien', () => {
+    expect(rumpf(PLANUNG, '.planung-ablage-titel')).toContain('font-size: var(--titel-blatt);');
     expect(rumpf(PLANUNG, '.planung-ablage-titel')).not.toMatch(/text-transform: uppercase|letter-spacing/);
   });
 

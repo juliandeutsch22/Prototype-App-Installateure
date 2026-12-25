@@ -97,7 +97,7 @@
       Seite    28/30 px, Source Serif 4       (`.seitenkopf h1`)
       Blatt    20 px, DM Sans 500             (`.titel-karte`, `.fenster-titel`)
       Gruppe   16 px, Achskreis und Linie     (`Abschnitt` und die Achsen der Pläne)
-      Teil     15 px, DM Sans 500, ohne Zeichen (`.section-label` in Formular und Fenster)
+      Teil     15 px, DM Sans 500, ohne Zeichen (`.teil-titel` in Formular und Fenster)
 
     Versalien sind keine Überschrift mehr, sondern nur Beschriftung: der Ort
     über dem Seitentitel, Spaltenköpfe, die Namen über einem Wert.
@@ -770,6 +770,18 @@ select:not([multiple]):not([size]) {
   font-size: var(--groesse-klein);
   font-weight: var(--gewicht-titel);
   color: var(--text-muted);
+}
+/*
+ * DER KOPF EINES TEILS in Blatt, Formular und Fenster (Rangfolge, 25.12.2026):
+ * nie kleiner und nie blasser als der Inhalt, über dem er steht. Trägt eine
+ * Überschrift, Feldgruppe oder Tabelle die Dachzeile, ist sie ein solcher Kopf.
+ */
+.teil-titel,
+:is(h2, h3, h4, legend, caption).section-label {
+  font-size: var(--groesse-inhalt);
+  line-height: 1.5rem;
+  font-weight: var(--gewicht-titel);
+  color: var(--ink-deep);
 }
 
 /*

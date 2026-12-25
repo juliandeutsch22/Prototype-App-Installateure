@@ -98,7 +98,7 @@ export default function UebergabeAbschnitt({ exportVon, exportBis, exportStand, 
     <section className="mt-4" aria-label="Übergabe an die Kanzlei">
       {nachtraege.length > 0 && (
         <>
-          <p className="section-label">Nachträge zu übergebenen Zeiträumen</p>
+          <p className="teil-titel">Nachträge zu übergebenen Zeiträumen</p>
           <List>
             {nachtraege.map((n) => {
               const z = n.neu ?? n.alt;
@@ -132,7 +132,7 @@ export default function UebergabeAbschnitt({ exportVon, exportBis, exportStand, 
       )}
       {hier.length > 0 && (
         <>
-          <p className="section-label mt-4">An die Kanzlei übergeben</p>
+          <p className="teil-titel mt-4">An die Kanzlei übergeben</p>
           <List>
             {hier.map((u) => (
               <ListRow

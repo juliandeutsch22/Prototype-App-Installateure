@@ -358,7 +358,7 @@ test('Ein Zustand im Rahmen einer bündigen Karte steht auf der Flucht des Titel
     await expect(page.locator('.inhalt .karte-buendig').first()).toBeVisible();
     const abstaende = await page.evaluate(() => {
       const koerper = document.querySelector<HTMLElement>('.inhalt .karte-buendig')!;
-      const titel = koerper.parentElement!.querySelector<HTMLElement>('.karte-achse, .titel-karte')!;
+      const titel = koerper.parentElement!.querySelector<HTMLElement>('.titel-karte')!;
       const proben = [
         ['px-4 pb-4', 'hinweiszeile', 'Probe Fehler'],
         ['p-4', 'leer-satz', 'Probe leer'],

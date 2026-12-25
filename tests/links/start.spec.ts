@@ -35,19 +35,27 @@ test('bleibt gleich: ab dem Tablet trägt jede Aufgabe den Strich', async ({ pag
   expect(await aufgaben(page)).toEqual(['2px 16px 28px 500', '2px 16px 28px 500']);
 });
 
-test('jede Karte beginnt mit Achskreis, Titel und Linie auf einer Höhe (V11, vorher: Zahl in Klammern, E-F1)', async ({ page }) => {
-  await oeffnen(page, 390, 'Mitarbeiter');
-  const koepfe = await page.locator('.start-karte h2:has(.achskreis)').evaluateAll((alle) => alle.map((h) => {
+/*
+  Gegenprobe: mit V11 trugen Karte und Gruppe dieselbe Zeile (12 px, Versalien,
+  Kreis, Linie) — der Kartentitel war nicht größer als sein Abschnitt (rot).
+*/
+test('Seite, Karte, Gruppe, Zeile: jede Stufe ist größer als die darunter, Kreis und Linie trägt nur die Gruppe', async ({ page }) => {
+  await oeffnen(page, 390, 'Administrator');
+  const m = await page.evaluate(() => {
+    const px = (w: string) => { const e = document.querySelector(w)!; return parseFloat(getComputedStyle(e).fontSize); };
     const mitte = (e: Element) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
-    const [kreis, titel, linie] = ['.achskreis', '.karte-achse-titel', '.abschnitt-linie'].map((k) => h.querySelector(k)!);
-    return { schrift: getComputedStyle(h).textTransform, titel: Math.abs(mitte(kreis) - mitte(titel)), linie: Math.abs(mitte(kreis) - mitte(linie)) };
-  }));
-  expect(koepfe.length).toBeGreaterThan(1);
-  for (const k of koepfe) {
-    expect(k.schrift).toBe('uppercase');
-    expect(k.titel).toBeLessThanOrEqual(1.5);
-    expect(k.linie).toBeLessThanOrEqual(1.5);
-  }
+    return {
+      stufen: [px('.seitenkopf h1'), px('.start-karte .titel-karte'), px('.start-abschnitt'), px('.start-abschnitt + ul li')],
+      kreisAmTitel: document.querySelectorAll('.titel-karte :is(.achskreis, .abschnitt-linie)').length,
+      versal: [...document.querySelectorAll('.titel-karte, .start-abschnitt')].filter((e) => getComputedStyle(e).textTransform !== 'none').length,
+      flucht: [...document.querySelectorAll('.start-abschnitt')].map((h) => Math.abs(mitte(h.querySelector('.achskreis')!) - mitte(h.querySelector('.abschnitt-linie')!))),
+    };
+  });
+  expect(m.stufen).toEqual([28, 20, 16, 15]);
+  expect(m.kreisAmTitel).toBe(0);
+  expect(m.versal).toBe(0);
+  expect(m.flucht.length).toBeGreaterThan(1);
+  for (const f of m.flucht) expect(f).toBeLessThanOrEqual(1.5);
 });
 
 test('„und N weitere“: der Verweis trägt das „›“, der Knopf zum Aufklappen kein Zeichen (D1-A15)', async ({ page }) => {

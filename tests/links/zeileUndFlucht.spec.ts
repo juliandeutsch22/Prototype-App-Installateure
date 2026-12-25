@@ -85,7 +85,7 @@ for (const breite of [390, 834]) {
     const knopf = page.locator('.karte-kopf').getByRole('link', { name: 'Handwerksschein schreiben' });
     await expect(knopf).toBeVisible();
     const lage = await knopf.evaluate((k) => {
-      const t = k.closest('.karte-kopf')!.querySelector('.karte-achse, .titel-karte')!.getBoundingClientRect();
+      const t = k.closest('.karte-kopf')!.querySelector('.titel-karte')!.getBoundingClientRect();
       const q = k.getBoundingClientRect();
       const kopf = k.closest('.karte-kopf')!.getBoundingClientRect();
       return { ueberdeckt: Math.max(0, Math.round(t.bottom - q.top)) * (q.left < t.right && q.top < t.bottom ? 1 : 0), ragtRaus: q.bottom > kopf.bottom + 0.5 };

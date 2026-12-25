@@ -124,7 +124,7 @@ export default function Card({
                   <span className="min-w-0">{kopfText}</span>
                   <Icon name="chevron" size={16} className={`shrink-0 text-ink-placeholder transition-transform ${klappe.offen ? 'rotate-180' : ''}`} />
                 </button>
-              ) : kopfText}
+              ) : <span className="min-w-0">{kopfText}</span>}
               {eigenesI && (
                 <InfoButton
                   about={title}

@@ -675,67 +675,77 @@ test.describe('B8 Platzhalter gehen in Inhalt über', () => {
   });
 });
 
-test.describe('B9 Hauptaktion: Plus im Kopf, beim Rollen als Kreis im Daumenbereich (V11)', () => {
+test.describe('B9 Hauptaktion: am Handy ein runder Knopf im Daumenbereich (25.12.2026)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
   const rollen = (page: Page, y: number) => page.evaluate((y) => new Promise<void>((fertig) => {
     window.scrollTo(0, y);
     requestAnimationFrame(() => requestAnimationFrame(() => fertig()));
   }), y);
-  /** Wo steht der Knopf, und trifft ein Tipp auf seine Mitte und seine Ränder ihn wirklich? */
+  /** Wo steht der Knopf, wie rund ist er, und trifft ein Tipp auf Mitte und Ränder ihn wirklich? */
   const knopf = (page: Page) => page.evaluate(() => {
     const k = document.querySelector<HTMLElement>('.daumen > :not(.daumen-symbol)')!;
     const r = k.getBoundingClientRect();
     const unten = document.querySelector('.unten')!.getBoundingClientRect();
     const an = (x: number) => k.contains(document.elementFromPoint(x, r.top + r.height / 2));
     return {
-      breite: Math.round(r.width), hoehe: Math.round(r.height), rechts: Math.round(innerWidth - r.right),
-      lage: r.bottom <= unten.top && r.top > innerHeight / 2 ? 'daumen' : r.bottom < innerHeight / 4 && r.top > 0 ? 'kopf' : `${Math.round(r.top)}`,
-      trifft: [r.left + 6, r.left + r.width / 2, r.right - 6].every(an),
+      breite: Math.round(r.width), hoehe: Math.round(r.height), rechts: Math.round(innerWidth - r.right), ueberNavi: Math.round(unten.top - r.bottom),
+      rund: parseFloat(getComputedStyle(k).borderTopLeftRadius) >= r.width / 2, trifft: [r.left + 6, r.left + r.width / 2, r.right - 6].every(an),
     };
   });
-  const IM_KOPF = { breite: 44, hoehe: 44, rechts: 16, lage: 'kopf', trifft: true };
-  const ALS_KREIS = { breite: 48, hoehe: 48, rechts: 16, lage: 'daumen', trifft: true };
+  const KREIS = { breite: 48, hoehe: 48, rechts: 16, ueberNavi: 8, rund: true, trifft: true };
 
   /*
-    Vorher lag „Neue Rechnung“ mit 146 × 48 px über den Zeilen, kaum dass die
-    Seite offen war. Gegenprobe: ohne die Regeln in `lot-bewegung.css` rollt
-    der Knopf mit dem Kopf aus dem Bild (rot), mit dem Stand davor steht er
-    schon in Ruhe im Daumenbereich (rot).
+    Vorher stand das Plus eckig im Kopf und kam nach dem Wegrollen als Kreis
+    unten wieder: zwei Formen an zwei Orten. Gegenprobe: mit dem Stand davor
+    ist die erste Messung 44 × 44 px im Kopf (rot).
   */
-  test('in Ruhe über nichts, nach dem Wegrollen des Kopfs unten rechts — und zurück', async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const seite of ['/invoices', '/time', '/customers', '/assignments/woche', '/worksheets', '/user-mgmt', '/nachrichten']) {
+    test(`${seite}: derselbe Kreis an derselben Stelle, oben wie gerollt, und kein Plus im Seitenkopf`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto(pfad(seite));
+      await expect(page.locator('.daumen[data-symbol]')).toBeVisible();
+      await page.waitForTimeout(600);
+      expect(await knopf(page)).toEqual(KREIS);
+      await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
+      await rollen(page, 600);
+      expect(await knopf(page)).toEqual(KREIS);
+      await rollen(page, 0);
+      // Im Kopf bleiben Hilfe und ⋯: nichts darin ist gefüllt.
+      const kopf = await page.evaluate(() => {
+        const o = document.querySelector('.seitenkopf')!.getBoundingClientRect();
+        return [...document.querySelectorAll<HTMLElement>('.seitenkopf :is(button, a).bg-brand')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom <= o.bottom && r.top >= o.top; }).length;
+      });
+      expect(kopf).toBe(0);
+    });
+  }
+
+  test('das letzte am Seitenende rollt über den Kreis hinaus', async ({ page }) => {
     await page.goto(pfad('/invoices'));
-    const daumen = page.locator('.daumen');
-    await expect(daumen.getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
-    await beobachterBereit(page);
+    await expect(page.locator('.daumen[data-symbol]')).toBeVisible();
     await page.waitForLoadState('networkidle');
-    expect(await knopf(page)).toEqual(IM_KOPF);
-    await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
-    const hoehe = await page.evaluate(() => document.querySelector('.seitenkopf')!.getBoundingClientRect().height);
-    await rollen(page, 600);
-    await expect(daumen).toHaveAttribute('data-eingezogen', '');
     await page.waitForTimeout(400);
-    expect(await knopf(page)).toEqual(ALS_KREIS);
-    // Sein Platz im Kopf bleibt stehen: die Seite springt nicht unter dem Finger.
-    expect(await page.evaluate(() => document.querySelector('.seitenkopf')!.getBoundingClientRect().height)).toBe(hoehe);
-    // Derselbe Knopf mit demselben Namen — im Kreis bedienbar.
-    await expect(daumen.getByRole('button', { name: 'Neue Rechnung' })).toHaveCount(1);
-    await rollen(page, 0);
-    await expect(daumen).not.toHaveAttribute('data-eingezogen');
-    await page.waitForTimeout(100);
-    expect(await knopf(page)).toEqual(IM_KOPF);
+    await rollen(page, 100_000);
+    const m = await page.evaluate(() => {
+      const inhalt = document.querySelector('.inhalt')!;
+      const letzte = Math.max(...[...inhalt.querySelectorAll<HTMLElement>('.karte')].map((k) => k.getBoundingClientRect().bottom));
+      return { letzte, knopf: document.querySelector('.daumen')!.getBoundingClientRect().top };
+    });
+    expect(m.letzte).toBeLessThanOrEqual(m.knopf);
   });
 
-  test('mit reduzierter Bewegung steht der Kreis sofort da', async ({ page }) => {
+  test('er federt einmal mit der Seite herein; mit reduzierter Bewegung steht er sofort da', async ({ page }) => {
+    const laeuft = () => page.locator('.daumen').evaluate((d) => ({ name: getComputedStyle(d).animationName, dauer: parseFloat(getComputedStyle(d).animationDuration) }));
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto(pfad('/invoices'));
+    await expect(page.locator('.daumen[data-symbol]')).toBeVisible();
+    const mit = await laeuft();
+    expect(mit.name).toBe('daumen-herein');
+    expect(mit.dauer).toBeGreaterThan(0.1);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(pfad('/invoices'));
-    await expect(page.locator('.daumen').getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
-    await beobachterBereit(page);
-    await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
-    await rollen(page, 600);
-    await expect(page.locator('.daumen')).toHaveAttribute('data-eingezogen', '');
-    expect(await knopf(page)).toEqual(ALS_KREIS);
+    await expect(page.locator('.daumen[data-symbol]')).toBeVisible();
+    expect((await laeuft()).dauer).toBeLessThan(0.02);
   });
 
   test('eine Aktion mit Wort steht unter dem Titel und schwebt nie', async ({ page }) => {
@@ -750,15 +760,11 @@ test.describe('B9 Hauptaktion: Plus im Kopf, beim Rollen als Kreis im Daumenbere
   });
 
   /*
-    E95 (17.11.2026): „auf der Einsatz-planen-Seite ist der Effekt nicht
-    vorhanden, und der mitfliegende Button erscheint zeitverzögert.“ Zwei
-    Ursachen: das Plus kannte nur „Neu …“, und die Weiterleitung von
-    `/assignments` auf `/assignments/woche` galt als Schritt „tiefer“ — die
-    Seite schob sich ein zweites Mal herein, der Knopf wartete darauf
-    (`data-seitenwechsel`). Gegenprobe: mit dem Stand davor steht der Knopf
-    nie eingezogen, und das Gleiten wird während der Weiterleitung gemeldet.
+    E95 (17.11.2026): die Weiterleitung von `/assignments` auf
+    `/assignments/woche` galt als Schritt „tiefer“ — die Seite schob sich ein
+    zweites Mal herein, und der Knopf wartete darauf (`data-seitenwechsel`).
   */
-  test('Einsatzplanung: kein zweites Hereingleiten nach dem Wechsel, und „Einsatz planen“ zieht sich zum Plus zusammen', async ({ page }) => {
+  test('Einsatzplanung: kein zweites Hereingleiten nach dem Wechsel, „Einsatz planen“ ist gleich da', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto(pfad('/'));
     await expect(page.locator('.unten')).toBeVisible();
@@ -773,27 +779,21 @@ test.describe('B9 Hauptaktion: Plus im Kopf, beim Rollen als Kreis im Daumenbere
       requestAnimationFrame(schauen);
     });
     await page.locator('.unten').getByText('Planung', { exact: true }).click();
-    const daumen = page.locator('.daumen');
-    await expect(daumen.getByRole('button', { name: 'Einsatz planen' })).toBeVisible();
+    await expect(page.locator('.daumen').getByRole('button', { name: 'Einsatz planen' })).toBeVisible();
     await page.waitForTimeout(1600);
     expect(await page.evaluate(() => (window as unknown as { gleitet: boolean }).gleitet)).toBe(false);
-    await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
-    await rollen(page, 600);
-    await expect(daumen).toHaveAttribute('data-eingezogen', '');
-    await expect(daumen.locator('.daumen-symbol')).toHaveCSS('opacity', '1');
-    await page.waitForTimeout(300);
-    expect(await knopf(page)).toEqual(ALS_KREIS);
-    await rollen(page, 0);
-    await expect(daumen).not.toHaveAttribute('data-eingezogen');
+    expect(await knopf(page)).toEqual(KREIS);
   });
 
-  test('gleich geblieben: am Tablet steht die Aktion im Kopf und zieht sich nie zusammen', async ({ page }) => {
+  test('gleich geblieben: am Tablet steht die Aktion mit ihrem Wort im Kopf und schwebt nicht', async ({ page }) => {
     await page.setViewportSize({ width: 834, height: 1112 });
     await page.goto(pfad('/invoices'));
-    await expect(page.getByRole('button', { name: 'Neue Rechnung' })).toBeVisible();
+    const aktion = page.getByRole('button', { name: 'Neue Rechnung' });
+    await expect(aktion).toBeVisible();
+    expect((await aktion.boundingBox())!.width).toBeGreaterThan(100);
     await page.evaluate(() => { document.querySelector<HTMLElement>('main')!.style.minHeight = '3000px'; });
     await rollen(page, 600);
-    await expect(page.locator('.daumen')).not.toHaveAttribute('data-eingezogen');
+    await expect(aktion).not.toBeInViewport();
   });
 });
 

@@ -505,7 +505,7 @@ function Antwort({
         {art === 'annehmen' && (
           /* Unmittelbar vor der Erklärung, hervorgehoben (§ 8 Abs 1 FAGG, K-8 Nr. 5). */
           <div role="group" aria-label="Zusammenfassung">
-            <p className="section-label">Sie nehmen an</p>
+            <p className="teil-titel">Sie nehmen an</p>
             <p className="mt-1 text-lg text-ink-deep">{zusammenfassung(q)}</p>
           </div>
         )}
@@ -735,7 +735,7 @@ function Widerruf({ seite, schluessel, onSeite }: { seite: MitStand; schluessel:
         void bestaetigen();
       }}
     >
-      <p className="section-label">Vertrag widerrufen</p>
+      <p className="teil-titel">Vertrag widerrufen</p>
       <InputField id="widerruf-angebot" label="Angebot" value={seite.stand.angebot.quoteNumber} readOnly />
       <InputField
         id="widerruf-name"

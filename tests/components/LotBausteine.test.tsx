@@ -155,16 +155,16 @@ describe('Seitenkopf (Regel 2)', () => {
   });
 
   /*
-    V11 (24.12.2026): am Handy lag die Hauptaktion über den Zeilen. Neues ist
-    jetzt ein Plus im Kopf, eine Aktion mit Wort steht unter dem Titel —
-    dieselbe Schaltfläche, derselbe Name. Gegenprobe: ohne die Weiche im
+    Neues schwebt am Handy als Kreis mit Plus (25.12.2026; die Lage prüft der
+    Browser), eine Aktion mit Wort steht unter dem Titel — dieselbe
+    Schaltfläche, derselbe Name. Gegenprobe: ohne die Weiche im
     `PageHeader` stehen beide in der Titelzeile (rot).
   */
   describe('am Handy', () => {
     const breite = (handy: boolean) => vi.stubGlobal('matchMedia', (q: string) => ({ matches: !handy && q.includes('min-width'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
     afterEach(() => vi.unstubAllGlobals());
 
-    it('„Neue Rechnung“ ist ein Plus in der Titelzeile und heißt weiter so', () => {
+    it('„Neue Rechnung“ ist ein Plus und heißt weiter so', () => {
       breite(true);
       const { container } = render(<PageHeader title="Rechnungen" action={<Button>Neue Rechnung</Button>} />);
       const daumen = container.querySelector('.seitenkopf-rechts .daumen[data-symbol]');

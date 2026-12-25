@@ -23,6 +23,9 @@ const INDEX = readFileSync('src/index.css', 'utf8');
 const STILE = ['src/index.css', ...readdirSync('src/styles').filter((d) => d.endsWith('.css')).map((d) => join('src/styles', d))];
 const ohneKommentare = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, (k) => k.replace(/[^\n]/g, ' '));
 
+/** Die Titelstufen stehen als Tokens in index.css (`--titel-blatt`, `--titel-gruppe`): geprüft wird ihr Wert. */
+const aufgeloest = (wert: string) => wert.replace(/^var\((--titel-[\w-]+)\)/, (_, n: string) => new RegExp(`${n}:\\s*([^;]+);`).exec(ohneKommentare(INDEX))![1].trim());
+
 /** Jede `font-size` im Stil, mit Datei, Selektor und Wert. */
 function schriftgroessen() {
   const aus: { datei: string; selektor: string; wert: string }[] = [];
@@ -30,7 +33,7 @@ function schriftgroessen() {
     const s = ohneKommentare(readFileSync(datei, 'utf8'));
     for (const regel of s.matchAll(/([^{};]*)\{([^{}]*)\}/g)) {
       const selektor = regel[1].replace(/\s+/g, ' ').trim();
-      for (const d of regel[2].matchAll(/font-size:\s*([^;}]+)/g)) aus.push({ datei: datei.split('/').pop()!, selektor, wert: d[1].trim() });
+      for (const d of regel[2].matchAll(/font-size:\s*([^;}]+)/g)) aus.push({ datei: datei.split('/').pop()!, selektor, wert: aufgeloest(d[1].trim()) });
     }
   }
   return aus;
@@ -45,7 +48,9 @@ function schriftgroessen() {
 */
 const EIGENE_GROESSE: Record<string, string> = {
   // Titel
-  '.titel-karte': 'Titel', '.karte-kopf h2:not(.karte-achse)': 'Titel', '.schnellwahl-titel': 'Titel', '.seitenkopf h1': 'Titel', '.akten-kopf .seitenkopf h1': 'Titel',
+  '.titel-karte': 'Titel', '.plattform-kontext h2': 'Titel',
+  ':is(.abschnitt h2, .abschnitt h3, .abschnitt-kopf, .start-seite .start-abschnitt, .planung-gruppe, .mo-gruppe, .tl-achse)': 'Titel',
+  '.schnellwahl-titel': 'Titel', '.seitenkopf h1': 'Titel', '.akten-kopf .seitenkopf h1': 'Titel',
   '.gespraech-kopf .seitenkopf h1': 'Titel', '.fenster-titel': 'Titel', '.chat-kopf-titel': 'Titel', '.kopfzeile-titel': 'Titel',
   '.unterschrift-blatt-titel': 'Titel', '.start-leer h2': 'Titel', '.lot-erstnutzung h2': 'Titel', '.lot-ablage-text h3': 'Titel',
   '.akten-hauptteil .karte-kopf .titel-karte': 'Titel',
@@ -55,6 +60,7 @@ const EIGENE_GROESSE: Record<string, string> = {
   // Der Name des Betriebs an Stelle des Logos (E100): so groß wie der Seitentitel, der beim Rollen an seinen Platz tritt.
   '.marke-name': 'Titel',
   // Kennwerte und Uhr
+  '.rechnungen-arbeit-zwei:not(:has(> .karte:not(.arbeit-zu))) .karte-anzahl': 'Kennwert',
   '.arbeitstag-uhr': 'Uhr', '.arbeitstag-uhr small': 'Uhr', '.timer-leiste-uhr': 'Uhr', '.akten-termin-tag': 'Kennwert',
   '.budget-prozent': 'Kennwert', '.nachkalk-db': 'Kennwert', '.fenster-zahl dd': 'Kennwert', '.pf-kennzahl-wert': 'Kennwert',
   '.ue-vergleich .ue-zahl-stark': 'Kennwert', '.rechnung-stand-betrag': 'Kennwert', '.schriftfeld .lage-wert': 'Kennwert',
@@ -107,13 +113,13 @@ describe('E97 Schriftskala', () => {
 
   /*
     DIE TITELSKALA NACH ROLLEN (E-V2, V-B2, Durchsicht 23.11.2026): Seite 30/28,
-    Fenster 20, Blatt 18, Gruppe 16. Vorher standen zwölf Größen zwischen 16
+    Blatt und Fenster 20, Gruppe 16 (seit 25.12.2026, vorher Blatt 18). Vorher standen zwölf Größen zwischen 16
     und 30 px nebeneinander. Was abweicht, steht hier mit Grund — wie in
     `style.md`, „Titelskala“. Gegenprobe: mit dem Stand davor sind
     `.lot-erstnutzung h2` (22 und 19), `.arbeitstag-start-titel` und
     `.antrag-zeitraum` (17) und Tailwinds `xl` (22) rot.
   */
-  const TITEL_ROLLEN = [1.875, 1.75, 1.25, 1.125, 1];
+  const TITEL_ROLLEN = [1.875, 1.75, 1.25, 1];
   const TITEL_AUSNAHMEN: Record<string, [number[], string]> = {
     '.akten-kopf .seitenkopf h1': [[1.5], 'Akte am Handy: neben Ort, Nummer und Handlungen reicht die Breite nicht für 28 px'],
     '.seitenkopf h1': [[1.5], 'Grundwert vor den Breiten — jede Breite setzt danach 30 oder 28 px'],
@@ -122,7 +128,7 @@ describe('E97 Schriftskala', () => {
     '.anmelde-buehne-satz': [[1.5], 'ein Bildtext neben der Anmeldung, kein Titel einer Seite'],
   };
 
-  it('Titelskala: jeder Titel nimmt eine Rolle — Seite 30/28, Fenster 20, Blatt 18, Gruppe 16', () => {
+  it('Titelskala: jeder Titel nimmt eine Rolle — Seite 30/28, Blatt und Fenster 20, Gruppe 16', () => {
     const titel = schriftgroessen().filter((g) => !g.wert.startsWith('var(') &&
       Object.entries(EIGENE_GROESSE).find(([k]) => g.selektor === k || g.selektor.endsWith(k))?.[1] === 'Titel');
     expect(titel.length).toBeGreaterThan(20);

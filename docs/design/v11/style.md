@@ -71,13 +71,16 @@ Planung die Kalenderwoche), Titel in Source Serif 4, rechts die eine
 Hauptaktion. Dann die Reiter des Bereichs, dann der Stand (Plankopf). Eine
 Beschreibung der Seite steht nie offen da, sie ist „Hilfe zu dieser Seite“.
 
-- **Handy:** Hilfe, ⋯ und Plus stehen in der Zeile der Ortsangabe, der Titel
-  darunter hat die ganze Breite. Legt die Hauptaktion etwas an, ist sie ein
-  **Plus** von 44 px; ihr Name bleibt der volle Text. Rollt der Kopf weg,
-  kommt derselbe Knopf als **Kreis im Daumenbereich** wieder. Über einer Seite,
-  die gerade erst aufgeht, schwebt nichts. Eine Aktion ohne Zeichen
-  („Wareneingang“) und jede Aktion einer Akte steht mit ihrem Wort unter dem
-  Titel (`PageHeader`, `useEinziehen`).
+- **Handy:** Hilfe und ⋯ stehen in der Zeile der Ortsangabe, der Titel
+  darunter hat die ganze Breite. Legt die Hauptaktion etwas an, ist sie **ein
+  runder Knopf mit Plus unten rechts** (48 px, `.daumen`), auf jeder Seite an
+  derselben Stelle, vom ersten Bild an; ihr Name bleibt der volle Text. Im Kopf
+  steht kein zweites Plus (25.12.2026, E102). Läuft der Arbeitstag, steht der
+  Kreis über dessen Leiste. Eine Aktion ohne Zeichen („Wareneingang“) und jede
+  Aktion einer Akte steht mit ihrem Wort unter dem Titel (`PageHeader`,
+  `aktionSymbol`).
+- **Jedes Plus, das allein steht, ist rund** — schwebend, in der Mitte der
+  Fußinsel und im Kopf eines Blatts (`NeuKnopf`).
 - **Akten unter 1.200 px:** der Rückweg und die Werkzeuge teilen sich die erste
   Zeile, der Titel hat darunter die ganze Breite.
 - **Gefüllt ist je Ansicht höchstens ein Knopf.** Das Plus im Kopf einer Karte
@@ -89,11 +92,29 @@ Auswahl als ruhige Fläche darin. Zwei gleich aussehende Leisten untereinander
 gibt es nicht. Eine Zahl am Reiter sagt, was dort auf jemanden wartet, nie wie
 viel es insgesamt gibt.
 
+## 3a · Die Rangfolge der Überschriften (E102)
+
+Jede Stufe hat eine Größe **und** ein Merkmal, das nur ihr gehört. Die Werte
+stehen als Tokens in `src/index.css`, jede Stufe in einer Regel.
+
+| Stufe | Schrift | Merkmal | Baustein |
+|---|---|---|---|
+| **Seite** | 28 px, ab dem Tablet 30 | Source Serif 4 | `PageHeader` |
+| **Blatt**, Fenster | 20 px, 500 | steht allein, Zahl ruhig daneben | `Card`, `StartKarte`, `.fenster-titel` |
+| **Gruppe** | 16 px, 500 | Achskreis und Linie | `Abschnitt`, Achsen der Pläne |
+| **Teil** | 15 px, 500 | ohne Zeichen | `.teil-titel` |
+
+- **Versalien sind keine Überschrift**, nur Beschriftung: Ortszeile über dem
+  Seitentitel, Spaltenköpfe, Namen über einem Wert.
+- Keine Überschrift ist kleiner oder blasser als der Text, der auf sie folgt.
+- Die Randspalte einer Akte trägt ihre Blätter eine Stufe leiser (16 px).
+- Wächter: `tests/links/rangfolge.spec.ts` misst jede Seite, auch künftige.
+
 ## 4 · Die Zeichen des Plans
 
 | Zeichen | Heißt | Baustein |
 |---|---|---|
-| **Achskreis** mit Zahl, Titel in Versalien, Linie bis zum Rand | „so viele sind es“ — Kopf eines Blatts oder Abschnitts | `Card` (`anzahl`), `Abschnitt` |
+| **Achskreis** mit Zahl, Titel, Linie bis zum Rand | „so viele sind es“ — Kopf einer Gruppe, nie eines Blatts | `Abschnitt` |
 | **Senkblei** | „hier stehst du“ — Bereich, Schritt, Tag, Stand | `--blei-form`, `Weg`, `Messlatte lot`, `LotVerlauf` |
 | **Weg** | Angebot, Baustelle, Rechnung, Bezahlt | `Weg` (`components/Lotwege.tsx`) |
 | **Messlatte** | Menge gegen Grenze, ohne Beschriftung, in Zeilen und Karten | `Messlatte` |
@@ -103,10 +124,6 @@ viel es insgesamt gibt.
 
 - Höchstens **ein** Senkblei je Aussage und Ansicht; ein Schmucklot gibt es
   nicht.
-- Ein Blatt, das selbst in Abschnitte gegliedert ist, trägt einen Titel statt
-  eines zweiten Achskopfs (`Card gliedert`); seine Zahl steht ruhig neben dem
-  Titel. Ebenso ein Blatt, dessen Titel
-  ein Name ist: Kundschaft und Betriebe stehen nicht in Versalien.
 - Eine Zahl im Titel ist `anzahl`, nie Text in Klammern (`cardAnzahl.test.ts`).
 - Plex Mono nur für Beträge, Zeiten, Mengen, Nummern.
 - Kein Zeichen trägt eine Aussage allein: der Stand steht immer als Text

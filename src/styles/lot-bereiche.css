@@ -50,7 +50,7 @@
     .huelle:has(.unten-plus) .daumen-symbol { color: var(--accent-deep); }
   }
 
-  .schnellwahl-titel { margin: 0; font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; color: var(--ink-deep); }
+  .schnellwahl-titel { margin: 0; font-size: var(--titel-blatt); line-height: var(--titel-blatt-zeile); font-weight: var(--gewicht-titel); color: var(--ink-deep); }
   .schnellwahl-fuer { margin: 0.125rem 0 0.5rem; color: var(--text-muted); font-size: var(--groesse-inhalt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .schnellwahl-weg { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 4.25rem; padding: 0.625rem 0.25rem; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); text-align: left; text-decoration: none; cursor: pointer; transition: background-color var(--motion-press) var(--ease-response); }
   .schnellwahl-zeichen { flex: none; color: var(--accent-deep); }

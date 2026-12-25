@@ -50,12 +50,11 @@
   /*
     EIN LANGER BAUSTELLENNAME bricht neben „ändern“ um — sonst fiele das Wort
     in eine eigene Zeile, und die Karte wäre 40 px höher. In der Schriftgröße,
-    die der Name hier immer hatte (16 px): mit 18 px braucht „Wohnungs-
+    die der Name hier immer hatte (16 px): mit 20 px braucht „Wohnungs-
     eigentümergemeinschaft Hauptstraße …“ drei Zeilen statt zwei.
-    `!important` gegen die Regel aller Kartentitel (lot-blatt.css).
   */
   .schein-baustelle .titel-karte { flex: 1 1 0; }
-  @media (max-width: 759px) { .schein-baustelle .titel-karte { font-size: 1rem !important; } }
+  @media (max-width: 759px) { .schein-baustelle .titel-karte { font-size: var(--titel-gruppe); } }
 
   /* ── Schein: Foto entfernen (das Kreuz auf dem Bild) ──────────────────── */
   /* Eigener heller Grund mit Linie statt Schatten — auf einem dunklen Foto

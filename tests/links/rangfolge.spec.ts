@@ -1,0 +1,77 @@
+import { expect, test, type Page } from '@playwright/test';
+// @ts-expect-error — reines ESM-Skript ohne Typen
+import { adresse, hauptrolle, routenListe } from '../../tools/vorschau/routen.mjs';
+
+/*
+  DIE RANGFOLGE DER ÜBERSCHRIFTEN AUF JEDER SEITE (25.12.2026). „Die Hierarchie
+  ist unklar und alles sieht gleich aus“: Blatt und Gruppe trugen seit V11
+  dieselbe Zeile in 12 px, kleiner als der Inhalt darunter. Hier zählt, was der
+  Browser zeichnet — auch auf Seiten, die später dazukommen (`routenListe`):
+
+  1. Blatt 20, Gruppe 16, Teil 15 px; keine Überschrift ist kleiner.
+  2. Versalien sind keine Überschrift, sondern Beschriftung.
+  3. Achskreis und Linie gehören der Gruppe, nie dem Titel eines Blatts.
+  4. Keine Überschrift ist kleiner als der Text, der auf sie folgt.
+
+  Gegenprobe: mit dem Stand davor ist jede Seite mit einer Karte rot (1 bis 3).
+*/
+type Route = { pfad: string; rollen: string[]; abfrage: Record<string, string> };
+
+async function befunde(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const aus = new Set<string>();
+    const px = (e: Element) => parseFloat(getComputedStyle(e).fontSize);
+    const zeichnet = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 2 && r.height > 2 && !e.closest('.sr-only, [aria-hidden="true"]') && getComputedStyle(e).visibility !== 'hidden';
+    };
+    /** Der Text einer Überschrift steht oft in einem Kind (Knopf, `span`): gemessen wird die größte Schrift darin. */
+    const groesse = (h: Element) => {
+      const lauf = document.createTreeWalker(h, NodeFilter.SHOW_TEXT);
+      let g = 0;
+      for (let t = lauf.nextNode(); t; t = lauf.nextNode()) if (t.textContent!.trim() && zeichnet(t.parentElement!)) g = Math.max(g, px(t.parentElement!));
+      return g;
+    };
+    for (const h of document.querySelectorAll<HTMLElement>('.inhalt :is(h2, h3, h4, legend), [role="dialog"] :is(h2, h3, h4, legend)')) {
+      // Rechtstexte und Belegvorschau sind Dokumente mit eigener Schrift.
+      if (!zeichnet(h) || h.closest('.beleg, [data-beleg]')) continue;
+      const g = groesse(h);
+      if (!g) continue;
+      const name = `${h.tagName.toLowerCase()} „${h.textContent!.trim().slice(0, 40)}“`;
+      if (g < 15) aus.add(`${name}: ${g} px — kleiner als der Inhalt`);
+      if (getComputedStyle(h).textTransform === 'uppercase') aus.add(`${name}: Versalien`);
+      const imRand = h.closest('.akten-kontext, .beleg-kontext, .plattform-kontext, .schein-baustelle, .rechnungen-arbeit-zwei, [role="dialog"]');
+      if (h.matches('.titel-karte')) {
+        if (!imRand && g !== 20) aus.add(`${name}: Blatt in ${g} px statt 20`);
+        if (h.querySelector('.achskreis, .abschnitt-linie')) aus.add(`${name}: Blatt trägt das Zeichen der Gruppe`);
+      } else if (h.closest('.abschnitt') || h.matches('.start-abschnitt')) {
+        if (g !== 16) aus.add(`${name}: Gruppe in ${g} px statt 16`);
+      }
+      const danach = h.nextElementSibling;
+      if (danach && !danach.matches('h1, h2, h3, h4') && zeichnet(danach) && !danach.querySelector('input, select, textarea, .lage-wert, .fenster-zahl')) {
+        const t = groesse(danach);
+        if (t > g) aus.add(`${name}: ${g} px, der Text danach ${t} px`);
+      }
+    }
+    return [...aus];
+  });
+}
+
+const TEILE = 6;
+for (const breite of [390, 1440]) for (let teil = 0; teil < TEILE; teil++) {
+  test(`Rangfolge der Überschriften bei ${breite} px, Teil ${teil + 1} von ${TEILE}`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: breite, height: 900 });
+    const routen = ((await routenListe()) as Route[]).filter((_, i) => i % TEILE === teil);
+    expect(routen.length).toBeGreaterThan(3);
+    const fehler: string[] = [];
+    let ueberschriften = 0;
+    for (const r of routen) {
+      await page.goto(adresse(baseURL!, r, hauptrolle(r.rollen)), { waitUntil: 'networkidle' });
+      await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 8000 }).catch(() => undefined);
+      ueberschriften += await page.locator('.inhalt :is(h2, h3)').count();
+      fehler.push(...(await befunde(page)).map((f) => `${r.pfad}: ${f}`));
+    }
+    expect(ueberschriften, 'misst die Prüfung überhaupt etwas?').toBeGreaterThan(5);
+    expect(fehler).toEqual([]);
+  });
+}

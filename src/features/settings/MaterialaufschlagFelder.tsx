@@ -55,7 +55,7 @@ export default function MaterialaufschlagFelder({
           onWert={(n) => onWert(alsAufschlag(n, zeilen))}
         />
       </FormGrid>
-      {zeilen.length > 0 && <p className="section-label">Abweichend je Warengruppe</p>}
+      {zeilen.length > 0 && <p className="teil-titel">Abweichend je Warengruppe</p>}
       {zeilen.map((z, i) => (
         <div key={i} className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1">

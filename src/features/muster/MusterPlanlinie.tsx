@@ -78,7 +78,7 @@ export default function MusterPlanlinie() {
       <Card title="Rangfolge · Blatt" anzahl={3} buendig hint="Seite 28/30 px in Source Serif, Blatt 20 px, Gruppe 16 px mit Achskreis und Linie, Teil 15 px. Jede Stufe hat eine Größe und ein Merkmal, das nur ihr gehört.">
         <Abschnitt titel="Gruppe" anzahl={2} />
         <div className="px-4 pb-4 pt-2">
-          <h3 className="section-label">Teil</h3>
+          <h3 className="teil-titel">Teil</h3>
           <p>Der Text darunter.</p>
         </div>
       </Card>

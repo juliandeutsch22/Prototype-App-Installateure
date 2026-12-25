@@ -43,9 +43,9 @@ export default function MusterSchreibweise() {
       <Card title="Titel nach Rollen">
         <div className="space-y-2 font-semibold text-ink-deep">
           <p className="font-titel text-3xl font-normal">Seite · 30 px</p>
-          <p className="text-xl">Fenster · 20 px</p>
-          <p className="text-lg">Blatt · 18 px</p>
-          <p className="text-base">Gruppe · 16 px</p>
+          <p className="titel-karte">Blatt und Fenster · 20 px</p>
+          <p className="text-base">Gruppe · 16 px, mit Achskreis und Linie</p>
+          <p className="teil-titel">Teil · 15 px</p>
         </div>
       </Card>
 

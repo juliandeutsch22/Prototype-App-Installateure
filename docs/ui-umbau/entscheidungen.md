@@ -4564,3 +4564,24 @@ Eine dritte Durchsicht am fertigen Stand brachte noch:
 Verworfen: ein Aufbau mit bunten Kacheln und großen Flächen nach dem Vorbild
 der Mitbewerber (zu klobig, austauschbar) und die eigenständige Linie
 „Lotrecht“ (überladen).
+
+## E102 · Rangfolge der Überschriften, ein Plus, Bewegung (25.12.2026)
+
+Der Auftraggeber zur ausgelieferten Linie V11: „Die Überschriften-Hierarchie
+ist unklar und alles sieht gleich aus“, „das Plus oben rechts ist nur halb
+abgerundet, der mitfliegende Button unten rechts ganz rund (das finde ich
+gut). Das war davor besser gelöst ohne den Button oben“, „die kleinen smoothen
+Mikro-Animationen sind weg“.
+
+- **Ursache der gleichen Überschriften:** V11 gab dem Blatt dieselbe Zeile wie
+  der Gruppe darin (12 px, Versalien, Achskreis, Linie), beide kleiner als die
+  Einträge darunter. Jetzt vier Stufen mit je einem eigenen Merkmal: Seite in
+  Serifen, Blatt 20 px, Gruppe 16 px mit Achskreis und Linie, Teil 15 px
+  (`style.md` V11, §3a). Versalien bleiben der Beschriftung vorbehalten.
+  Ersetzt die Achsköpfe am Blatt aus V11 und die 18 px aus E-V2.
+- **Ein Plus, ein Ort, eine Form:** am Handy der runde Knopf unten rechts, vom
+  ersten Bild an. Ersetzt das eckige Plus im Seitenkopf (V11) und das
+  Zusammenziehen beim Rollen (E95). Auch das Plus der Fußinsel ist rund.
+- **E86 gilt weiter für Leisten:** über der Navigation steht höchstens eine.
+  Der Kreis ist keine Leiste — er steht bei laufendem Arbeitstag über ihr,
+  denn einen Platz im Kopf hat er nicht mehr.

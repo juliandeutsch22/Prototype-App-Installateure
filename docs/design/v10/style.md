@@ -36,9 +36,9 @@ Die Titel stehen neben der Schriftskala und haben ihre eigenen Rollen. Vorher wa
 | Rolle | Größe | Wo |
 |---|---|---|
 | Seite | 30 px, am Handy 28 px, Source Serif 4 regulär | Seitentitel (`.seitenkopf h1`, `text-3xl`, `text-2xl`) |
-| Fenster | 20 px, 500 | Titel von Fenster und Blatt (`.fenster-titel`), Leerseite mit Zeichnung, Fehlertafel und Sperrseite (`text-xl`) |
-| Blatt | 18 px, 500 | Kartentitel (`.titel-karte`, `text-lg`), „Arbeitstag starten“ |
-| Gruppe | 16 px, 500 | Titel innerhalb eines Blatts oder Fensters: Karten in einem Fenster, der Zeitraum eines Antrags, die Ablage der Dokumente |
+| Blatt und Fenster | 20 px, 500 (`--titel-blatt`; Blatt bis 25.12.2026 18 px) | Kartentitel (`.titel-karte`), Titel eines Fensters (`.fenster-titel`), „Arbeitstag starten“, Leerseite mit Zeichnung, Fehlertafel und Sperrseite (`text-xl`) |
+| Gruppe | 16 px, 500 (`--titel-gruppe`) | Abschnitt einer Liste mit Achskreis und Linie (`Abschnitt`), Achsen der Pläne, Karten in einem Fenster, der Zeitraum eines Antrags, die Ablage der Dokumente |
+| Teil | 15 px, 500 | Kopf eines Teils in Formular und Fenster (`.teil-titel`) |
 
 Benannte Ausnahmen — sie bleiben, jede mit Grund:
 
