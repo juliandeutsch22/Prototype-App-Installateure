@@ -51,8 +51,8 @@ describe('TerminFenster', () => {
     zeige(LIEFERUNG);
     const f = within(screen.getByRole('dialog', { name: 'Termin ändern' }));
     expect(f.getByRole('combobox', { name: 'Art' })).toHaveValue('Lieferung');
-    expect(f.getByRole('button', { name: 'Änderung speichern' })).toBeInTheDocument();
-    // Unumkehrbares im ⋯ (U4), nicht als roter Knopf neben „Änderung speichern“.
+    expect(f.getByRole('button', { name: 'Speichern' })).toBeInTheDocument();
+    // Unumkehrbares im ⋯ (U4), nicht als roter Knopf neben „Speichern“.
     expect(f.queryByRole('button', { name: /löschen$/ })).toBeNull();
     expect(handlung({ name: 'Termin löschen' }, screen.getByRole('dialog', { name: 'Termin ändern' }))).toBeInTheDocument();
   });

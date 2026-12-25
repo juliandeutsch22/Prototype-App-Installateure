@@ -360,7 +360,7 @@ export default function TerminFormular({
         weitere={weitere}
         // Am Handy schmaler: mit dem ⋯ bleibt der Fuß auch bei 360 px eine Zeile, wie am Einsatz (D4-B8).
         zweit={<Button type="button" variant="secondary" className="max-md:px-2" onClick={abbrechen} disabled={speichert}>Abbrechen</Button>}
-        haupt={<Button type="submit" className="max-md:px-2.5" loading={speichert} disabled={!!standFrage}>{termin ? 'Änderung speichern' : 'Termin anlegen'}</Button>}
+        haupt={<Button type="submit" className="max-md:px-2.5" loading={speichert} disabled={!!standFrage}>{termin ? 'Speichern' : 'Termin anlegen'}</Button>}
       />
     </form>
     )}</FormularFenster>

@@ -91,4 +91,8 @@ Gegenprobe heißt: dieselbe Prüfung gegen eine Kopie des Stands `052cede`, selb
   (private Nachricht, Ziehen im Wochenplan): die Verbindung zum örtlichen Server brach ab, weil ein großer Messbestand
   rund 25.000 Push-Aufrufe in dessen Warteschlange gelegt hatte (Kong: „worker_connections are not enough“). Nach dem
   Räumen beide Dateien je zweimal auf Telefon und Tablet: 26 von 26 grün.
+- Fund der CI: Der Fuß von „Termin ändern“ hatte bei 360 px nur 6 px Spielraum und brach mit der Ersatzschrift um (129 statt
+  73 px, nachgestellt mit gesperrten Schriftdateien). Der Knopf heißt jetzt „Speichern“, wie D2-B4 es für jedes Ändern sagt;
+  der Fuß bleibt auch bei 320 px und mit der Ersatzschrift eine Zeile. Die Prüfung misst zusätzlich 320 px und wartet nach
+  dem Öffnen auf die Schrift.
 - Rundgang unter der Inhaltsregel: 18 von 18 grün (vor dem Zusammenführen; die CI wiederholt ihn).

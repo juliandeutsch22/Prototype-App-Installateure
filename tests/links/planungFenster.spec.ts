@@ -32,13 +32,17 @@ const FENSTER: [string, (page: Page, breite: number) => Promise<void>][] = [
   }],
 ];
 
-for (const breite of [360, 375, 390, 834, 1440]) {
+for (const breite of [320, 360, 375, 390, 834, 1440]) {
   for (const [name, weg] of FENSTER) {
+    // Bei 320 px (kleinstes Handy, vergrößerte Anzeige) braucht nur „Ganzen Tag ansehen“ neben ⋯ und „Speichern“ eine zweite Zeile.
+    if (breite === 320 && name === 'Einsatz bearbeiten') continue;
     test(`Fuß von „${name}“ bei ${breite} px: eine Zeile, höchstens 80 px, nichts läuft hinaus`, async ({ page }) => {
       await oeffnen(page, '/assignments/woche', breite);
       await weg(page, breite);
       const fuss = page.getByRole('dialog').last().locator('.fensteraktionen');
       await expect(fuss).toHaveCount(1);
+      // Das Fenster kann einen Schnitt anfordern, den die Seite davor nicht brauchte; mit der Ersatzschrift ist jeder Knopf breiter.
+      await page.evaluate(() => document.fonts.ready.then(() => true));
       const m = await fuss.evaluate((f) => {
         const r = f.getBoundingClientRect();
         const k = [...f.querySelectorAll('button')].map((b) => b.getBoundingClientRect()).filter((b) => b.width > 0);
