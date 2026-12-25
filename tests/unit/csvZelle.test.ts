@@ -3,7 +3,7 @@ import { csvZelle } from '@/lib/csvZelle';
 import { buildInvoiceCsv } from '@/features/invoices/buchhaltungExport';
 import { buildBmdCsv, type Buchungskonto } from '@/features/invoices/bmdExport';
 import { buildMonthCsv } from '@/features/accounting/export';
-import { calcMonthStats } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, Invoice, TimeEntry } from '@/types';
 
 /**

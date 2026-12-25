@@ -1,7 +1,8 @@
 import { exportSpalten, spaltenKopf, spaltenWert, type ZeitfeldAnzeige, type ZeitfeldWert } from '@/lib/zeitfelder';
 import type { AppUser, TimeEntry } from '@/types';
 import { PETROL } from '@/lib/belegLayout';
-import { calcWorkMin, calcMonthStats, gezaehlteWegzeit, groupProjectHours, zeitkontoMin, type MonthStats } from '@/lib/time';
+import { calcWorkMin, gezaehlteWegzeit, zeitkontoMin } from '@/lib/time';
+import { calcMonthStats, groupProjectHours, type MonthStats } from '@/lib/monatsauswertung';
 import { zuschlagszeit, kennzeichen } from './zuschlaege';
 import { ueberstundenNachTagesgrenze } from './ueberstunden';
 import { nachtArbeitMin, type Nachtzeit, type UeberstundenRegel } from '@/lib/lohnregeln';

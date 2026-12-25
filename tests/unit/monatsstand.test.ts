@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   calcOverallSaldo,
-  calcMonthStats,
   localDateStr,
   isAustrianHoliday,
 } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 /**

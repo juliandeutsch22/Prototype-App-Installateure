@@ -178,6 +178,21 @@ describe('Leistungswächter: hängt am Bau', () => {
     expect(zeilen[0]).toMatch(/^Leistung: vor dem ersten Bild/);
   });
 
+  // Gegenprobe: ohne den Hinweis im Wächter ist der erste Fall rot, der zweite bleibt grün.
+  it.each([
+    ['ohne Zugangsadresse sagt er, dass er zu wenig misst', {}, true],
+    ['mit Zugangsadresse sagt er nichts dazu', { VITE_SUPABASE_URL: 'http://127.0.0.1:54321' }, false],
+  ])('%s', (_name, env, hinweis) => {
+    const zeilen: string[] = [];
+    (plugin!.configResolved as (c: unknown) => void)({ logger: { info: (t: string) => zeilen.push(t) }, env });
+    const bundle = {
+      'assets/index.js': { type: 'chunk', fileName: 'assets/index.js', code: zufall(2_000, 1), imports: [], dynamicImports: [], isEntry: true, facadeModuleId: null },
+    };
+    ((plugin!.generateBundle as { handler: (this: unknown, o: unknown, b: unknown) => void }).handler)
+      .call({ error: (t: string) => { throw new Error(t); } }, {}, bundle);
+    expect(zeilen.some((z) => z.includes('ohne VITE_SUPABASE_URL gebaut'))).toBe(hinweis);
+  });
+
   it('das Budget nennt jede Grenze als Zahl', () => {
     const budget = JSON.parse(readFileSync(join(__dirname, '../../leistungsbudget.json'), 'utf8')) as Record<string, unknown>;
     for (const k of Object.keys(grosszuegig).filter((k) => k !== 'aufAbruf')) {

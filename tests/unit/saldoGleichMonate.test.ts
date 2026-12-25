@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { calcOverallSaldo, calcMonthStats, localDateStr, pflichtTage } from '@/lib/time';
+import { calcOverallSaldo, localDateStr, pflichtTage } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 /**

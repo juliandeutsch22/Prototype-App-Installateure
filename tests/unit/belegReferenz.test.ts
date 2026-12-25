@@ -48,7 +48,7 @@ import { buildInvoiceCsv } from '@/features/invoices/buchhaltungExport';
 import { buildBmdCsv, buildBmdZahlungenCsv, type Buchungskonto } from '@/features/invoices/bmdExport';
 import { buildMonthCsv, type UserWithEntries } from '@/features/accounting/export';
 import { belegArchiv } from '@/features/invoices/belegArchiv';
-import { calcMonthStats } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, Company, Customer, Invoice, TimeEntry, WorkSheet } from '@/types';
 
 /** Wie die Rechnungsliste mahnt: erst der Inhalt, daraus das Schreiben. */

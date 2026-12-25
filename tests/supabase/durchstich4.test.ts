@@ -28,7 +28,8 @@ import type { TimeEntry } from '@/types';
 
 const zeiten = await import('@/lib/db/timeEntries');
 const rechnungenDb = await import('@/lib/db/invoices');
-const { calcWorkMin, groupProjectHours } = await import('@/lib/time');
+const { calcWorkMin } = await import('@/lib/time');
+const { groupProjectHours } = await import('@/lib/monatsauswertung');
 
 const PERL = 'durchstich4-perl';
 const GRUBER = 'durchstich4-gruber';

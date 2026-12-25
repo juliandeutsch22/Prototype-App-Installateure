@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ProjectSummary from '@/features/accounting/ProjectSummary';
 import type { Project, TimeEntry } from '@/types';
-import { groupProjectHours } from '@/lib/time';
+import { groupProjectHours } from '@/lib/monatsauswertung';
 
 /** Die Fachminuten je Baustelle, wie `fachMinutenJeBaustelle` sie aus `baustellen_stunden` bildet. */
 const fachAus = (alle: TimeEntry[]) => new Map(groupProjectHours(alle).map((g) => [g.projectNumber, g.fachMin]));

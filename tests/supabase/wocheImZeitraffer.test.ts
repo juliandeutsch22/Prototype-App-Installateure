@@ -29,7 +29,8 @@ const abwesenheitDb = await import('@/lib/db/abwesenheiten');
 const rechnungenDb = await import('@/lib/db/invoices');
 const zahlungenDb = await import('@/lib/db/zahlungen');
 const kontenDb = await import('@/lib/db/konten');
-const { calcMonthStats, calcWorkMin } = await import('@/lib/time');
+const { calcWorkMin } = await import('@/lib/time');
+const { calcMonthStats } = await import('@/lib/monatsauswertung');
 const { buildMonthCsv } = await import('@/features/accounting/export');
 const { buildBmdCsv, buildBmdZahlungenCsv } = await import('@/features/invoices/bmdExport');
 

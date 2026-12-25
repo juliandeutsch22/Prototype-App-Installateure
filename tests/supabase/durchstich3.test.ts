@@ -23,7 +23,8 @@ const zeiten = await import('@/lib/db/timeEntries');
 const einsaetzeDb = await import('@/lib/db/assignments');
 const ruestDb = await import('@/lib/db/einsatzMaterial');
 const anforderungenDb = await import('@/lib/db/materialOrders');
-const { calcOverallSaldo, groupProjectHours } = await import('@/lib/time');
+const { calcOverallSaldo } = await import('@/lib/time');
+const { groupProjectHours } = await import('@/lib/monatsauswertung');
 const { bilanzAusEintraegen } = await import('@shared/monatsbilanz');
 
 const BETRIEB = 'durchstich3';

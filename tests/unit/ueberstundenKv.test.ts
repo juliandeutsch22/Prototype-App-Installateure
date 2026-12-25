@@ -154,7 +154,7 @@ describe('in der Lohn-CSV', () => {
 
   it('stehen 50 und 100 % je Spalte — samt Vorlauf aus der Vorwoche', async () => {
     const { buildMonthCsv, buildUserCsv } = await import('@/features/accounting/export');
-    const { calcMonthStats } = await import('@/lib/time');
+    const { calcMonthStats } = await import('@/lib/monatsauswertung');
     const vorlauf = ['2026-09-28', '2026-09-29', '2026-09-30'].map((d) => tag(d, '06:00', '18:30'));
     const monat = [tag('2026-10-01', '06:00', '18:30'), tag('2026-10-02', '06:00', '18:30')];
     const stats = calcMonthStats(mitarbeiter, monat, monat, 2026, 9, true);
@@ -199,7 +199,7 @@ describe('Nachtstunden, die Überstunden sind (Abschnitt XIV Pkt 5)', () => {
 
   it('steht in der Lohn-CSV ganz hinten und beim einzelnen Mitarbeiter', async () => {
     const { buildMonthCsv, buildUserCsv } = await import('@/features/accounting/export');
-    const { calcMonthStats } = await import('@/lib/time');
+    const { calcMonthStats } = await import('@/lib/monatsauswertung');
     const mitarbeiter = {
       id: 'u1', uid: 'u1', companyId: 'c', name: 'Max', email: 'm@x.at', role: 'Mitarbeiter',
       weeklyTargetHours: 40, workDays: [1, 2, 3, 4, 5], appStartDate: '2026-01-01', einstufung: 'facharbeiter',

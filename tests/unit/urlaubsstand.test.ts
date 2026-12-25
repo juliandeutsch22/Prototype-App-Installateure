@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   urlaubsStand,
-  calcMonthStats,
   uebertragsRegel,
   urlaubsJahrVon,
   type UebertragRegel,
 } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { TimeEntry } from '@/types';
 
 /**

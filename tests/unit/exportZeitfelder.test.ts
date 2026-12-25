@@ -9,7 +9,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { buildMonthCsv, buildUserCsv, type ExportZeitfelder, type UserWithEntries } from '@/features/accounting/export';
-import { calcMonthStats } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import type { AppUser, TimeEntry } from '@/types';
 
 const user = { id: 'u1', companyId: 'c', uid: 'u1', name: 'Max Mustermann', email: 'max@perl.at', role: 'Mitarbeiter',

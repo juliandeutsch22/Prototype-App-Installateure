@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { calcMonthStats, type UrlaubsPosten } from '@/lib/time';
+import { type UrlaubsPosten } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { buildMonthCsv, buildUserCsv } from '@/features/accounting/export';
 import type { AppUser } from '@/types';
 

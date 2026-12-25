@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { calcMonthStats, calcOverallSaldo, offeneWerktage, tagessollStunden, wochenstundenVon } from '@/lib/time';
+import { calcOverallSaldo, offeneWerktage, tagessollStunden, wochenstundenVon } from '@/lib/time';
+import { calcMonthStats } from '@/lib/monatsauswertung';
 import { pflegeWocheMin } from '@shared/freistellung';
 import type { AppUser, TimeEntry } from '@/types';
 
