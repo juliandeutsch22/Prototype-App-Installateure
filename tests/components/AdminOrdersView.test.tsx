@@ -157,7 +157,7 @@ vi.mock('@/lib/db/materials', async (echt) => ({
   sucheKatalog: async () => [{ id: 'm1', companyId: 'perl', name: 'Kupferrohr 15mm', unit: 'm', stock: 3 }],
   // V11: der vorbelegte Artikel kommt als ganzer Datensatz nach.
   katalogNachIds: async (_c: string, ids: readonly string[]) =>
-    ids.includes('m1') ? [{ id: 'm1', companyId: 'perl', name: 'Kupferrohr 15mm', unit: 'm', stock: 3 }] : [],
+    ids.includes('m1') ? [{ id: 'm1', companyId: 'perl', name: 'Kupferrohr 15mm', unit: 'm', stock: 3, sollbestand: 20 }] : [],
 }));
 vi.mock('@/lib/db/projects', async (echt) => ({
   ...(await echt<typeof import('@/lib/db/projects')>()),
@@ -1874,6 +1874,22 @@ describe('Einkauf — Bestellvorschläge nur, wenn es welche gibt', () => {
     expect(screen.queryByRole('heading', { name: /^Bestellvorschläge/ })).toBeNull();
     const liste = await screen.findByText(/Nichts auf der Einkaufsliste/);
     expect(liste.compareDocumentPosition(satz) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  /* Gegenprobe: ohne das Warten rechnet das Formular, bevor es die offenen Posten kennt, und schlägt die ganze Menge vor (rot). */
+  it('„Nachbestellen“ rechnet erst, wenn die offenen Posten da sind', async () => {
+    lagerPosten = [{ id: 'p1', materialId: 'm1', materialName: 'Kupferrohr 15mm', menge: 15, einheit: 'm' }];
+    lagerHalten = true;
+    render(
+      <MemoryRouter initialEntries={['/anforderungen?reiter=einkauf&nachbestellen=m1&frei=5']}><ToastProvider><AdminOrdersView /></ToastProvider></MemoryRouter>,
+    );
+    // Die Großhändler sind da, die eigenen Posten noch nicht: das Formular wartet.
+    expect(await screen.findByText('Holter')).toBeInTheDocument();
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByLabelText(/^Menge/)).toBeNull();
+    await act(async () => lagerSenden());
+    expect(await screen.findByText(/^15\s+m stehen schon auf der Liste/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('');
   });
 
   it('bleibt gleich: gibt es welche, stehen sie vor der Liste', async () => {

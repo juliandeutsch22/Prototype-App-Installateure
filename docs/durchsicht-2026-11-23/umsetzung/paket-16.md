@@ -23,7 +23,8 @@ Berechnungen sind unverändert. Neu gelesen wird nur, was die Vorschau eines Kat
   Anforderungen steht der Stempel in 13 statt 12 px: sonst trüge die Zeile wieder drei Größen (Rückmeldung vom iPhone). **D3-14**: „Knapp“ und
   „Fehlt“ mit Wort. **D3-T12**: Kennzahlen nur im Bestand; der Kopf springt beim Reiterwechsel nicht mehr.
   **D3-T13**: Nullwerte fallen weg. **D3-T14, D3-T15**: Erklärsätze hinter dem „i“ am Feld; „* Pflichtfeld“ bleibt.
-- **D3-C13**: „Nachbestellen“ im ⋯ des Artikels öffnet „Material dazusetzen“ mit Artikel und fehlender Menge.
+- **D3-C13**: „Nachbestellen“ im ⋯ des Artikels öffnet „Material dazusetzen“ mit Artikel und fehlender Menge
+  (offene und bestellte Posten abgezogen, Rechnung und Rundung wie der Bestellvorschlag).
 - **D3-13 (Lager)**: beim Einspielen, Zuordnen und Zählen ist „Wareneingang“ kein gefüllter Knopf mehr.
 - **D3-B7, B5, B9**: „Bestand berichtigen“, „Zählliste“, „(freiwillig)“, Zustandswörter groß.
 - **Fenster ohne Nachspringen**: der Wareneingang öffnet erst, wenn Großhändler und offene Bestellungen geladen sind
@@ -86,5 +87,27 @@ Jede neue Prüfung lief gegen den App-Stand vor dem Paket (bcfba72):
 
 **Entfallene Prüfung**: „Runde 6, G28: ohne Einspielen gibt es den Reiter nicht“. Den Reiter gibt es für niemanden
 mehr; die Prüfung daneben hält das fest.
+
+## Gegenlesung vom 25.12.2026
+
+Ein Fehler, eine Lücke, drei Kleinigkeiten; alle am Code bestätigt und behoben.
+
+1. **Doppelbestellung**: „Nachbestellen“ rechnete Soll − frei und schlug vor, was schon unterwegs war. Jetzt gibt das
+   Lager die freie Menge mit, und das Formular rechnet, sobald die offenen Posten geladen sind: Soll − (frei + Zulauf),
+   auf ganze Verpackungen und ganze Stück gerundet wie `app.bestellmenge`. Darunter steht „15 Stk stehen schon auf der
+   Liste oder sind bestellt“. Fehlt nichts oder ließen sich die Posten nicht laden, bleibt die Menge leer.
+   `tests/supabase/nachbestellMenge.test.ts` vergleicht zwölf Fälle Zahl gegen Zahl mit `bestellvorschlaege`.
+2. **Wareneingang bei hängendem Netz**: öffnet nach höchstens 3 Sekunden mit dem, was da ist, und sagt, was fehlt. Was
+   später eintrifft, bleibt draußen, das Fenster springt nicht (`tests/unit/wareneingang.test.ts`).
+3. **Zwei Fenster**: „Berichtigen“, „Umlagern“ und „Im Katalog bearbeiten“ brechen den wartenden Wareneingang ab. Das
+   gilt auch umgekehrt: wer während „Umlagern“ den Wareneingang öffnet, bekommt nur ihn.
+4. **Neue Zählliste**: solange sie angelegt wird, schließen „Abbrechen“, ✕, Schleier, Escape und Wischen nichts.
+5. Der Kommentar in `lagerartikel.ts` stimmt wieder.
+
+Gegenproben, je eine Zeile zurückgedreht: ohne den Zulauf 7 rot, ohne die Rundung auf ganze Stück 1, ohne das Warten auf
+die Posten 1, ohne die Obergrenze 2, ohne den gemeinsamen Zähler der wartenden Fenster 4 (drei davon neu), ohne die
+Sperre der Zählliste 1.
+
+## Läufe
 
 LAEUFE

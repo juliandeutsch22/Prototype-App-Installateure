@@ -45,6 +45,9 @@ export default function Zaehllisten({
   onNeuOffen: (offen: boolean) => void;
 }) {
   const navigate = useNavigate();
+  /** Solange angelegt wird, schließt nichts (P4-05): sonst wäre das Fenster weg und die Fehlermeldung ohne Ort. */
+  const [legtAn, setLegtAn] = useState(false);
+  const schliessen = () => { if (!legtAn) setNeuOffen(false); };
   const [listen, setListen] = useState<Zaehlliste[] | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [versuch, setVersuch] = useState(0);
@@ -129,12 +132,14 @@ export default function Zaehllisten({
         Formulare des Lagers. Als Bestätigungsdialog lag der Fokus auf
         „Abbrechen“ am Ende — am Handy öffnete es nach unten gerollt.
       */}
-      <BottomSheet open={neuOffen} onClose={() => setNeuOffen(false)} label="Neue Zählliste" titel="Neue Zählliste" auchBreit>
+      <BottomSheet open={neuOffen} onClose={schliessen} label="Neue Zählliste" titel="Neue Zählliste" auchBreit>
         <NeueZaehlliste
           orte={orte}
           mitOrten={mitOrten}
           warengruppen={warengruppen}
-          onAbbrechen={() => setNeuOffen(false)}
+          laeuft={legtAn}
+          onLaeuft={setLegtAn}
+          onAbbrechen={schliessen}
           onAngelegt={(id) => navigate(`/lager/inventur/${id}`)}
         />
       </BottomSheet>
@@ -158,12 +163,16 @@ function NeueZaehlliste({
   orte,
   mitOrten,
   warengruppen,
+  laeuft,
+  onLaeuft: setLaeuft,
   onAbbrechen,
   onAngelegt,
 }: {
   orte: readonly Lagerort[];
   mitOrten: boolean;
   warengruppen: readonly string[];
+  laeuft: boolean;
+  onLaeuft: (laeuft: boolean) => void;
   onAbbrechen: () => void;
   onAngelegt: (id: string) => void;
 }) {
@@ -176,7 +185,6 @@ function NeueZaehlliste({
   const [mitStichtag, setMitStichtag] = useState(false);
   const [stichtag, setStichtag] = useState('');
   const [fehler, setFehler] = useState<string | null>(null);
-  const [laeuft, setLaeuft] = useState(false);
 
   async function anlegen() {
     if (laeuft) return;
@@ -289,7 +297,7 @@ function NeueZaehlliste({
       </fieldset>
       {fehler && <ErrorState message={fehler} />}
       <div className="fuss-aktionen">
-        <Button type="button" variant="ghost" onClick={onAbbrechen}>Abbrechen</Button>
+        <Button type="button" variant="ghost" disabled={laeuft} onClick={onAbbrechen}>Abbrechen</Button>
         <Button type="submit" loading={laeuft}>Zählliste anlegen</Button>
       </div>
     </form>

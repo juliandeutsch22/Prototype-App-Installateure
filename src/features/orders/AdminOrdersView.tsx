@@ -374,9 +374,10 @@ export default function AdminOrdersView() {
   const tab = reiterAusAdresse(adresse.get('reiter'));
   /** „Nachbestellen“ im Lager führt hierher (D3-C13) — nach der Übernahme verschwindet es aus der Adresse, sonst öffnete ein Neuladen das Formular noch einmal. */
   const nachbestellen = adresse.get('nachbestellen');
+  const freiImLager = adresse.get('frei') ? Number(adresse.get('frei')) : NaN;
   const ohneNachbestellen = (neu: URLSearchParams) => {
     neu.delete('nachbestellen');
-    neu.delete('menge');
+    neu.delete('frei');
     return neu;
   };
   const setTab = (t: Tab) => {
@@ -1233,7 +1234,9 @@ export default function AdminOrdersView() {
             onVeraltet={() => setNeuLaden((n) => n + 1)}
             orte={lo.mitWeiteren ? { alle: lo.orte, wahl: weitere } : undefined}
             grundZeigen={grundZeigen}
-            nachbestellen={nachbestellen ? { id: nachbestellen, menge: adresse.get('menge') ?? undefined } : undefined}
+            // Erst mit den eigenen Posten: ohne sie wüsste die Menge nicht, was schon bestellt ist.
+            nachbestellen={nachbestellen && lagerGeladen ? { id: nachbestellen, frei: Number.isFinite(freiImLager) ? freiImLager : null } : undefined}
+            postenFehlen={lagerFehler}
             onNachbestellt={() => setAdresse((a) => ohneNachbestellen(new URLSearchParams(a)), { replace: true })}
             ladeStand={
               arbeitLaedt || !lagerGeladen ? 'laedt'

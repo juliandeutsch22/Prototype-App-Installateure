@@ -62,6 +62,7 @@ import { katalogNachIds, katalogNachNamen } from '@/lib/db/materials';
 import { grundAus } from '@/lib/fehlerGrund';
 import { HAUPTLAGER, ortNameVon } from './lagerorte';
 import { OrtWahl } from './LagerDialoge';
+import { nachbestellMenge } from './lagerartikel';
 import { BearbeitenKnopf, NeuKnopf } from '@/components/Symbolknoepfe';
 
 /**
@@ -79,8 +80,8 @@ import { BearbeitenKnopf, NeuKnopf } from '@/components/Symbolknoepfe';
  * Anforderungen und geht beim Eintreffen ins Lager.
  */
 
-/** Was „Nachbestellen“ im Lager mitgibt: der Artikel und, was bis zum Soll fehlt. */
-export interface Nachbestellung { id: string; menge?: string }
+/** Was „Nachbestellen“ im Lager mitgibt: der Artikel und, was davon frei ist. */
+export interface Nachbestellung { id: string; frei: number | null }
 
 /** Baustellen als Stempel, „Lager“ als Wort — ohne „Kommission“ davor: das sagt schon die Stelle (D3-T16). */
 const wofuer = (kommissionen: readonly string[]): ReactNode[] =>
@@ -131,6 +132,7 @@ export default function Einkaufsliste({
   grundZeigen = false,
   ladeStand = 'bereit',
   nachbestellen,
+  postenFehlen = false,
   onNachbestellt,
 }: {
   company: Company;
@@ -163,6 +165,8 @@ export default function Einkaufsliste({
   ladeStand?: 'laedt' | 'teilweise' | 'fehler' | 'bereit';
   /** „Nachbestellen“ am Artikel im Lager (D3-C13): dieser Artikel soll gleich im Formular stehen. */
   nachbestellen?: Nachbestellung;
+  /** Die eigenen Posten ließen sich nicht laden — was schon bestellt ist, weiß die Liste dann nicht. */
+  postenFehlen?: boolean;
   /** Er steht dort — die Adresse braucht ihn nicht mehr. */
   onNachbestellt?: () => void;
 }) {
@@ -353,6 +357,7 @@ export default function Einkaufsliste({
         offen={dazusetzen}
         setOffen={setDazusetzen}
         nachbestellen={nachbestellen}
+        posten={postenFehlen ? null : lagerPosten}
         onNachbestellt={onNachbestellt}
       />
 
@@ -856,9 +861,12 @@ function LagerPostenFormular({
   offen,
   setOffen,
   nachbestellen,
+  posten,
   onNachbestellt,
 }: {
   nachbestellen?: Nachbestellung;
+  /** Die offenen eigenen Posten — `null`, wenn sie sich nicht laden ließen. */
+  posten: readonly WithId<EinkaufPosten>[] | null;
   onNachbestellt?: () => void;
   grundZeigen: boolean;
   /** Auch der leere Zustand der Liste öffnet das Formular (D3-C10). */
@@ -881,6 +889,8 @@ function LagerPostenFormular({
   const [notiz, setNotiz] = useState('');
   const [speichert, setSpeichert] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
+  /** Was von diesem Artikel schon auf der Liste steht oder bestellt ist — als Satz unter der Menge. */
+  const [schonDa, setSchonDa] = useState<string | null>(null);
 
   // Suchen, sobald zwei Zeichen da sind — und erst, wenn das Tippen kurz ruht.
   useEffect(() => {
@@ -924,6 +934,7 @@ function LagerPostenFormular({
     setBei('');
     setNotiz('');
     setFehler(null);
+    setSchonDa(null);
   }
 
   async function waehlen(m: WithId<Material>) {
@@ -947,9 +958,11 @@ function LagerPostenFormular({
     gleich darauf die Zeile „Aus dem Katalog“ nach.
   */
   const [vorschlag, setVorschlag] = useState<{ id: string | null } | null>(null);
+  const postenJetzt = useRef(posten);
+  postenJetzt.current = posten;
   const uebernommen = useRef(onNachbestellt);
   uebernommen.current = onNachbestellt;
-  const { id: artikelAusLager, menge: mengeAusLager } = nachbestellen ?? {};
+  const { id: artikelAusLager, frei = null } = nachbestellen ?? {};
   useEffect(() => {
     if (!artikelAusLager) return;
     let weg = false;
@@ -964,7 +977,18 @@ function LagerPostenFormular({
         setGewaehlt(m);
         setSuche(m.name);
         setEinheit(m.unit ?? '');
-        if (mengeAusLager) setMenge(mengeAusLager);
+        /*
+          NUR, WAS NOCH FEHLT: offene Posten des Artikels zählen als Zulauf, wie
+          beim Bestellvorschlag — bestellte gehören dazu, gelieferte sind schon
+          frei. Fehlt nichts oder ist es nicht bekannt, bleibt das Feld leer.
+        */
+        const offene = postenJetzt.current;
+        const zulauf = (offene ?? []).filter((p) => p.materialId === m.id && !p.geliefertAm).reduce((s, p) => s + Number(p.menge), 0);
+        const fehlt = offene && frei !== null ? nachbestellMenge(frei, zulauf, m) : null;
+        setMenge(fehlt === null ? '' : zahlAlsText(fehlt));
+        setSchonDa(!offene ? 'Was schon bestellt ist, konnte nicht geladen werden — die Menge selbst eintragen.'
+          : zulauf > 0 ? `${mengeText(zulauf, m.unit)} ${zulauf === 1 ? 'steht schon auf der Liste oder ist' : 'stehen schon auf der Liste oder sind'} bestellt${fehlt === null && frei !== null ? ' — es fehlt nichts' : ''}.`
+            : null);
         setVorschlag({ id: haendler });
         setOffen(true);
         uebernommen.current?.();
@@ -981,7 +1005,7 @@ function LagerPostenFormular({
       });
     return () => { weg = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- läuft einmal je Artikel; `leeren` und `toast` sind keine Anlässe
-  }, [companyId, artikelAusLager, mengeAusLager]);
+  }, [companyId, artikelAusLager, frei]);
   // Die Großhändler kommen manchmal erst nach dem Artikel. Einmal vorgeschlagen, wählt der Mensch.
   useEffect(() => {
     if (!vorschlag || grosshaendler.length === 0) return;
@@ -1079,6 +1103,7 @@ function LagerPostenFormular({
               onChange={(e) => {
                 setSuche(e.target.value);
                 setGewaehlt(null);
+                setSchonDa(null);
               }}
             />
             {gewaehlt ? (
@@ -1124,6 +1149,7 @@ function LagerPostenFormular({
               <EinheitFeld id="lp-einheit" value={einheit} onChange={setEinheit} leer="—" />
             )}
           </FormGrid>
+          {schonDa && <p className="text-meta text-ink-muted">{schonDa}</p>}
           {packungen && <p className="text-meta text-ink-muted">{packungen}</p>}
           <div>
             <SelectField id="lp-bei" label="Großhändler" value={bei} onChange={(e) => setBei(e.target.value)}>

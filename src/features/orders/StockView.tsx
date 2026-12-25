@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
-import { istKnapp, knappGrenze, knappRegelText, nachbestellMenge } from './lagerartikel';
+import { istKnapp, knappGrenze, knappRegelText } from './lagerartikel';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import RowMenu from '@/components/RowMenu';
 import { useAuth } from '@/app/AuthContext';
@@ -21,7 +21,6 @@ import {
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { grundAus } from '@/lib/fehlerGrund';
 import { fmtMenge } from '@/lib/belegLayout';
-import { zahlAlsText } from '@/lib/zahl';
 import { bestandBeobachten, bestandDesArtikels } from '@/lib/db/lagerorte';
 import type { WithId } from '@/lib/db/core';
 import type { Material } from '@/types';
@@ -343,18 +342,20 @@ export default function StockView() {
     inzwischen schließt, bekommt den Dialog nicht nachgereicht.
   */
   const [eingangHolt, setEingangHolt] = useState<string | null>(null);
-  const eingangFuer = useRef<string | null>(null);
-  const eingangAbbrechen = () => {
-    eingangFuer.current = null;
+  /** Zählt die Wege, die erst laden und dann ein Fenster öffnen: nur der letzte darf es noch — sonst stünden zwei offen. */
+  const oeffnenZug = useRef(0);
+  const oeffnenAbbrechen = () => {
+    oeffnenZug.current += 1;
     setEingangHolt(null);
+    return oeffnenZug.current;
   };
   async function eingangOeffnen(m: WithId<Material>) {
     if (!user) return;
-    eingangFuer.current = m.id;
+    const zug = oeffnenAbbrechen();
     setEingangHolt(m.id);
     const angebot = await eingangVorbereiten(user.companyId, m.id);
-    if (eingangFuer.current !== m.id) return;
-    eingangAbbrechen();
+    if (oeffnenZug.current !== zug) return;
+    setEingangHolt(null);
     setWahl(null);
     setEingang({ artikel: m, angebot });
   }
@@ -453,6 +454,7 @@ export default function StockView() {
   */
   const [nurHauptlager, setNurHauptlager] = useState(false);
   const mitOrten = async (m: WithId<Material>, weiter: (m: WithId<Material>) => void, ohneZahlenNicht = false) => {
+    const zug = oeffnenAbbrechen();
     setNurHauptlager(false);
     if (!lo.mitWeiteren || !user) {
       weiter(m);
@@ -460,9 +462,11 @@ export default function StockView() {
     }
     try {
       const b = await bestandDesArtikels(user.companyId, m.id);
+      if (oeffnenZug.current !== zug) return;
       setArtikelOrte({ id: m.id, menge: new Map(b.map((z) => [z.lagerortId, Number(z.menge)])) });
       weiter(m);
     } catch {
+      if (oeffnenZug.current !== zug) return;
       if (ohneZahlenNicht) {
         toast.error('Der Bestand an den Lagerorten konnte nicht geladen werden — bitte noch einmal.');
         return;
@@ -950,7 +954,7 @@ export default function StockView() {
       <BottomSheet
         open={!!artikel && !eingang && !inventur && !umlagern}
         onClose={() => {
-          eingangAbbrechen();
+          oeffnenAbbrechen();
           setArtikelId(null);
         }}
         label="Artikel"
@@ -1008,9 +1012,8 @@ export default function StockView() {
                 ...(canProcessOrders(user.role) && !artikel.ausgelaufen ? [{
                   label: 'Nachbestellen',
                   onSelect: () => {
-                    const menge = nachbestellMenge(artikel.free, artikel);
-                    const ziel = new URLSearchParams({ reiter: 'einkauf', nachbestellen: artikel.id });
-                    if (menge !== null) ziel.set('menge', zahlAlsText(menge));
+                    // Die Menge rechnet die Einkaufsliste: nur dort steht, was schon unterwegs ist.
+                    const ziel = new URLSearchParams({ reiter: 'einkauf', nachbestellen: artikel.id, frei: String(artikel.free) });
                     navigate(`/anforderungen?${ziel}`);
                   },
                 }] : []),
@@ -1019,6 +1022,7 @@ export default function StockView() {
                   label: 'Im Katalog bearbeiten',
                   // Bearbeitet wird im Katalog — eine zweite Stelle mit denselben Regeln gibt es nicht.
                   onSelect: () => {
+                    oeffnenAbbrechen();
                     setArtikelId(null);
                     setZuBearbeiten(artikel);
                     setTab('katalog');
@@ -1066,7 +1070,7 @@ export default function StockView() {
       <BottomSheet
         open={wahl !== null}
         onClose={() => {
-          eingangAbbrechen();
+          oeffnenAbbrechen();
           setWahl(null);
         }}
         label="Artikel wählen"

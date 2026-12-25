@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { handlung } from './handlung';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
@@ -162,6 +162,21 @@ describe('Lager je Ort', () => {
     expect(within(liste).getByText('Fahrzeug W-123A').nextElementSibling).toHaveTextContent('6 m');
     // Das Außenlager hat nichts — es steht nicht da.
     expect(within(liste).queryByText('Außenlager Liesing')).not.toBeInTheDocument();
+  });
+
+  /* Gegenprobe: vorher öffnete „Umlagern“ nach, sobald seine Zahlen kamen — über dem inzwischen offenen Wareneingang (rot). */
+  it('wer während des Ladens den Wareneingang öffnet, bekommt „Umlagern“ nicht dazu', async () => {
+    zeige();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Kupferrohr 15mm' })));
+    const fenster = await screen.findByRole('dialog', { name: 'Artikel' });
+    await within(fenster).findByText('Bestand je Ort');
+    let liefern: () => void = () => undefined;
+    bestandDesArtikels.mockImplementationOnce(() => new Promise((ok) => { liefern = () => ok(amOrt['ort-bus']); }));
+    await userEvent.click(handlung({ name: 'Umlagern' }, fenster));
+    await userEvent.click(handlung({ name: 'Wareneingang' }, fenster));
+    expect(await screen.findByRole('dialog', { name: /^Wareneingang: / })).toBeInTheDocument();
+    await act(async () => liefern());
+    expect(screen.queryByRole('dialog', { name: /^Umlagern: / })).toBeNull();
   });
 
   it('lagert um: Befehl mit Artikel, Orten, Menge, Einheit und dem gesehenen Bestand am Quellort', async () => {

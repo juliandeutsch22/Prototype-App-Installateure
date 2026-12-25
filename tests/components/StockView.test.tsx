@@ -12,6 +12,7 @@ import { useModul } from '@/lib/useModule';
 import type { WithId } from '@/lib/db/core';
 import StockView from '@/features/orders/StockView';
 import { listGrosshaendler, lieferungenFuerArtikel } from '@/lib/db/einkauf';
+import { inventurAnlegen } from '@/lib/db/inventur';
 import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 import type { LagerListeFrage } from '@/lib/db/materials';
 import { lagerListeNachgebildet } from './lagerListeNachbildung';
@@ -1414,7 +1415,7 @@ describe('Verbrauch offen im Lager (M-6)', () => {
   und der Wareneingang öffnet, bevor er seine Bestellungen kennt (rot).
 */
 describe('Lager — Nachbestellen und der Wareneingang in einem Zug (Paket 16)', () => {
-  it('„Nachbestellen“ führt mit Artikel und fehlender Menge auf die Einkaufsliste', async () => {
+  it('„Nachbestellen“ führt mit Artikel und freier Menge auf die Einkaufsliste — was fehlt, rechnet sie', async () => {
     materialien = [material({ id: 'm1', stock: 4, mindestmenge: 10.5 })];
     zeige();
     const fenster = await artikelOeffnen();
@@ -1422,7 +1423,7 @@ describe('Lager — Nachbestellen und der Wareneingang in einem Zug (Paket 16)',
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Nachbestellen' }));
     const ziel = new URLSearchParams(screen.getByTestId('adresse').textContent!.split('?')[1]);
     expect(screen.getByTestId('adresse')).toHaveTextContent(/^\/anforderungen\?/);
-    expect(Object.fromEntries(ziel)).toEqual({ reiter: 'einkauf', nachbestellen: 'm1', menge: '6,5' });
+    expect(Object.fromEntries(ziel)).toEqual({ reiter: 'einkauf', nachbestellen: 'm1', frei: '4' });
   });
 
   it('ein ausgelaufener Artikel wird nicht nachbestellt', async () => {
@@ -1462,6 +1463,58 @@ describe('Lager — Nachbestellen und der Wareneingang in einem Zug (Paket 16)',
     await userEvent.click(within(fenster).getByRole('button', { name: 'Schließen' }));
     await act(async () => liefern());
     expect(screen.queryByRole('dialog', { name: /^Wareneingang: / })).toBeNull();
+  });
+
+  /*
+    Gegenprobe: vorher räumte nur das Schließen auf — „Berichtigen“ während des
+    Ladens, und beide Fenster standen übereinander (rot).
+  */
+  it.each([
+    ['Berichtigen', /^Bestand berichtigen: /],
+    ['Im Katalog bearbeiten', null],
+  ])('wer inzwischen „%s“ tippt, bekommt den Wareneingang nicht dazu', async (wort, danach) => {
+    materialien = [material({ id: 'm1', stock: 20 })];
+    let liefern: () => void = () => undefined;
+    vi.mocked(lieferungenFuerArtikel).mockImplementationOnce(() => new Promise((ok) => {
+      liefern = () => ok({ anforderungen: [], posten: [], geliefert: [] });
+    }));
+    zeige();
+    const fenster = await artikelOeffnen();
+    await userEvent.click(handlung({ name: 'Wareneingang' }, fenster));
+    if (danach) {
+      await userEvent.click(within(fenster).getByRole('button', { name: wort }));
+      expect(await screen.findByRole('dialog', { name: danach })).toBeInTheDocument();
+    } else {
+      await userEvent.click(within(fenster).getByRole('button', { name: /^Weitere Aktionen/ }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: wort }));
+    }
+    await act(async () => liefern());
+    expect(screen.queryByRole('dialog', { name: /^Wareneingang: / })).toBeNull();
+  });
+
+  /* Gegenprobe: vorher schlossen ✕, Escape, Schleier und „Abbrechen“ mitten im Anlegen, und der Fehler hatte keinen Ort mehr (rot). */
+  it('„Neue Zählliste“ bleibt offen, solange sie angelegt wird — danach steht der Fehler darin, und sie schließt wieder', async () => {
+    let scheitern: () => void = () => undefined;
+    vi.mocked(inventurAnlegen).mockImplementationOnce(() => new Promise((_ok, weg) => {
+      scheitern = () => weg(new Error('Für diesen Ort steht nichts zum Zählen da.'));
+    }));
+    zeige('/lager?reiter=inventur');
+    await screen.findByText('Hauptlager · Jahresinventur');
+    await userEvent.click(screen.getByRole('button', { name: 'Neue Zählliste' }));
+    const blatt = await screen.findByRole('dialog', { name: 'Neue Zählliste' });
+    const schleier = blatt.parentElement!;
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Zählliste anlegen' }));
+    expect(within(blatt).getByRole('button', { name: 'Abbrechen' })).toBeDisabled();
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Schließen' }));
+    expect(schleier).toHaveAttribute('data-phase', 'offen');
+    await userEvent.keyboard('{Escape}');
+    expect(schleier).toHaveAttribute('data-phase', 'offen');
+    await userEvent.click(schleier);
+    expect(schleier).toHaveAttribute('data-phase', 'offen');
+    await act(async () => scheitern());
+    expect(within(blatt).getByText('Für diesen Ort steht nichts zum Zählen da.')).toBeInTheDocument();
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Neue Zählliste' })).toBeNull());
   });
 
   it('„Neue Zählliste“ öffnet im Blatt — die Liste darunter bleibt, wo sie ist', async () => {

@@ -978,28 +978,58 @@ describe('Einkaufsliste — die Bestellung als Beleg (M-9)', () => {
   öffnet sich kein Formular, der Artikel wäre noch einmal zu suchen (rot).
 */
 describe('Aus dem Lager nachbestellt', () => {
-  const oeffnen = (fertig: () => void) => render(
+  const posten = (menge: number, rest: Partial<WithId<EinkaufPosten>> = {}) => ({
+    id: `p${menge}`, companyId: 'perl', materialId: 'm1', materialName: 'Eckventil 1/2', menge, einheit: 'Stk', supplierId: 'gh1', ...rest,
+  }) as WithId<EinkaufPosten>;
+  const oeffnen = (fertig: () => void, { frei = 5 as number | null, lagerPosten = [] as WithId<EinkaufPosten>[], postenFehlen = false } = {}) => render(
     <ToastProvider>
       <Einkaufsliste
-        company={company} meinUid="u-vera" meinName="Petra Büro" anforderungen={[]} lagerPosten={[]}
+        company={company} meinUid="u-vera" meinName="Petra Büro" anforderungen={[]} lagerPosten={lagerPosten}
         grosshaendler={[HOLTER, FRAUENTHAL]} onGrosshaendlerGeaendert={vi.fn()} onLagerGeaendert={lagerGeaendert}
-        onVeraltet={veraltet} nachbestellen={{ id: 'm1', menge: '6,5' }} onNachbestellt={fertig}
+        onVeraltet={veraltet} nachbestellen={{ id: 'm1', frei }} postenFehlen={postenFehlen} onNachbestellt={fertig}
       />
     </ToastProvider>,
   );
+  const artikel = { id: 'm1', companyId: 'perl', name: 'Eckventil 1/2', unit: 'Stk', stock: 5, sollbestand: 20, mindestmenge: 10 };
 
-  it('Artikel, Einheit, Menge und Großhändler stehen schon da; die Adresse wird aufgeräumt', async () => {
-    nachIds.mockResolvedValueOnce([{ id: 'm1', companyId: 'perl', name: 'Eckventil 1/2', unit: 'Stk', stock: 4 }]);
+  it('Artikel, Einheit, fehlende Menge und Großhändler stehen schon da; die Adresse wird aufgeräumt', async () => {
+    nachIds.mockResolvedValueOnce([artikel]);
     vorschlag.mockResolvedValue('gh1');
     const fertig = vi.fn();
     oeffnen(fertig);
     await waitFor(() => expect(screen.getByLabelText(/^Artikel/)).toHaveValue('Eckventil 1/2'));
-    expect(screen.getByLabelText(/^Menge/)).toHaveValue('6,5');
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('15');
     expect(screen.getByLabelText('Einheit')).toHaveValue('Stk');
     expect(screen.getByLabelText('Großhändler')).toHaveValue('gh1');
+    expect(screen.queryByText(/schon auf der Liste/)).toBeNull();
     expect(fertig).toHaveBeenCalled();
     // Bestellt ist damit noch nichts.
     expect(postenAnlegen).not.toHaveBeenCalled();
+  });
+
+  /* Gegenprobe: vorher rechnete der Artikel Soll − frei und schlug dieselben 15 ein zweites Mal vor (rot). */
+  it('was schon auf der Liste steht oder bestellt ist, wird abgezogen — fehlt nichts, bleibt die Menge leer', async () => {
+    nachIds.mockResolvedValueOnce([artikel]);
+    oeffnen(vi.fn(), { lagerPosten: [posten(5), posten(10, { bestelltAm: 1 })] });
+    expect(await screen.findByText(/^15\s+Stk stehen schon auf der Liste oder sind bestellt — es fehlt nichts\.$/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Auf die Einkaufsliste' }));
+    expect(await screen.findByText('Bitte eine Menge eintragen.')).toBeInTheDocument();
+    expect(postenAnlegen).not.toHaveBeenCalled();
+  });
+
+  it('nur der Rest wird vorgeschlagen; Geliefertes und andere Artikel zählen nicht', async () => {
+    nachIds.mockResolvedValueOnce([artikel]);
+    oeffnen(vi.fn(), { lagerPosten: [posten(1), posten(7, { geliefertAm: 1 }), posten(8, { materialId: 'm2' })] });
+    expect(await screen.findByText(/^1\s+Stk steht schon auf der Liste oder ist bestellt\.$/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('14');
+  });
+
+  it('ließen sich die Posten nicht laden, rät das Formular keine Menge', async () => {
+    nachIds.mockResolvedValueOnce([artikel]);
+    oeffnen(vi.fn(), { postenFehlen: true });
+    expect(await screen.findByText(/Was schon bestellt ist, konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Menge/)).toHaveValue('');
   });
 
   it('gibt es den Artikel nicht mehr, steht der Grund da statt eines leeren Formulars', async () => {

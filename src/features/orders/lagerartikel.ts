@@ -1,3 +1,4 @@
+import { mengeMitKomma } from '@/lib/einheit';
 import { zahlAlsText } from '@/lib/zahl';
 import type { Company, Material } from '@/types';
 
@@ -60,18 +61,24 @@ export function knappRegelText(grenze: number | null): string {
 }
 
 /**
- * Wie viel beim Nachbestellen fehlt (D3-C13): bis zum Sollbestand, ohne ihn bis
- * zur Mindestmenge, in ganzen Verpackungen — dieselbe Rechnung wie die
- * Bestellvorschläge. `null`: nichts fehlt oder es gibt kein Soll; dann trägt
- * der Mensch die Menge ein.
+ * Wie viel beim Nachbestellen fehlt (D3-C13): Soll weniger dem, was frei ist,
+ * UND dem, was schon auf der Einkaufsliste steht oder bestellt ist (`zulauf`)
+ * — sonst käme dieselbe Menge ein zweites Mal. Rechnung und Rundung sind die
+ * der Bestellvorschläge (`app.bestellvorschlag_stand`, `app.bestellmenge`):
+ * ganze Verpackungen, zählbare Einheiten auf ganze Stück, sonst drei Stellen,
+ * immer aufgerundet. Ohne Soll zählt nur, was zugesagt und nicht gedeckt ist.
+ * `null`: es fehlt nichts, die Menge trägt der Mensch ein.
  */
 export function nachbestellMenge(
   frei: number,
-  m: Pick<Material, 'mindestmenge' | 'sollbestand' | 'verpackungseinheit'>,
+  zulauf: number,
+  m: Pick<Material, 'mindestmenge' | 'sollbestand' | 'verpackungseinheit' | 'unit'>,
 ): number | null {
-  const fehlt = (m.sollbestand ?? m.mindestmenge ?? 0) - frei;
-  if (!(fehlt > 0) || (m.sollbestand == null && m.mindestmenge == null)) return null;
-  const ve = m.verpackungseinheit;
-  const menge = ve && ve > 0 ? Math.ceil(fehlt / ve - 1e-9) * ve : fehlt;
-  return Math.round(menge * 1000) / 1000;
+  const fehlt = Math.max(m.sollbestand ?? m.mindestmenge ?? 0, 0) - (frei + zulauf);
+  // Die Datenbank rechnet dezimal: 1e-9 fängt ab, was hier nur Gleitkomma ist (0,3 / 0,1).
+  if (!(fehlt > 1e-9)) return null;
+  const auf = (x: number) => Math.ceil(x - 1e-9);
+  const ve = Number(m.verpackungseinheit ?? 0);
+  const menge = ve > 0 ? auf(fehlt / ve) * ve : fehlt;
+  return mengeMitKomma(m.unit) ? auf(menge * 1000) / 1000 : auf(menge);
 }
