@@ -1759,6 +1759,7 @@ Tabellen von Abschnitt 4 bleibt unverändert; maßgeblich für den Stand ist die
 | 10 Eine Schreibweise | ausgeliefert 24.12.2026 | `paket-10.md` |
 | 11 Zeilen- und Textregel | ausgeliefert 24.12.2026 (E-B17 wartet auf das Bild) | `paket-11.md` |
 | 27 Auslieferung | ausgeliefert 24.12.2026 | `paket-27.md` |
+| 26 Plattform, Datenschutz, Härtung | gebaut | `paket-26.md` |
 | 13 Hülle und Startseite | gebaut; D4-P2 und D1-B10 warten auf das Bild der neuen Linie | `paket-13.md` |
 | 14 Die Seiten des Monteurs | gebaut; E-B19 offen, D1-I8 und D1-I15 am Gerät | `paket-14.md` |
 | 15 Rechnungen, Kontoauszug, Nachkalkulation | gebaut; E-F21 (Wortlaut) offen | `paket-15.md` |

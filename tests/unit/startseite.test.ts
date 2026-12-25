@@ -716,6 +716,25 @@ describe('Personen: Lehrzeit und Leitung ohne E-Mail', () => {
     expect(zeilen(zwei)[0]).toMatchObject({ titel: '2 bitten um ein neues Passwort', to: '/user-mgmt' });
   });
 
+  /*
+    S-4 (Durchsicht 23.11.2026). GEGENPROBE (Erwartung): ohne das Thema in
+    `aufbau.ts` fehlt die Zeile — rot.
+  */
+  it('ein Notzugang des Supports steht unter Heute, offen vor beendet, und führt zum Supportzugang', () => {
+    const zu = { id: 'n1', grund: 'Betrieb ausgesperrt', von: 1, bis: Date.parse(`${HEUTE}T09:00:00+02:00`), offen: false, zugriffe: 7 };
+    const tag = `${HEUTE.slice(8, 10)}.${HEUTE.slice(5, 7)}.`;
+    const s = startseite({ notzugaenge: [zu] }, umfeld());
+    expect(s.abschnitte[0].titel).toBe('Heute');
+    expect(zeilen(s)[0]).toMatchObject({
+      titel: '1 Notzugang des Senklot-Supports', detail: `Betrieb ausgesperrt · beendet am ${tag}, 7 Zugriffe`, to: '/settings/support',
+    });
+    const auf = { ...zu, id: 'n2', bis: Date.parse(`${HEUTE}T21:30:00+02:00`), offen: true };
+    expect(zeilen(startseite({ notzugaenge: [zu, auf] }, umfeld()))[0]).toMatchObject({
+      titel: 'Der Senklot-Support hat einen Notzugang geöffnet', detail: `Betrieb ausgesperrt · bis ${tag}, 21:30`,
+    });
+    expect(startseite({ notzugaenge: [] }, umfeld()).abschnitte).toEqual([]);
+  });
+
   it('Bitten nur für aktive Personen der Belegschaft, älteste zuerst', () => {
     const b = passwortBitten(
       [{ userId: 'm2', angefragtAm: 20 }, { userId: 'weg', angefragtAm: 5 }, { userId: 'm1', angefragtAm: 10 }, { userId: 'fremd', angefragtAm: 1 }],

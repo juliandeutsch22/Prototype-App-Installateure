@@ -81,6 +81,14 @@ const BEWUSSTE_NEUFASSUNGEN: readonly Neufassung[] = [
       'V11: ein Parameter kommt dazu, deshalb neu angelegt; der Betrieb steht wie nach dem Textersatz aus 20261130012000 '
       + '(coalesce(app.betrieb(), app.supportbetrieb())), supportAnsehenListen.test.ts und funktionMussEnthalten.ts halten das fest.',
   },
+  {
+    funktion: 'public.person_loeschen',
+    migration: '20261225060000_person_loeschen_vollstaendig.sql',
+    grund:
+      'S-12: Neufassung vom Endstand (pg_get_functiondef) mit allen Nachträgen, ergänzt um die mit S-12 markierten '
+      + 'Stellen; personLoeschen.test.ts hält jeden Schlüssel der Datenauskunft gegen den Bericht, '
+      + 'funktionMussEnthalten.ts die Tabellen der früheren Textersätze.',
+  },
 ];
 
 interface Ereignis {

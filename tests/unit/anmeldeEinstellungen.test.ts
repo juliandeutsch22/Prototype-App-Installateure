@@ -58,4 +58,19 @@ describe('Die Anmeldung im örtlichen Stack', () => {
     expect(wert('auth.mfa.totp', 'enroll_enabled')).toBe('true');
     expect(wert('auth.mfa.totp', 'verify_enabled')).toBe('true');
   });
+
+  /*
+    Durchsicht 23.11.2026, Grenze 47: Sitzungsdauer und Begrenzung standen nur
+    in `docs/DEPLOYMENT.md`; es gab keinen Stand, gegen den sich etwas prüfen
+    liesse. Ob das gehostete Projekt sie hat, sieht nur der Betreiber.
+  */
+  it('meldet nach 30 Tagen ohne Nutzung ab und kennt kein festes Höchstalter', () => {
+    expect(wert('auth.sessions', 'inactivity_timeout')).toBe('"720h"');
+    expect(wert('auth.sessions', 'timebox')).toBeUndefined();
+  });
+
+  it('begrenzt Anmelden und Erneuern wie in docs/DEPLOYMENT.md', () => {
+    expect(wert('auth.rate_limit', 'sign_in_sign_ups')).toBe('30');
+    expect(wert('auth.rate_limit', 'token_refresh')).toBe('150');
+  });
 });

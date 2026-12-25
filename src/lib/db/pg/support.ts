@@ -30,6 +30,8 @@ export interface SupportFreigabe {
   giltBis: number;
   widerrufenAm?: number | null;
   widerrufenVon?: string | null;
+  /** Wann die Leitung einen beendeten Notzugang zur Kenntnis nahm (S-4). */
+  kenntnisAm?: number | null;
   createdAt?: number;
 }
 
@@ -69,17 +71,25 @@ export interface OffeneFreigabe {
 
 const TABELLE = 'support_freigaben';
 
-export function freigaben(
+/**
+ * Die jüngsten Freigaben — und jeder Notzugang, den noch niemand abgehakt
+ * hat, auch ein älterer: „Heute“ zeigt ihn bis dahin (`notzugang_meldungen`,
+ * ohne Höchstalter), und abhaken lässt er sich nur in dieser Liste.
+ */
+export async function freigaben(
   companyId: string,
   grenze = 50,
   client?: SupabaseClient,
 ): Promise<WithId<SupportFreigabe>[]> {
-  return abfragen<SupportFreigabe>(
-    TABELLE,
-    companyId,
-    { sortiere: { feld: 'createdAt', absteigend: true }, grenze },
-    client,
-  );
+  const sortiere = { feld: 'createdAt', absteigend: true };
+  const [junge, offene] = await Promise.all([
+    abfragen<SupportFreigabe>(TABELLE, companyId, { sortiere, grenze }, client),
+    abfragen<SupportFreigabe>(TABELLE, companyId, {
+      sortiere, wo: [{ art: 'gleich', feld: 'notzugang', wert: true }, { art: 'leer', feld: 'kenntnisAm' }],
+    }, client),
+  ]);
+  const da = new Set(junge.map((f) => f.id));
+  return [...junge, ...offene.filter((f) => !da.has(f.id))];
 }
 
 /** Gilt gerade — nicht widerrufen und nicht abgelaufen. */
@@ -143,6 +153,28 @@ export async function bereiche(
   });
   if (error) throw new Error(error.message);
   return (data ?? []) as SupportBereich[];
+}
+
+/** Ein Notzugang, von dem die Leitung noch wissen soll (S-4). */
+export interface NotzugangMeldung {
+  id: string;
+  grund: string;
+  von: number;
+  bis: number;
+  offen: boolean;
+  zugriffe: number;
+}
+
+export async function notzugangMeldungen(client?: SupabaseClient): Promise<NotzugangMeldung[]> {
+  const { data, error } = await derClient(client).rpc('notzugang_meldungen');
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as { id: string; grund: string; von: string; bis: string; offen: boolean; zugriffe: number }[])
+    .map((z) => ({ ...z, von: Date.parse(z.von), bis: Date.parse(z.bis) }));
+}
+
+export async function notzugangKenntnis(id: string, client?: SupabaseClient): Promise<void> {
+  const { error } = await derClient(client).rpc('notzugang_kenntnis', { p_freigabe: id });
+  if (error) throw new Error(error.message);
 }
 
 /* ------------------------------------------------------------------ */

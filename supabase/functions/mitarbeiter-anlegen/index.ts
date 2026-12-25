@@ -39,7 +39,7 @@ import { mitCors } from '../_eigen/cors.ts';
 import { zweiterFaktorFehlt } from '../_eigen/zweiterFaktor.ts';
 import { ZWEITER_FAKTOR_FEHLT } from '../_shared/zweiFaktor.ts';
 import {
-  benutzernameAus, benutzernameFehler, istBenutzerkonto, mailAdresseFehler,
+  benutzernameAus, benutzernameFehler, benutzernameKandidaten, benutzernameVonName, istBenutzerkonto, mailAdresseFehler,
 } from '../_shared/benutzername.ts';
 
 const URL_BASIS = Deno.env.get('SUPABASE_URL')!;
@@ -98,7 +98,7 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
     return fehler('Mitarbeiter anlegen darf nur die Geschäftsführung oder die Administration.', 403);
   }
 
-  let eingabe: { email?: unknown; passwort?: unknown; vorgang?: unknown };
+  let eingabe: { email?: unknown; passwort?: unknown; vorgang?: unknown; name?: unknown };
   try {
     eingabe = await req.json();
   } catch {
@@ -186,7 +186,20 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
     } catch { return fehler('Die Wiederaufnahme konnte nicht geprüft werden. Bitte erneut versuchen.', 503); }
     const text = String(konto?.msg ?? konto?.message ?? konto?.error_description ?? '');
     const schonDa = kontoAntwort.status === 422 || /already|registered|exists/i.test(text);
-    return fehler(
+    /*
+      DER NÄCHSTE SCHRITT (S-8): ein freier Benutzername, aus dem gewünschten
+      oder aus dem Namen der Person. Ein Zusatz — bleibt er aus, steht
+      dieselbe Meldung wie bisher da.
+    */
+    let vorschlag: string | null = null;
+    const basis = benutzername ?? benutzernameVonName(String(eingabe.name ?? '').slice(0, 200));
+    if (schonDa && basis) {
+      const frei = await fetch(`${URL_BASIS}/rest/v1/rpc/benutzername_frei`, {
+        method: 'POST', headers: alsDienst, body: JSON.stringify({ p_kandidaten: benutzernameKandidaten(basis) }),
+      }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (typeof frei === 'string') vorschlag = frei;
+    }
+    const meldung =
       schonDa
         /*
           ALLGEMEIN GEHALTEN (Testbericht 30.09.2026, G12): die Meldung sagt
@@ -197,9 +210,8 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
         ? (benutzername
           ? `Den Benutzernamen „${benutzername}“ kann Senklot nicht vergeben — bitte einen anderen wählen.`
           : `Mit ${email} lässt sich kein Konto anlegen — bitte eine andere Adresse verwenden.`)
-        : (text || 'Das Konto ließ sich nicht anlegen.'),
-      schonDa ? 409 : 500,
-    );
+        : (text || 'Das Konto ließ sich nicht anlegen.');
+    return antwort({ error: meldung, ...(vorschlag ? { vorschlag } : {}) }, schonDa ? 409 : 500);
   }
 
   return antwort({ uid: konto.id });

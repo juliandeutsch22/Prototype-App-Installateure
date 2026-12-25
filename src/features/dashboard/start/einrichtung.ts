@@ -85,7 +85,7 @@ export const BEREICH_NAMEN: Record<string, string> = {
  * DIE THEMEN UNTER „ZU ERLEDIGEN“ JE ROLLE — Schlüssel wie in `aufbau.ts`
  * (Abschnitte der Rollen, Themen der Leitung), Namen für den Bogen. Ein
  * Schlüssel, der hier fehlt, lässt sich nicht ausblenden; `startseiteEinrichtung.test.ts`
- * hält die Liste und den Aufbau gleich.
+ * hält die Liste und den Aufbau gleich. Mit Absicht fehlt nur `notzugang` (S-4).
  */
 export const THEMEN: Record<StartRolle, { key: string; name: string }[]> = {
   monteur: [

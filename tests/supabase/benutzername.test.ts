@@ -112,7 +112,33 @@ describe('Anlegen mit Benutzername', () => {
     expect(daten.error).not.toMatch(/gibt es schon/);
     // Mehr als den Namen selbst verrät die Meldung nicht.
     expect(daten.error).not.toMatch(new RegExp(BETRIEB));
+    // S-8: dazu ein freier Name — GEGENPROBE (gesehen): ohne `benutzername_frei` fehlt er.
+    expect(daten.vorschlag).toBe(`${name}2`);
+    // Der Vorschlag hält, was er verspricht; danach ist der nächste dran.
+    expect((await rufe(ANLEGEN, fremdeChefin.token, { email: kunstadresse(`${name}2`), passwort: 'Anfang-2026!' })).status).toBe(200);
+    expect((await rufe(ANLEGEN, fremdeChefin.token, { email: kunstadresse(name), passwort: 'Anfang-2026!' })).daten.vorschlag).toBe(`${name}3`);
   }, 120_000);
+
+  it('S-8: geht die Adresse nicht, kommt der Vorschlag aus dem Namen der Person', async () => {
+    const kennung = frischerName().replace(/[^a-z0-9]/g, '');
+    const email = `${kennung}@wechsel.test`;
+    expect((await rufe(ANLEGEN, chefin.token, { email, passwort: 'Anfang-2026!' })).status).toBe(200);
+    const mitName = await rufe(ANLEGEN, fremdeChefin.token, { email, passwort: 'Anfang-2026!', name: `Jürgen ${kennung}` });
+    expect(mitName.status).toBe(409);
+    expect(mitName.daten.vorschlag).toBe(`juergen.${kennung}`);
+    // Ohne Namen (ältere App) dieselbe Antwort wie bisher.
+    const ohne = await rufe(ANLEGEN, fremdeChefin.token, { email, passwort: 'Anfang-2026!' });
+    expect(ohne.daten).toEqual({ error: `Mit ${email} lässt sich kein Konto anlegen — bitte eine andere Adresse verwenden.` });
+  }, 120_000);
+
+  it('S-8: das Verzeichnis der Namen fragt nur der Dienst', async () => {
+    const r = await fetch(`${API}/rest/v1/rpc/benutzername_frei`, {
+      method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${chefin.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_kandidaten: ['admin'] }),
+    });
+    expect(r.status).toBe(403);
+    await r.body?.cancel();
+  });
 });
 
 describe('Ein neues Startpasswort vergeben', () => {

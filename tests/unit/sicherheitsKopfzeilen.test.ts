@@ -16,7 +16,10 @@
  * Kopfzeilen und die Erweiterung der Vorschau nicht da (rot).
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { execFile, execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -146,19 +149,82 @@ describe('Auslieferung (firebase.json)', () => {
   });
 });
 
+/** Was die Auslieferung wirklich an Firebase gibt — über denselben Aufruf wie in `deploy.yml`. */
+function erzeugt(adresse: string): typeof konfig {
+  const datei = join(mkdtempSync(join(tmpdir(), 'inhaltsregel-')), 'firebase.auslieferung.json');
+  execFileSync('node', [join(wurzel, 'scripts/inhaltsregel.mjs'), 'schreiben', datei], {
+    env: { ...process.env, VITE_SUPABASE_URL: adresse }, stdio: 'pipe',
+  });
+  return JSON.parse(readFileSync(datei, 'utf8')) as typeof konfig;
+}
+
+describe('Erzeugte Fassung der Auslieferung (S-11)', () => {
+  it('nennt nur das eigene Projekt bei Supabase', () => {
+    const r = anweisungen(auslieferungsKopfzeilen(erzeugt('https://abc.supabase.co'))['Content-Security-Policy']);
+    expect(r['connect-src']).toEqual(["'self'", 'https://abc.supabase.co', 'wss://abc.supabase.co', 'https://*.googleapis.com']);
+    expect(r['img-src']).toEqual(["'self'", 'data:', 'blob:', 'https://abc.supabase.co']);
+    expect(JSON.stringify(r)).not.toContain('*.supabase.co');
+  });
+
+  it('bleibt gleich: alles außer diesen beiden Anweisungen ist die Vorlage', () => {
+    const fertig = erzeugt('https://abc.supabase.co');
+    const zurueck = JSON.parse(JSON.stringify(fertig).split('://abc.supabase.co').join('://*.supabase.co')) as typeof konfig;
+    expect(zurueck).toEqual(konfig);
+  });
+
+  it('bricht ab, statt eine Regel ohne Datenbank auszuliefern', () => {
+    for (const adresse of ['', 'http://abc.supabase.co', 'https://abc.supabase.co/rest/v1', 'abc']) {
+      expect(() => erzeugt(adresse)).toThrow();
+    }
+  });
+
+  it('die Auslieferung nimmt die erzeugte Datei und prüft sie danach', () => {
+    const ablauf = readFileSync(join(wurzel, '.github/workflows/deploy.yml'), 'utf8');
+    const stellen = ['inhaltsregel.mjs schreiben firebase.auslieferung.json', '--config firebase.auslieferung.json', 'inhaltsregel.mjs pruefen firebase.auslieferung.json']
+      .map((s) => ablauf.indexOf(s));
+    expect(stellen.every((n) => n > 0)).toBe(true);
+    expect([...stellen].sort((a, b) => a - b)).toEqual(stellen);
+  });
+
+  it('erkennt an der Adresse der App, ob die eingeengte Regel dort steht', async () => {
+    const datei = join(mkdtempSync(join(tmpdir(), 'inhaltsregel-')), 'f.json');
+    const fertig = erzeugt('https://abc.supabase.co');
+    writeFileSync(datei, JSON.stringify(fertig));
+    let regel = auslieferungsKopfzeilen(fertig)['Content-Security-Policy'];
+    const server = createServer((_, res) => { res.setHeader('Content-Security-Policy', regel); res.end('ok'); });
+    await new Promise<void>((fertigGestartet) => server.listen(0, '127.0.0.1', fertigGestartet));
+    const adresse = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const pruefen = () => new Promise<number>((ende) => {
+      execFile('node', [join(wurzel, 'scripts/inhaltsregel.mjs'), 'pruefen', datei, adresse],
+        { env: { ...process.env, FASSUNG_PAUSE_MS: '5', NO_PROXY: '127.0.0.1' } }, (fehler) => ende(fehler ? 1 : 0));
+    });
+    try {
+      expect(await pruefen()).toBe(0);
+      regel = kopf['Content-Security-Policy'];
+      expect(await pruefen()).toBe(1);
+    } finally {
+      server.close();
+    }
+  });
+});
+
 describe('Vorschau (vite preview)', () => {
+  /*
+    BEWUSST ANGEPASST (S-11, Durchsicht 23.11.2026): die ausgelieferte Regel
+    entsteht aus `firebase.json` und nennt nur das eigene Projekt. Verglichen
+    wird die Vorschau deshalb mit der ERZEUGTEN Fassung.
+  */
   it('schickt live dieselben Kopfzeilen, ohne die Zwischenspeicher-Regel', () => {
-    expect(vorschauKopfzeilen(konfig, 'https://abc.supabase.co')).toEqual(kopf);
+    const live = auslieferungsKopfzeilen(erzeugt('https://abc.supabase.co'));
+    expect(vorschauKopfzeilen(konfig, 'https://abc.supabase.co')).toEqual(live);
     expect(vorschauKopfzeilen(konfig, undefined)).toEqual(kopf);
-    expect(kopf['Cache-Control']).toBeUndefined();
+    expect(live['Cache-Control']).toBeUndefined();
   });
 
   it('nimmt den lokalen Stapel in die Regel auf — nur dort, wo die App die Datenbank anspricht', () => {
-    const v = vorschauKopfzeilen(konfig, 'http://127.0.0.1:54321');
-    const r = anweisungen(v['Content-Security-Policy']);
-    expect(r['connect-src']).toEqual([...anweisungen(kopf['Content-Security-Policy'])['connect-src'], 'http://127.0.0.1:54321', 'ws://127.0.0.1:54321']);
-    expect(r['img-src']).toContain('http://127.0.0.1:54321');
-    expect(r['script-src']).not.toContain('http://127.0.0.1:54321');
+    const r = anweisungen(vorschauKopfzeilen(konfig, 'http://127.0.0.1:54321')['Content-Security-Policy']);
+    expect(r['connect-src']).toEqual(["'self'", 'http://127.0.0.1:54321', 'ws://127.0.0.1:54321', 'https://*.googleapis.com']);
+    expect(r['img-src']).toEqual(["'self'", 'data:', 'blob:', 'http://127.0.0.1:54321']);
     // Alles andere bleibt wie live.
     expect({ ...r, 'connect-src': [], 'img-src': [] }).toEqual({
       ...anweisungen(kopf['Content-Security-Policy']), 'connect-src': [], 'img-src': [],
@@ -175,7 +241,7 @@ describe('Vorschau (vite preview)', () => {
     const gesetzt: Record<string, string> = {};
     let weiter = false;
     mitte!({}, { setHeader: (n, w) => (gesetzt[n] = w) }, () => (weiter = true));
-    expect(gesetzt).toEqual(kopf);
+    expect(gesetzt).toEqual(auslieferungsKopfzeilen(erzeugt('https://abc.supabase.co')));
     expect(weiter).toBe(true);
   });
 });

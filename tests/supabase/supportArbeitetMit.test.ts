@@ -175,6 +175,40 @@ describe('Mit „mitarbeiten" geht, was über den Server läuft', () => {
     expect(preis).toEqual({ einkaufspreis: 11.9 });
   });
 
+  /*
+    N-S-4 (Durchsicht 23.11.2026): `app.hat_rolle` antwortete einem Konto ohne
+    Rolle mit NULL statt „nein“, und `if … and not app.hat_rolle(…) then raise`
+    lässt NULL durch. Der Wächter vor der Administratorrolle hielt den Support
+    deshalb nicht auf.
+  */
+  it('niemanden zum Administrator machen und keinen absetzen — auch nicht an der App vorbei', async () => {
+    const spitze = await konto(BETRIEB, 'Administrator', 'saadmin');
+    const hinauf = await plattform.client.from('users').update({ role: 'Administrator' }).eq('id', monteur.uid).select('id');
+    const herunter = await plattform.client.from('users').update({ role: 'Mitarbeiter' }).eq('id', spitze.uid).select('id');
+    const weg = await plattform.client.from('users').delete().eq('id', spitze.uid).select('id');
+    expect([hinauf.error?.code, herunter.error?.code, weg.error?.code]).toEqual(['42501', '42501', '42501']);
+    const { data } = await admin.from('users').select('id, role').in('id', [monteur.uid, spitze.uid]);
+    expect(new Map((data as { id: string; role: string }[]).map((u) => [u.id, u.role])))
+      .toEqual(new Map([[monteur.uid, 'Mitarbeiter'], [spitze.uid, 'Administrator']]));
+    // Bleibt gleich: seine Stammdaten ändert der Support weiter — und jede andere Rolle.
+    const name = await plattform.client.from('users').update({ name: 'Neu geschrieben' }).eq('id', spitze.uid).select('id');
+    const rolle = await plattform.client.from('users').update({ role: 'Verwaltung' }).eq('id', monteur.uid).select('id');
+    const zurueck = await plattform.client.from('users').update({ role: 'Mitarbeiter' }).eq('id', monteur.uid).select('id');
+    expect([name.error, rolle.error, zurueck.error]).toEqual([null, null, null]);
+  });
+
+  it('bleibt gleich: Module und Genehmigende stellt er ein, die Aufbewahrung der Nachrichten nicht', async () => {
+    const lies = async () => (await admin.from('companies')
+      .select('modules, vacation_approvers, nachrichten_aufbewahrung_monate').eq('id', BETRIEB).single()).data as Record<string, unknown>;
+    const vorher = await lies();
+    const setze = (felder: Record<string, unknown>) => plattform.client.from('companies').update(felder).eq('id', BETRIEB).select('id');
+    expect((await setze({ modules: { inventory: false } })).error).toBeNull();
+    expect((await setze({ vacation_approvers: [chef.uid] })).error).toBeNull();
+    expect((await setze({ nachrichten_aufbewahrung_monate: 6 })).error?.code).toBe('42501');
+    expect(await lies()).toEqual({ ...vorher, modules: { inventory: false }, vacation_approvers: [chef.uid] });
+    await admin.from('companies').update({ modules: vorher.modules, vacation_approvers: vorher.vacation_approvers }).eq('id', BETRIEB);
+  });
+
   it('eine Rechnungsnummer NICHT — und der Zähler bleibt stehen', async () => {
     // Seit G11 entsteht eine Rechnungsnummer nur mit ihrer Rechnung — geprüft über das Ausstellen.
     const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date());
@@ -193,6 +227,47 @@ describe('Mit „mitarbeiten" geht, was über den Server läuft', () => {
     await ausstellen();
     expect(await zaehler('invoices')).toBe(1001);
     clientEinreichen(plattform.client);
+  });
+
+  /*
+    E-S (Paket 26, 24.12.2026): Scheine schreibt der Support nicht, und über
+    Auftragseingänge entscheidet der Betrieb. Die App wies ihn schon ab — die
+    Schnittstelle nicht. GEGENPROBE (gesehen): mit den Schreibregeln von
+    vorher legt er den Schein an und ändert den Entwurf der Chefin.
+  */
+  it('Scheine, Rechnungen und Auftragseingänge NICHT — auch nicht an der App vorbei', async () => {
+    const { data: bau } = await admin.from('projects').insert({
+      company_id: BETRIEB, project_number: 'B-SUP-ES', customer_name: 'Huber', status: 'Aktiv', billing_mode: 'Regie',
+    }).select('id').single();
+    const schein = (uid: string) => ({
+      id: crypto.randomUUID(), company_id: BETRIEB, project_id: bau!.id, project_number: 'B-SUP-ES', customer_name: 'Huber',
+      datum: '2026-12-01', status: 'Entwurf', abrechnung: 'Regie', erstellt_von_uid: uid, erstellt_von_name: 'Chefin',
+    });
+    const entwurf = schein(chef.uid);
+    // Gegenseite: der Betrieb selbst schreibt wie bisher.
+    expect((await chef.client.from('work_sheets').insert(entwurf)).error).toBeNull();
+
+    expect((await plattform.client.from('work_sheets').insert(schein(plattform.uid))).error?.code).toBe('42501');
+    expect((await plattform.client.from('work_sheets').update({ status: 'Verworfen' }).eq('id', entwurf.id).select('id')).data).toEqual([]);
+    expect((await plattform.client.from('work_sheet_material').insert({
+      company_id: BETRIEB, work_sheet_id: entwurf.id, position: 0, name: 'Ventil', menge: 1, einheit: 'Stk',
+    })).error?.code).toBe('42501');
+    expect((await plattform.client.from('invoices').insert({
+      company_id: BETRIEB, invoice_number: 'RE-SUPPORT', project_number: 'B-SUP-ES', customer_name: 'Huber', address: 'Hauptplatz 1, 8200 Gleisdorf',
+      invoice_date: '2026-12-01', leistung_von: '2026-12-01', leistung_bis: '2026-12-01', due_date: '2026-12-31', payment_status: 'Offen',
+      subtotal_netto: 100, total_netto: 100, total_vat: 20, total_brutto: 120, vat_rate: 0.2,
+    })).error).toMatchObject({ code: '42501', message: expect.stringContaining('row-level security') });
+
+    // Lesen geht weiter.
+    expect((await plattform.client.from('work_sheets').select('status').eq('id', entwurf.id).single()).data).toEqual({ status: 'Entwurf' });
+
+    const { data: eingang } = await admin.from('auftragseingaenge').insert({
+      company_id: BETRIEB, quelle: 'telefon', kunde_name: 'Huber', anliegen: 'Rohrbruch', dringlichkeit: 'normal', erfasst_von_uid: chef.uid,
+    }).select('id').single();
+    expect((await plattform.client.from('auftragseingaenge').update({ anliegen: 'anders' }).eq('id', eingang!.id).select('id')).data).toEqual([]);
+
+    // Und die Chefin ändert ihren Entwurf weiter.
+    expect((await chef.client.from('work_sheets').update({ status: 'Verworfen' }).eq('id', entwurf.id).select('id')).data).toHaveLength(1);
   });
 });
 

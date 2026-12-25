@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   abgelehnteCodes,
+  textNotzugang,
   empfaengerNeueAnforderung,
   empfaengerAngebotLink,
   EMPFAENGER_ANGEBOT_LINK,
@@ -474,6 +475,24 @@ describe('Antwort eines Kunden über den Annahme-Link', () => {
  * antwortet dann mit einem Fehler, damit die Wache es zählt; vorher stand
  * immer 200 da. Ein totes Gerät gehört nicht dazu — es wird abgeräumt.
  */
+describe('Notzugang des Supports (S-4)', () => {
+  const e = { freigabe: 'n1', bis: '2026-12-24T20:30:00Z', empfaenger: ['u1'] };
+
+  it('nennt die Frist in Wiener Zeit und führt zum Supportzugang', () => {
+    expect(textNotzugang(e)).toEqual({
+      title: 'Senklot-Support: Notzugang geöffnet',
+      body: 'Der Support kann bis 24.12., 21:30 in deinem Betrieb mitlesen.',
+      link: '/settings/support',
+      tag: 'notzugang-n1',
+    });
+  });
+
+  it('lässt sich nicht abwählen, braucht aber ein Gerät', () => {
+    expect(willMeldung({ immer: false, notifyNotfall: false }, 'immer')).toBe(true);
+    expect(willMeldung(undefined, 'immer')).toBe(false);
+  });
+});
+
 describe('abgelehnteCodes', () => {
   it('nennt jede Ablehnung außer einem toten Gerät, jede einmal', () => {
     expect(abgelehnteCodes([

@@ -53,8 +53,8 @@ vi.mock('@/lib/db/users', () => ({
 }));
 
 vi.mock('@/lib/auth/provisionUser', () => ({
-  provisionUser: (...a: unknown[]) => {
-    anlegen(...a);
+  provisionUser: async (...a: unknown[]) => {
+    await anlegen(...a);
     // Wie das Original: eine Kunstadresse bekommt keine Mail.
     const benutzerkonto = istBenutzerkonto((a[1] as { email?: string })?.email);
     return Promise.resolve({
@@ -76,8 +76,10 @@ let angemeldet = {
   hängt der aliquote Vorschlag beim Neueintritt ab.
 */
 let betrieb: Record<string, unknown> = { id: 'perl', name: 'Perl Installationen' };
+/** Gesetzt, wenn der Senklot-Support den Betrieb mitbearbeitet. */
+let einblick: { stufe: string } | null = null;
 vi.mock('@/app/AuthContext', () => ({
-  useAuth: () => ({ user: angemeldet, company: betrieb }),
+  useAuth: () => ({ user: angemeldet, company: betrieb, einblick }),
 }));
 
 /** Zeigt die Adresse an, damit Filter in der Adresse prüfbar sind. */
@@ -127,6 +129,7 @@ beforeEach(() => {
   wiederaufnahme = false;
   angemeldet = { uid: 'gf1', companyId: 'perl', name: 'Chefin', role: 'Geschäftsführung' };
   betrieb = { id: 'perl', name: 'Perl Installationen' };
+  einblick = null;
   profilAendern.mockReset().mockResolvedValue(undefined);
   anlegen.mockReset();
   passwortMail.mockReset();
@@ -135,6 +138,22 @@ beforeEach(() => {
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
 });
 
+
+/* `mitarbeiter-anlegen` weist den Support ab — vorher erst nach dem ganzen Formular (N-S-4). */
+describe('Im Einblick des Supports', () => {
+  it('bietet die Seite „Benutzer anlegen“ nicht an, die Liste bleibt', async () => {
+    einblick = { stufe: 'mitarbeiten' };
+    angemeldet = { uid: 'plattform', companyId: 'perl', name: 'Senklot Support', role: 'Administrator' };
+    zeige();
+    expect(await screen.findByRole('heading', { name: 'Benutzerverwaltung' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Benutzer anlegen' })).not.toBeInTheDocument();
+  });
+
+  it('bleibt gleich: der Betrieb selbst hat den Knopf', async () => {
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Benutzer anlegen' })).toBeInTheDocument();
+  });
+});
 
 /* „Benutzer (0)“ stand da, solange die Liste lud (Analyse 10.10.2026). */
 describe('Die Zahl der Benutzer', () => {
@@ -665,6 +684,35 @@ describe('Anlegen mit Benutzername statt E-Mail', () => {
     expect(within(hinweis).getByText('manfred.huber')).toBeInTheDocument();
     expect(within(hinweis).getByText(/Zugangsdaten für Manfred Huber/)).toBeInTheDocument();
     expect(within(hinweis).queryByText(/konnte nicht gesendet/)).not.toBeInTheDocument();
+  });
+
+  /*
+    S-8 (24.12.2026). GEGENPROBE (gesehen): ohne den Knopf bleibt das
+    Formular mit der Meldung stehen.
+  */
+  it('bietet den freien Namen an, wenn der gewünschte nicht geht — und legt erst mit dem Knopf an', async () => {
+    anlegen.mockRejectedValueOnce(Object.assign(new Error('Den Benutzernamen „manfred.huber“ kann Senklot nicht vergeben — bitte einen anderen wählen.'), { vorschlag: 'manfred.huber2' }));
+    await mitBenutzername('manfred.huber');
+    await userEvent.click(await screen.findByRole('button', { name: '„manfred.huber2“ verwenden' }));
+    expect(screen.getByRole('textbox', { name: /Benutzername/ })).toHaveValue('manfred.huber2');
+    expect(screen.queryByText(/kann Senklot nicht vergeben/)).not.toBeInTheDocument();
+    expect(anlegen).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer anlegen' }));
+    await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(2));
+    expect((anlegen.mock.calls[1][1] as { email: string }).email).toBe(kunstadresse('manfred.huber2'));
+  });
+
+  it('geht die Adresse nicht, führt der Knopf zum Benutzernamen; die Meldung steht im Formular', async () => {
+    anlegen.mockRejectedValueOnce(Object.assign(new Error('Mit m@perl.at lässt sich kein Konto anlegen — bitte eine andere Adresse verwenden.'), { vorschlag: 'manfred.huber' }));
+    zeige();
+    await formOeffnen();
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Manfred Huber');
+    await userEvent.type(screen.getByRole('textbox', { name: /E-Mail/ }), 'm@perl.at');
+    await userEvent.click(screen.getByRole('button', { name: 'Benutzer anlegen' }));
+    const meldung = await screen.findByText(/lässt sich kein Konto anlegen/);
+    expect(meldung.closest('form')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Stattdessen mit Benutzername „manfred.huber“' }));
+    expect(screen.getByRole('textbox', { name: /Benutzername/ })).toHaveValue('manfred.huber');
   });
 
   it('weist einen unbrauchbaren Namen ab, bevor etwas angelegt wird', async () => {

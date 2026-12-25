@@ -1,5 +1,5 @@
 import { todayStr } from '@/lib/time';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -111,7 +111,9 @@ const sitzungBeenden = vi.fn(async (uid: string) => { void uid; });
 let angemeldet = {
   uid: 'gf1', companyId: 'perl', name: 'Chefin', role: 'Geschäftsführung' as AppUser['role'],
 };
-vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: angemeldet }) }));
+/** Gesetzt, wenn der Senklot-Support den Betrieb mitbearbeitet. */
+let einblick: { stufe: string } | null = null;
+vi.mock('@/app/AuthContext', () => ({ useAuth: () => ({ user: angemeldet, einblick }) }));
 
 const { default: BenutzerakteView } = await import('@/features/users/BenutzerakteView');
 
@@ -616,6 +618,46 @@ describe('Der Zugang', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(profilAendern).toHaveBeenCalled());
     expect(profilAendern.mock.calls[0][1]).toMatchObject({ name: 'Chefin Neu', role: 'Geschäftsführung' });
+  });
+
+  describe('im Einblick des Supports (N-S-4)', () => {
+    const vorher = angemeldet;
+    beforeEach(() => {
+      einblick = { stufe: 'mitarbeiten' };
+      angemeldet = { uid: 'plattform', companyId: 'perl', name: 'Senklot Support', role: 'Administrator' };
+    });
+    afterEach(() => { einblick = null; angemeldet = vorher; });
+
+    it('steht „Administrator“ nicht zur Wahl, die übrigen Rollen schon', async () => {
+      gefunden = person({ uid: 'u2', role: 'Mitarbeiter' });
+      zeige();
+      await bearbeite();
+      const rolle = await screen.findByRole('combobox', { name: /Rolle/ });
+      expect(rolle).toBeEnabled();
+      const wahl = within(rolle).getAllByRole('option').map((o) => o.textContent);
+      expect(wahl).not.toContain('Administrator');
+      expect(wahl).toContain('Geschäftsführung');
+    });
+
+    it('bleibt die Rolle eines Administrators, wie sie ist', async () => {
+      gefunden = person({ uid: 'u2', role: 'Administrator' });
+      zeige();
+      await bearbeite();
+      const rolle = await screen.findByRole('combobox', { name: /Rolle/ });
+      expect(rolle).toBeDisabled();
+      expect(rolle).toHaveValue('Administrator');
+    });
+  });
+
+  it('bleibt gleich: ein Administrator des Betriebs vergibt die Rolle weiter', async () => {
+    const vorher = angemeldet;
+    angemeldet = { ...vorher, uid: 'ad1', role: 'Administrator' };
+    try {
+      gefunden = person({ uid: 'u2', role: 'Mitarbeiter' });
+      zeige();
+      await bearbeite();
+      expect(within(await screen.findByRole('combobox', { name: /Rolle/ })).getByRole('option', { name: 'Administrator' })).toBeInTheDocument();
+    } finally { angemeldet = vorher; }
   });
 
   it('Gegenprobe: die Rolle einer anderen Person bleibt wählbar', async () => {

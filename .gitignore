@@ -18,6 +18,8 @@ vite.config.d.ts
 # Firebase Hosting
 .firebase
 firebase-debug.log
+# Von scripts/inhaltsregel.mjs beim Ausliefern aus firebase.json erzeugt
+firebase.auslieferung.json
 
 # Editor / OS
 .DS_Store

@@ -75,6 +75,8 @@ Unterauftragsverarbeiter stehen bleibt.
      Wer die App täglich öffnet, merkt davon nichts; ein Gerät, das einen
      Monat nicht geöffnet wurde, meldet sich neu an. Ein festes Höchstalter der Sitzung
      bleibt aus: „Angemeldet bleiben“ ist für das eigene Telefon gedacht.
+     Derselbe Wert steht in `supabase/config.toml` (`inactivity_timeout`);
+     wer ihn hier ändert, ändert ihn dort mit.
      Für ein verlorenes Gerät gibt es „Mein Konto › Auf allen Geräten
      abmelden“ — die Datenbank nimmt dessen Token danach sofort nicht mehr an.
 
@@ -367,9 +369,22 @@ Ablauf nicht selbst; „Supabase-Migrationen“ ruft ihn auf, sobald Schema und
 Functions eingespielt sind (Abschnitt 8). Die Konfiguration wird beim **Bauen**
 in das Bundle gebacken, nicht beim Deploy.
 
+### Die Inhaltsregel nennt nur das eigene Supabase-Projekt
+
+`firebase.json` ist die Vorlage und enthält `*.supabase.co`. Beim Ausliefern
+schreibt `scripts/inhaltsregel.mjs` daraus `firebase.auslieferung.json` mit der
+Adresse aus `VITE_SUPABASE_URL`; damit läuft der Deploy (`--config`). Der letzte
+Schritt liest die Kopfzeile der Seite nach. Zieht das Projekt auf eine andere
+Adresse um, genügt das Secret; an `firebase.json` ist nichts zu ändern. Wer von
+Hand ausliefert, ruft vorher denselben Befehl:
+
+```bash
+VITE_SUPABASE_URL=https://<projekt>.supabase.co node scripts/inhaltsregel.mjs schreiben firebase.auslieferung.json
+```
+
 ### Nachsehen, was wirklich ausgeliefert wurde
 
-Das tut seit 23.12.2026 der letzte Schritt des Auftrags: „Ist die neue Fassung
+Das tut seit 23.12.2026 ein eigener Schritt des Auftrags: „Ist die neue Fassung
 live?“ holt `/fassung.txt` von der ausgelieferten Seite, bis zu zehnmal im
 Abstand von sechs Sekunden, und vergleicht mit dem Commit. Steht dort etwas
 anderes, ist der Lauf rot. Von Hand geht dasselbe jederzeit:
@@ -441,7 +456,7 @@ Freigabe Zugang zu **einem** Betrieb.
 | Stufe | Was der Support kann | Wie lange |
 | --- | --- | --- |
 | **Ansehen** (Vorgabe) | Den Betrieb sehen wie ein Administrator — alle Listen, alle Detailansichten. Ändern: nichts | bis 7 Tage |
-| **Mitarbeiten** | Dasselbe, und **ändern** — wie ein Administrator | höchstens **24 Stunden** |
+| **Mitarbeiten** | Dasselbe, und **ändern** — fast alles, was ein Administrator ändert (Ausnahmen unten) | höchstens **24 Stunden** |
 
 **Wer nichts ankreuzt, gibt kein Schreibrecht.** Die harmlosere Antwort ist
 die Vorgabe; eine Maske, bei der Wegklicken das mehr erlaubt, wäre falsch
@@ -517,6 +532,10 @@ andere und genau daraus der Fehler entsteht, der weh tut.
   Kunden- und Katalogübernahme —, geht mit „Mitarbeiten“ seit 29.09.2026
   (offene Punkte B2) im Betrieb des aktuellen Einblicks
   (`app.arbeitsbetrieb()`).
+- **Jemanden zum Administrator machen, ihm die Rolle nehmen oder Benutzer
+  anlegen** (24.12.2026). Wer Administrator ist, entscheidet nur der Betrieb.
+  Scheine und Rechnungen weist seither auch die Datenbank ab, nicht nur die
+  Oberfläche.
 - **Sich selbst freigeben.** Der gewöhnliche Weg ist für ein Plattformkonto
   gesperrt.
 
@@ -526,6 +545,9 @@ Nur, wenn der Betrieb **selbst nicht mehr freigeben kann**: der letzte
 Administrator ist weg, die Anmeldung klemmt. Er läuft ohne Zustimmung, aber
 nicht heimlich — gekennzeichnet, höchstens 24 Stunden, im Protokoll des
 Betriebs, mit demselben Band in seiner App, vom Betrieb jederzeit beendbar.
+Seit 24.12.2026 geht beim Öffnen eine Meldung an Geschäftsführung und
+Administration, und die Zeile unter „Heute“ bleibt, bis sie dort jemand zur
+Kenntnis nimmt.
 
 **Ein Notzugang ist immer „Ansehen“.** Schreibrechte ohne Zustimmung wären
 genau der Generalschlüssel, den dieser ganze Bau vermeiden soll. Damit bleibt
@@ -582,7 +604,8 @@ Daten hat. Die Aufbewahrung nach § 132 BAO trifft den Betrieb selbst.
    Speicherschnittstelle), dann alle Zeilen in einer Transaktion
    (`betrieb_loeschen_ausfuehren` — über jede Tabelle mit `company_id`, auch
    künftige), dann die Anmeldekonten. Push-Geräte und Einträge im
-   Fehlerprotokoll gehen mit.
+   Fehlerprotokoll gehen mit. Bleibt ein Anmeldekonto übrig, steht es unter
+   „Gelöschte Betriebe“ als offen; „Entfernen fortsetzen“ holt es nach.
 5. Es bleibt das **Löschprotokoll** (wer, wann, auf welchen Antrag, wie viele
    Zeilen und Konten — keine Inhalte), und die **Kennung ist gesperrt**: sie
    steht in Pfaden der Sicherungen und in alten Exporten und wird nie wieder

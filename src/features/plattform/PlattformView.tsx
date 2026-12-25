@@ -6,10 +6,11 @@ import { SeitenHilfeProvider } from '@/components/SeitenHilfe';
 import type { ReactNode } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import {
-  betriebAnlegenMitAnmeldung, geloeschteBetriebe, plattformBetriebe,
+  betriebAnlegenMitAnmeldung, geloeschteBetriebe, kontenEntfernenFortsetzen, plattformBetriebe,
   type GeloeschterBetrieb, type PlattformBetrieb,
 } from '@/lib/db/plattform';
 import { notzugang, offeneFreigaben, type OffeneFreigabe } from '@/lib/db/support';
+import { grundAus } from '@/lib/fehlerGrund';
 import { betriebFehler, kennungVorschlag, WARNUNG_OHNE_MAIL, type NeuerBetrieb } from '@shared/plattform';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import Button from '@/components/Button';
@@ -125,6 +126,19 @@ export default function PlattformView() {
   const [verwaltet, setVerwaltet] = useState<string | null>(null);
   /** Das Löschprotokoll — gelöschte Betriebe, ohne Inhalte. */
   const [geloescht, setGeloescht] = useState<GeloeschterBetrieb[]>([]);
+  /** Übrig gebliebene Anmeldekonten eines gelöschten Betriebs entfernen (S-3). */
+  const [kontenLauf, setKontenLauf] = useState<{ laeuft?: string; meldung?: string; fehler?: string }>({});
+  async function kontenFortsetzen(g: GeloeschterBetrieb) {
+    setKontenLauf({ laeuft: g.kennung });
+    try {
+      const r = await kontenEntfernenFortsetzen(g.kennung);
+      const weg = `${g.name}: ${r.konten} ${r.konten === 1 ? 'Anmeldekonto' : 'Anmeldekonten'} entfernt`;
+      setKontenLauf({ meldung: r.kontenOffen.length ? `${weg}, ${r.kontenOffen.length} noch offen. Später noch einmal versuchen.` : `${weg}.` });
+    } catch (e) {
+      setKontenLauf({ fehler: grundAus(e, 'Die Anmeldekonten konnten nicht entfernt werden.') });
+    }
+    await betriebeLaden();
+  }
   async function betriebeLaden() {
     setBetriebeFehler(null);
     try {
@@ -557,8 +571,22 @@ export default function PlattformView() {
             </div>
             <div hidden={betriebSeite !== 'geloescht'} className="plattform-teilseite space-y-6">
               <Button variant="ghost" onClick={() => setBetriebSeite('liste')}>Zu den Betrieben</Button>
-              <Card title="Gelöschte Betriebe" hint="Das Löschprotokoll enthält keine Inhalte. Diese Kennungen werden nie wieder vergeben." buendig>
-                <List>{geloescht.map((g) => <ListRow key={g.kennung} title={<span>{g.name} <span className="nr font-normal text-ink-muted">({g.kennung})</span></span>} subtitle={`gelöscht am ${datumKurz(g.geloeschtAm)}${g.testbetrieb ? ' · Testbetrieb' : ''}`} />)}</List>
+              <Card title="Gelöschte Betriebe" hint="Das Löschprotokoll enthält keine Inhalte. Diese Kennungen werden nie wieder vergeben. „Anmeldekonten offen“ heißt: der Anmeldedienst hat beim Löschen nicht für jedes Konto geantwortet. Diese Konten sind gesperrt und gehören zu keinem Betrieb; „Entfernen fortsetzen“ holt den Rest nach." buendig>
+                {kontenLauf.fehler && <ErrorState message={kontenLauf.fehler} />}
+                {kontenLauf.meldung && <p className="px-4 py-3 text-fliess text-ink" role="status">{kontenLauf.meldung}</p>}
+                <List>{geloescht.map((g) => (
+                  <ListRow key={g.kennung} title={<span>{g.name} <span className="nr font-normal text-ink-muted">({g.kennung})</span></span>}
+                    subtitle={<>
+                      {`gelöscht am ${datumKurz(g.geloeschtAm)}${g.testbetrieb ? ' · Testbetrieb' : ''}`}
+                      {g.kontenOffen > 0 && <span className="plattform-zustaende"><Warnung>{g.kontenOffen} {g.kontenOffen === 1 ? 'Anmeldekonto' : 'Anmeldekonten'} offen</Warnung></span>}
+                    </>}>
+                    {g.kontenOffen > 0 && (
+                      <Button variant="secondary" groesse="klein" disabled={kontenLauf.laeuft !== undefined} onClick={() => void kontenFortsetzen(g)} aria-label={`${g.name}: Entfernen der Anmeldekonten fortsetzen`}>
+                        {kontenLauf.laeuft === g.kennung ? 'Wird entfernt …' : 'Entfernen fortsetzen'}
+                      </Button>
+                    )}
+                  </ListRow>
+                ))}</List>
               </Card>
             </div>
           </Bereich>

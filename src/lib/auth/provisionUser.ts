@@ -62,7 +62,7 @@ export async function provisionUser(
   }
   // Ohne haltbaren Wiederanlauf wird auch kein Konto angelegt.
   sessionStorage.setItem(schluessel, JSON.stringify(versuch));
-  const { uid: newUid, startpasswortNoetig } = await kontoAnlage(profile.email, versuch.passwort, versuch.vorgang);
+  const { uid: newUid, startpasswortNoetig } = await kontoAnlage(profile.email, versuch.passwort, versuch.vorgang, profile.name);
   const tempPassword = startpasswortNoetig ? '' : versuch.passwort;
 
   try {

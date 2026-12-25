@@ -82,8 +82,8 @@ export function kontoAnlegen(email: string, passwort: string, vorgang?: string):
   return pg.kontoAnlegen(email, passwort, vorgang);
 }
 
-export function kontoAnlage(email: string, passwort: string, vorgang: string): Promise<{ uid: string; startpasswortNoetig: boolean }> {
-  return pg.kontoAnlage(email, passwort, vorgang);
+export function kontoAnlage(email: string, passwort: string, vorgang: string, name?: string): Promise<{ uid: string; startpasswortNoetig: boolean }> {
+  return pg.kontoAnlage(email, passwort, vorgang, name);
 }
 
 export function profilSchnell(uid: string, email: string): Promise<CurrentUser | null> {

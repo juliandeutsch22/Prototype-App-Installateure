@@ -1245,6 +1245,34 @@ S-4 und Paket 2 bringen keine neue Grenze. Geändert sind außerdem Tabelle B, Z
 **Entfallen:** „Eine Rücklastschrift lässt sich am iPhone nicht als Minusbetrag eintippen“ — Paket 15 hat
 dafür den Schalter.
 
+### Neu mit Paket 26 (24.12.2026)
+
+- **Mit „Mitarbeiten“ schreibt der Support keine Rechnungen und Scheine, bearbeitet keine
+  Auftragseingänge, plant keine Einsätze um, legt keine Benutzer an und vergibt oder entzieht die Rolle
+  Administrator nicht.** Grund: Sicherheit und Recht — Belege und Unterschriften verantwortet der
+  Betrieb, und wer Administrator ist, entscheidet nur er. Umplanen: Datenschutz (Abwesenheiten).
+- **Eine E-Mail-Adresse und ein Benutzername gelten einmal über alle Betriebe; wer in zwei Betrieben
+  arbeitet, braucht im zweiten einen Benutzernamen oder eine andere Adresse.** Grund: liegt beim
+  Anmeldedienst (er führt eine Adresse einmal). Das Formular bietet den Ausweg an.
+- **Die Meldung über einen Notzugang kommt nur auf Geräte mit eingeschalteten Meldungen.** Grund: Gerät
+  (E69); die Zeile unter „Heute“ und das Band hängen nicht daran.
+- **Unter einer erfundenen Schein-Kennung kann jedes Konto des Betriebs eine Datei ablegen.** Grund:
+  fachlich — Fotos entstehen ohne Netz und kommen vor dem Schein an. In einen fremden oder
+  unterschriebenen Schein gelangt sie nicht, sichtbar wird sie nirgends.
+- **Die Sitzungsdauer im gehosteten Projekt stellt der Betreiber ein.** Grund: Zugang zum gehosteten
+  Projekt. Der Sollwert (30 Tage ohne Nutzung) steht jetzt in `supabase/config.toml` und in
+  `anmeldeEinstellungen.test.ts`.
+- **Der Rücksetzlink des ersten Administrators gilt einmal; öffnet ihn ein Mail-Scanner, hilft
+  „Passwort vergessen“.** Grund: liegt beim Anmeldedienst und beim Mailanbieter des Betriebs.
+- **Ob das Firebase-Projekt des Vorgängers noch erreichbar ist, sagt das Repository nicht.** Grund: liegt
+  beim Betreiber. Der in `LEGACY-ANALYSIS.md` genannte Web-Schlüssel ist seiner Art nach öffentlich; das
+  alte Projekt gehört abgeschaltet oder seine Regeln geschlossen.
+- **Push braucht `*.googleapis.com` in der Inhaltsregel.** Grund: liegt bei Google (Anmeldung der Geräte
+  für Meldungen über zwei Adressen dort).
+
+**Entfallen:** „Bitten um ein neues Passwort: 200 je Stunde über alle Betriebe zusammen“ — gezählt wird je
+Betrieb.
+
 ### Mit Stufe A entfallen
 
 - **Das Bewegungsprotokoll zeigte nur die jüngsten 200 Bewegungen** (stand nie in dieser

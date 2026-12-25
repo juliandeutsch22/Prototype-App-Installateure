@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { konfigEinengen } from './scripts/inhaltsregel.mjs';
 
 /**
  * Welche Fassung laeuft hier eigentlich?
@@ -111,32 +112,9 @@ export function auslieferungsKopfzeilen(konfig: Hosting): Record<string, string>
   );
 }
 
-const ABGEDECKT = /^https:\/\/[a-z0-9-]+\.supabase\.co$/;
-
-/** Wie oben, plus die Datenbank, wenn sie nicht unter `*.supabase.co` liegt. */
+/** Wie ausgeliefert: die Inhaltsregel nennt die eigene Datenbank statt aller Projekte bei Supabase (S-11). */
 export function vorschauKopfzeilen(konfig: Hosting, datenbank: string | undefined): Record<string, string> {
-  const kopf = auslieferungsKopfzeilen(konfig);
-  let herkunft: string;
-  try {
-    herkunft = new URL(datenbank ?? '').origin;
-  } catch {
-    return kopf;
-  }
-  if (ABGEDECKT.test(herkunft)) return kopf;
-  const ws = herkunft.replace(/^http/, 'ws');
-  for (const name of ['Content-Security-Policy', 'Content-Security-Policy-Report-Only']) {
-    if (!kopf[name]) continue;
-    kopf[name] = kopf[name]
-      .split(';')
-      .map((teil) => {
-        const t = teil.trim();
-        if (t.startsWith('connect-src ')) return `${t} ${herkunft} ${ws}`;
-        if (t.startsWith('img-src ')) return `${t} ${herkunft}`;
-        return t;
-      })
-      .join('; ');
-  }
-  return kopf;
+  return auslieferungsKopfzeilen(konfigEinengen(konfig, datenbank));
 }
 
 /**
@@ -151,11 +129,9 @@ export function vorschauKopfzeilen(konfig: Hosting, datenbank: string | undefine
  * EINE QUELLE. Gelesen wird `firebase.json`, nicht eine Abschrift: zwei
  * Fassungen derselben Regeln liefen früher oder später auseinander.
  *
- * DER EINZIGE UNTERSCHIED: die Datenbank. Live liegt sie unter
- * `*.supabase.co`, das deckt die Regel ab. Gegen den lokalen Stapel
- * (`http://127.0.0.1:54321`) meldete die Vorschau sonst jeden Abruf als
- * Verstoß, und die echten Verstöße gingen darin unter. Deshalb kommt dessen
- * Adresse dazu — nur dann, und nur dort, wo die App die Datenbank anspricht.
+ * DIE DATENBANK KOMMT AUS DER UMGEBUNG, hier wie bei der Auslieferung
+ * (`scripts/inhaltsregel.mjs`): live das eigene Projekt, hier der lokale
+ * Stapel — nur dort, wo die App die Datenbank anspricht.
  *
  * NICHT IM ENTWICKLUNGSSERVER. `vite` (dev) spielt eigene Skripte in die
  * Seite und spricht über einen WebSocket mit sich selbst; jede Regel meldete

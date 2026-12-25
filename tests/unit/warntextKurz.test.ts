@@ -266,7 +266,7 @@ const LANG_OFFEN: Record<string, [beginn: string, grund: string][]> = {
   ],
   'src/features/settings/SupportzugangView.tsx': [
     ['Er sieht den Betrieb wie ein Administrator und k', 'bleibt: Grundlage der Wahl „Nur ansehen“ (Plan 6.4)'],
-    ['Er kann auch ändern — wie ein Administrator. Zei', 'bleibt: Grundlage der Wahl „Mitarbeiten“ (Plan 6.4)'],
+    ['Er kann auch ändern — fast alles wie ein Adminis', 'bleibt: Grundlage der Wahl „Mitarbeiten“ (Plan 6.4)'],
   ],
   'src/features/users/KontoUmstellen.tsx': [
     ['… wird überall abgemeldet und meldet sich danach', 'bleibt: Folge des Umstellens, steht erst nach „… umstellen“ da, vor dem Bestätigen'],

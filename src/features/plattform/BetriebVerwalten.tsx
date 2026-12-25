@@ -325,7 +325,7 @@ export default function BetriebVerwalten({
                     onClick={() => void schritt(async () => {
                       const r = await betriebLoeschen(k, bestaetigung, grund.trim());
                       const ergebnis = r.kontenOffen.length
-                        ? `Gelöscht: ${r.zeilen} Zeilen, ${r.dateien} Dateien. ${r.kontenOffen.length} Anmeldekonten ließen sich nicht entfernen — sie sind gesperrt und ohne Betrieb.`
+                        ? `Gelöscht: ${r.zeilen} Zeilen, ${r.dateien} Dateien. ${r.kontenOffen.length} ${r.kontenOffen.length === 1 ? 'Anmeldekonto ließ' : 'Anmeldekonten ließen'} sich nicht entfernen, gesperrt und ohne Betrieb. Unter „Löschprotokoll“ lässt sich das fortsetzen.`
                         : `Gelöscht: ${r.zeilen} Zeilen, ${r.dateien} Dateien, ${r.konten} Anmeldekonten.`;
                       // Der Betrieb verschwindet nach dem Neuladen samt Fenster; das Ergebnis bleibt auf der Übersicht.
                       onGeloescht?.(ergebnis);

@@ -56,6 +56,7 @@ import {
   nachrichtenZeile,
   meldungenZeile,
   seitText,
+  notzugangDetail,
 } from './regeln';
 import { anzahl, themenAbschnitte, type Thema } from './themen';
 import { ZIEL } from './ziele';
@@ -894,6 +895,23 @@ function leitung(d: StartDaten, u: Umfeld): Startseite {
         ? 'Einstufung ändern, sobald die Prüfung abgelegt ist'
         : lehrzeit.map((z) => `${z.name} ${tagKurz(z.ende)}`).join(', '),
       schritt: 'Ändern',
+    }));
+  }
+  /*
+    DER SUPPORT WAR DA, OHNE GEFRAGT ZU HABEN (S-4). Solange der Notzugang
+    offen ist, steht ohnehin das Band über der App; die Zeile bleibt darüber
+    hinaus, bis jemand aus der Leitung sie auf der Seite zur Kenntnis nimmt.
+    Nicht abwählbar — deshalb fehlt sie in `THEMEN` (einrichtung.ts).
+  */
+  const notzugaenge = d.notzugaenge ?? [];
+  if (notzugaenge.length) {
+    const n = notzugaenge.find((x) => x.offen) ?? notzugaenge[0];
+    themen.push(wenn(ZIEL.einstellungen('support'), {
+      key: 'notzugang', wann: 'heute',
+      titel: n.offen ? 'Der Senklot-Support hat einen Notzugang geöffnet'
+        : anzahl(notzugaenge.length, 'Notzugang des Senklot-Supports', 'Notzugänge des Senklot-Supports'),
+      detail: notzugangDetail(n),
+      schritt: 'Ansehen',
     }));
   }
   /*

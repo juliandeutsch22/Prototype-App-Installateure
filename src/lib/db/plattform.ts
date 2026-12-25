@@ -101,3 +101,7 @@ export function betriebUebergabe(kennung: string, grund: string): Promise<pg.Ueb
 export function betriebLoeschen(kennung: string, bestaetigung: string, grund: string): Promise<pg.BetriebGeloescht> {
   return pg.betriebLoeschen(kennung, bestaetigung, grund);
 }
+
+export function kontenEntfernenFortsetzen(kennung: string): Promise<pg.BetriebGeloescht> {
+  return pg.kontenEntfernenFortsetzen(kennung);
+}

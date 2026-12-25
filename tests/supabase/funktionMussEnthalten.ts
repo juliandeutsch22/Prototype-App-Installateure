@@ -92,6 +92,7 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
       'konto_umstellungen',            // 20261116077000 Kontoumstellungen
       'passwort_anfragen',             // 20261116075000 Passworthilfe
       'nachweis_pfad',                 // 20261224009000 offener Nachweis hält die Löschung auf
+      'Vermerke als Bearbeiter an anderen Einträgen', // 20261225060000 vollständiger Bericht (S-12)
     ],
     warum: 'Löschung einer Person: die Tabellen der jüngsten Textersätze',
   },

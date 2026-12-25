@@ -58,7 +58,7 @@ export const ZIEL = {
   wartungen: '/wartungen',
   /** Der Dialog „Erledigt“ einer Wartung, mit dem vorgeschlagenen Tag (A9). */
   wartungErledigt: (id: string, am: string) => `/wartungen?erledigt=${q(id)}&am=${q(am)}`,
-  einstellungen: (reiter: 'saetze' | 'rechnung' | 'konten' | 'firma' | 'papierkorb' | 'nachrichten') => `/settings/${reiter}`,
+  einstellungen: (reiter: 'saetze' | 'rechnung' | 'konten' | 'firma' | 'papierkorb' | 'nachrichten' | 'support') => `/settings/${reiter}`,
   /** Die Nachrichten (M10/B09), Posteingang. */
   nachrichten: '/nachrichten',
   einsatzplan: '/my-schedule',

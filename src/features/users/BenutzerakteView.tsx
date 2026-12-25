@@ -501,8 +501,9 @@ export default function BenutzerakteView() {
         <StammdatenFormular
           entwurf={entwurf}
           setEntwurf={setEntwurf}
-          rollen={ROLES.filter((r) => r !== 'Administrator' || canManageAdmins(user.role))}
+          rollen={ROLES.filter((r) => r !== 'Administrator' || p.role === r || (canManageAdmins(user.role) && !einblick))}
           eigenesKonto={eigenesKonto}
+          adminrolleFest={!!einblick && p.role === 'Administrator'}
           geaendert={geaendert}
           speichert={speichert}
           fehler={speicherFehler}
@@ -705,6 +706,8 @@ interface FormularProps {
   setEntwurf: (e: BenutzerEntwurf) => void;
   rollen: readonly Role[];
   eigenesKonto: boolean;
+  /** Im Einblick des Supports: die Rolle Administrator gibt und nimmt er nicht (`app.adminrolle_geschuetzt`). */
+  adminrolleFest: boolean;
   geaendert: boolean;
   speichert: boolean;
   fehler: string | null;
@@ -716,11 +719,12 @@ interface FormularProps {
 
 /** Dieselben Stammdaten, bearbeitbar. */
 function StammdatenFormular({
-  entwurf, setEntwurf, rollen, eigenesKonto,
+  entwurf, setEntwurf, rollen, eigenesKonto, adminrolleFest,
   geaendert, speichert, fehler, onSpeichern, onVerwerfen, gespeichert, eintritt,
 }: FormularProps) {
   const setze = <F extends keyof BenutzerEntwurf>(feld: F, wert: BenutzerEntwurf[F]) =>
     setEntwurf({ ...entwurf, [feld]: wert });
+  const adminrolleGrund = adminrolleFest ? 'Die Rolle Administrator vergibt und entzieht nur ein Administrator des Betriebs.' : undefined;
 
   return (
     <div className="formular flex flex-col gap-4">
@@ -755,8 +759,8 @@ function StammdatenFormular({
         */}
         <SelectField
           id="b-rolle" label="Rolle" value={entwurf.role}
-          disabled={eigenesKonto}
-          title={eigenesKonto ? 'Die eigene Rolle ändert eine zweite Leitung.' : undefined}
+          disabled={eigenesKonto || adminrolleFest}
+          title={eigenesKonto ? 'Die eigene Rolle ändert eine zweite Leitung.' : adminrolleGrund}
           onChange={(e) => setze('role', e.target.value as Role)}
         >
           {rollen.map((r) => <option key={r} value={r}>{r}</option>)}

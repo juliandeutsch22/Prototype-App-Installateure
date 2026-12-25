@@ -7,8 +7,11 @@
  * es bleibt. Dazu der Probelauf, der nichts anfasst, und wer es darf.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import { admin, betriebAnlegen, buchung, konto, type Konto } from './helfer';
 
+const VERBINDUNG = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const BETRIEB = 'loeschen-b8';
 const FREMD = 'loeschen-b8-fremd';
 
@@ -138,6 +141,10 @@ describe('Eine Person der Belegschaft', () => {
       offene_zaehllisten: 0,
       // K-6 (29.11.2026): von ihr gemeldete Klärfälle (Prüfung mit Inhalt: `scheinKlaerfach.test.ts`).
       scheine_nicht_angekommen: 0,
+      // S-12: ihr Name an Plänen, Katalogzuordnungen und Zeitfeldern (Prüfung mit Inhalt: weiter unten).
+      plaene_hochgeladen: 0, lieferantenartikel_zugeordnet: 0, zeitfeld_definitionen: 0,
+      // N-S-5: der Zähler der Obergrenze (Prüfung mit Inhalt: `uidViesUndKalender.test.ts`).
+      uid_versuche: 0,
     });
     expect(b!.aufbewahren).toEqual([
       { was: 'Zeitbuchungen', anzahl: 1, bis: '2106-12-31', grund: expect.stringContaining('§ 132 BAO') },
@@ -182,6 +189,239 @@ describe('Eine Person der Belegschaft', () => {
     expect(await zaehle('krankmeldungen', 'user_id', monteur.uid)).toBe(1);
     expect(await zaehle('users', 'id', monteur.uid)).toBe(1);
     expect(await zaehle('assignments', 'user_id', kollege.uid)).toBe(1);
+  });
+});
+
+/*
+  S-12 (Durchsicht 23.11.2026): der Bericht nannte Scheine, Mahnungen, Angebote
+  und Eingänge nicht, obwohl die Auskunft sie längst zählte. Die Spitze, die
+  geht, hat an all dem gearbeitet — also legt diese Prüfung alles an.
+*/
+describe('Eine Person, die an Belegen gearbeitet hat', () => {
+  let sie: Konto;
+  let projekt: string;
+  let artikel: string;
+  let feld: string;
+
+  beforeAll(async () => {
+    sie = await konto(BETRIEB, 'Buchhaltung', 'lobeleg');
+    const { data: person } = await admin.from('users').select('name').eq('id', sie.uid).single();
+    const name = (person as { name: string }).name;
+    const am = '2099-02-02T10:00:00Z';
+    projekt = await einfuegen('projects', {
+      company_id: BETRIEB, project_number: 'B-LO-S12', customer_name: 'Belegkunde', status: 'Aktiv',
+    });
+    const schein = await einfuegen('work_sheets', {
+      id: randomUUID(), company_id: BETRIEB, project_number: 'B-LO-S12', datum: '2099-02-02', customer_name: 'Belegkunde',
+      status: 'Entwurf', abrechnung: 'Regie', erstellt_von_uid: sie.uid, erstellt_von_name: name,
+    });
+    await einfuegen('work_sheet_hours', {
+      company_id: BETRIEB, work_sheet_id: schein, position: 1, datum: '2099-02-02', mitarbeiter: name, minuten: 60,
+    });
+    const u = { name: 'U', bild: 'data:image/png;base64,AAA', geraetZeit: 1776000000000 };
+    const fertig = await admin.from('work_sheets').update({
+      status: 'Unterschrieben', unterschrieben_am: am, unterschrift_monteur: u, unterschrift_kunde: u,
+    }).eq('id', schein);
+    if (fertig.error) throw new Error(fertig.error.message);
+    const re = await einfuegen('invoices', rechnung({ customer_name: 'Belegkunde', invoice_number: 'LO-S12' }));
+    await einfuegen('mahnungen', {
+      company_id: BETRIEB, invoice_id: re, stufe: 1, datum: '2099-03-05', frist: '2099-03-19', spesen: 0,
+      inhalt: {}, gemahnt_von: sie.uid, gemahnt_von_name: name,
+    });
+    await einfuegen('quotes', {
+      company_id: BETRIEB, quote_number: 'AN-S12', customer_name: 'Belegkunde', quote_date: '2099-02-02',
+      valid_until: '2099-03-02', status: 'Entwurf', vat_rate: 20, subtotal_netto: 100, total_netto: 100,
+      total_vat: 20, total_brutto: 120, verworfen_am: am, verworfen_von_uid: sie.uid, verworfen_von_name: name,
+    });
+    await einfuegen('auftragseingaenge', {
+      company_id: BETRIEB, nummer: 'EG-S12', quelle: 'telefon', neukunde_name: 'Belegkunde', anliegen: 'Tropft',
+      eingegangen_am: am, created_at: am, erfasst_von_uid: sie.uid, erfasst_von_name: name,
+    });
+    await einfuegen('krankmeldungen', {
+      company_id: BETRIEB, user_id: kollege.uid, user_name: 'K', von: '2099-05-01', bis: '2099-05-02',
+      gemeldet_von_uid: sie.uid,
+    });
+    await einfuegen('project_documents', {
+      company_id: BETRIEB, project_id: projekt, pfad: `baustellen/${BETRIEB}/${projekt}/plan.pdf`, dateiname: 'plan.pdf',
+      mime: 'application/pdf', bytes: 10, hochgeladen_von: sie.uid, hochgeladen_von_name: name,
+    });
+    const lieferant = await einfuegen('suppliers', { company_id: BETRIEB, name: 'Großhandel LO' });
+    artikel = await einfuegen('lieferantenartikel', {
+      company_id: BETRIEB, supplier_id: lieferant, lieferanten_nr: 'S12', bezeichnung: 'Rohr',
+      bestaetigt_von_uid: sie.uid, bestaetigt_von_name: name, bestaetigt_am: am,
+    });
+    feld = await einfuegen('zeitfeld_definitionen', {
+      company_id: BETRIEB, name: 'S12', typ: 'text', geaendert_von_uid: sie.uid, geaendert_von_name: name,
+    });
+    await admin.from('users').update({ active: false }).eq('id', sie.uid);
+  }, 120_000);
+
+  const namen = async () => {
+    const [d, a, f] = await Promise.all([
+      admin.from('project_documents').select('hochgeladen_von, hochgeladen_von_name').eq('project_id', projekt).single(),
+      admin.from('lieferantenartikel').select('bestaetigt_von_uid, bestaetigt_von_name, bezeichnung').eq('id', artikel).single(),
+      admin.from('zeitfeld_definitionen').select('geaendert_von_uid, geaendert_von_name, name').eq('id', feld).single(),
+    ]);
+    return { d: d.data, a: a.data, f: f.data };
+  };
+
+  it('der Probelauf nennt die Belege mit Frist und die Vermerke mit Grund — und fasst nichts an', async () => {
+    const vorher = await namen();
+    const { b, fehler } = await loeschen(chef, 'mitarbeiter', sie.uid);
+    expect(fehler).toBeNull();
+    expect(b!.sofort).toMatchObject({ plaene_hochgeladen: 1, lieferantenartikel_zugeordnet: 1, zeitfeld_definitionen: 1 });
+    const bao = expect.stringContaining('§ 132 BAO');
+    for (const was of ['Handwerksscheine mit Unterschrift', 'Stunden auf Handwerksscheinen (nach dem Namen)',
+      'Mahnungen', 'Angebote und Annahme-Links', 'Auftragseingänge']) {
+      expect(b!.aufbewahren).toContainEqual({ was, anzahl: 1, bis: '2106-12-31', grund: bao });
+    }
+    expect(b!.aufbewahren).toContainEqual({
+      was: 'Vermerke als Bearbeiter an anderen Einträgen', anzahl: 1, bis: null,
+      grund: expect.stringContaining('gehört zum Eintrag'),
+    });
+    expect(await namen()).toEqual(vorher);
+  });
+
+  // Ein Entwurf ist kein Beleg: vorher stand er als „mit Unterschrift“ samt Frist nach § 132 BAO im Bericht.
+  it('Entwürfe zählen nicht als unterschrieben, sondern stehen für sich — ohne Frist', async () => {
+    const id = crypto.randomUUID();
+    const neu = await admin.from('work_sheets').insert({
+      id, company_id: BETRIEB, project_number: 'S12-E', customer_name: 'Entwurf', datum: '2026-12-01',
+      status: 'Entwurf', abrechnung: 'Regie', erstellt_von_uid: sie.uid, erstellt_von_name: 'x',
+    });
+    expect(neu.error).toBeNull();
+    const { b, fehler } = await loeschen(chef, 'mitarbeiter', sie.uid);
+    expect(fehler).toBeNull();
+    expect(b!.aufbewahren).toContainEqual({
+      was: 'Entwürfe und verworfene Handwerksscheine', anzahl: 1, bis: null, grund: expect.stringContaining('ohne Unterschrift'),
+    });
+    expect(b!.aufbewahren).toContainEqual(expect.objectContaining({ was: 'Handwerksscheine mit Unterschrift', anzahl: 1 }));
+    expect((await admin.from('work_sheets').delete().eq('id', id)).error).toBeNull();
+  });
+
+  it('das Löschen nimmt ihren Namen von Plan, Zuordnung und Zeitfeld — die Einträge bleiben', async () => {
+    const { b, fehler } = await loeschen(chef, 'mitarbeiter', sie.uid, false);
+    expect(fehler).toBeNull();
+    expect(b!.geloescht).toBe(true);
+    expect(await namen()).toEqual({
+      d: { hochgeladen_von: null, hochgeladen_von_name: null },
+      a: { bestaetigt_von_uid: null, bestaetigt_von_name: null, bezeichnung: 'Rohr' },
+      f: { geaendert_von_uid: null, geaendert_von_name: null, name: 'S12' },
+    });
+    // Belege tragen ihn weiter: das ist die Aussage des Berichts.
+    expect(await zaehle('work_sheets', 'erstellt_von_uid', sie.uid)).toBe(1);
+    expect(await zaehle('mahnungen', 'gemahnt_von', sie.uid)).toBe(1);
+  });
+});
+
+/*
+  DIE ZUORDNUNG. Jeder Schlüssel der Datenauskunft steht hier mit seinem
+  Schicksal. Kommt in der Auskunft einer dazu, ist diese Prüfung rot, bis
+  jemand entschieden hat, was beim Löschen mit ihm geschieht — genau das ist
+  bei Scheinen und Mahnungen unterblieben.
+    sofort: Schlüssel in `sofort` · auf: Zeile in „aufbewahrt“ · bleibt: Grund
+*/
+type Schicksal = { sofort: string } | { auf: string } | { bleibt: string };
+const VERMERK = { auf: 'Vermerke als Bearbeiter an anderen Einträgen' };
+const ZUORDNUNG: Record<string, Schicksal> = {
+  konto: { bleibt: 'steht als Name auf aufbewahrten Einträgen; der Hinweis des Berichts sagt es' },
+  anmeldung: { bleibt: 'gehört zum deaktivierten Konto; zweiter Faktor und Codes gehen sofort' },
+  zeitkonto_anfang: { bleibt: 'Anfangsstand des Zeitkontos, Teil der aufbewahrten Arbeitszeit' },
+  einstellungen: { sofort: 'einstellungen' },
+  startseite: { sofort: 'startseite' },
+  zeitbuchungen: { auf: 'Zeitbuchungen' },
+  zeit_korrekturantraege: { auf: 'Korrekturanträge zu Arbeitszeiten' },
+  zeit_sitzungen: { auf: 'Zeitsitzungen mit Verlauf' },
+  zeit_monatsabschluesse: { bleibt: 'der Stand des Monats bleibt, ihr Name daran geht („Gelöschtes Konto“)' },
+  zeitbuchungen_verlauf: { auf: 'Änderungsprotokoll der Zeitbuchungen' },
+  zeitbuchungen_freie_angaben: { auf: 'Freie Angaben der Zeitbuchungen' },
+  stammdaten_verlauf: { auf: 'Änderungsjournal der Stammdaten' },
+  urlaube_und_zeitausgleich: { auf: 'Urlaube und Zeitausgleich' },
+  krankmeldungen: { auf: 'Krankmeldungen' },
+  sonderurlaub_und_freistellungen: { auf: 'Sonderurlaub und Freistellungen' },
+  urlaubsanspruch_anpassungen: { auf: 'Anpassungen des Urlaubsanspruchs' },
+  monatsbilanzen: { auf: 'Monatsbilanzen' },
+  einsaetze: { sofort: 'einsaetze' },
+  fahrzeuge_als_standardfahrer: { sofort: 'standardfahrer' },
+  ruestlisten: { sofort: 'ruestlisten' },
+  baustellen: { sofort: 'baustellen' },
+  materialanforderungen: { auf: 'Materialanforderungen' },
+  scheine_erstellt: { auf: 'Handwerksscheine mit Unterschrift' },
+  stunden_auf_scheinen: { auf: 'Stunden auf Handwerksscheinen (nach dem Namen)' },
+  leistungsnachweise: { auf: 'Leistungsnachweise auf Rechnungen' },
+  fehlerprotokoll: { sofort: 'fehlerprotokoll' },
+  zweiter_faktor_ruecksetzungen: { sofort: 'zwei_faktor_ruecksetzungen' },
+  passwort_anfragen: { sofort: 'passwort_anfragen' },
+  kontoumstellungen: { sofort: 'kontoumstellungen' },
+  kalenderabo: { bleibt: 'endet schon mit dem Deaktivieren, ohne das niemand gelöscht wird' },
+  termine: { sofort: 'termine' },
+  geburtsdatum: { sofort: 'geburtsdatum' },
+  nachrichten: { sofort: 'nachrichten' },
+  nachricht_reaktionen: { sofort: 'nachricht_reaktionen' },
+  nachrichten_meldungen: { auf: 'Gemeldete Nachrichten' },
+  begruendungen_arbeitszeit: { auf: 'Begründungen zu Arbeitszeitgrenzen' },
+  scheine_nicht_angekommen: { sofort: 'scheine_nicht_angekommen' },
+  zeitkonto_monatsstaende: { bleibt: 'gerechnete Zwischenstände, gehen beim Löschen mit; keine eigene Angabe' },
+  // Als Bearbeiter an Einträgen anderer
+  urlaube_entschieden: VERMERK,
+  krankmeldungen_eingetragen: VERMERK,
+  zeitbuchungen_bearbeitet: VERMERK,
+  zeitbuchungen_angelegt: VERMERK,
+  zeitbuchungen_verlauf_fuer_andere: VERMERK,
+  zeitfeld_fassungen_veroeffentlicht: VERMERK,
+  zeitfeld_definitionen_geaendert: { sofort: 'zeitfeld_definitionen' },
+  aenderungsjournal_eintraege: VERMERK,
+  kontoauszug_verbucht: { sofort: 'bank_buchungen' },
+  belege_per_mail: { sofort: 'beleg_versand' },
+  zahlungen_erfasst: VERMERK,
+  angebote_verworfen: { auf: 'Angebote und Annahme-Links' },
+  auftragseingaenge_erfasst: { auf: 'Auftragseingänge' },
+  auftragseingaenge_bearbeitet: { auf: 'Auftragseingänge' },
+  annahme_links_erzeugt: { auf: 'Angebote und Annahme-Links' },
+  annahme_links_widerrufen: { auf: 'Angebote und Annahme-Links' },
+  anforderungen_fuer_andere_erfasst: VERMERK,
+  abholbereit_trotz_fehlbestand: VERMERK,
+  mahnungen_ausgestellt: { auf: 'Mahnungen' },
+  betriebsurlaube_angelegt: VERMERK,
+  einkaufsposten_angelegt: VERMERK,
+  plaene_hochgeladen: { sofort: 'plaene_hochgeladen' },
+  kataloge_eingespielt: VERMERK,
+  lieferantenartikel_zugeordnet: { sofort: 'lieferantenartikel_zugeordnet' },
+  supportfreigaben: VERMERK,
+  befehle_ausgefuehrt: VERMERK,
+  lagerbewegungen_erfasst: { auf: 'Bewegungsprotokoll des Lagers' },
+  inventur_gezaehlt: { auf: 'Inventurprotokolle' },
+  inventuren_angelegt_oder_gebucht: { auf: 'Inventurprotokolle' },
+  zweite_faktoren_zurueckgesetzt: { sofort: 'zwei_faktor_ruecksetzungen' },
+  passwort_anfragen_erledigt: { sofort: 'passwort_anfragen' },
+  konten_umgestellt: { sofort: 'kontoumstellungen' },
+  uids_geprueft: VERMERK,
+  uid_versuche: { sofort: 'uid_versuche' },
+  freistellungen_entschieden: VERMERK,
+  urlaubsansprueche_angepasst: VERMERK,
+  termine_angelegt: VERMERK,
+  arbeitszeit_begruendet: VERMERK,
+};
+
+describe('Auskunft und Löschbericht kennen dieselben Daten', () => {
+  it('jeder Schlüssel der Auskunft hat ein Schicksal, und keiner zu viel', async () => {
+    const { data, error } = await chef.client.rpc('person_auskunft', { p_art: 'mitarbeiter', p_id: kollege.uid });
+    expect(error).toBeNull();
+    const a = data as { daten: Record<string, unknown>; als_bearbeiter: Record<string, unknown> };
+    expect([...Object.keys(a.daten), ...Object.keys(a.als_bearbeiter)].sort()).toEqual(Object.keys(ZUORDNUNG).sort());
+  });
+
+  it('was die Zuordnung verspricht, steht in der Funktion', async () => {
+    const db = new Client({ connectionString: VERBINDUNG });
+    await db.connect();
+    const { rows } = await db.query(`select pg_get_functiondef('public.person_loeschen(text,uuid,boolean)'::regprocedure) as def`);
+    await db.end();
+    const def = (rows[0] as { def: string }).def;
+    const { b } = await loeschen(chef, 'mitarbeiter', monteur.uid);
+    const fehlt = Object.entries(ZUORDNUNG).filter(([, s]) => (
+      'sofort' in s ? !(s.sofort in b!.sofort) : 'auf' in s ? !def.includes(`'was', '${s.auf}'`) && !def.includes(`'was','${s.auf}'`) : !s.bleibt
+    )).map(([k]) => k);
+    expect(fehlt).toEqual([]);
   });
 });
 

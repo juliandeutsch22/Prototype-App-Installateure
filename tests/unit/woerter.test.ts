@@ -333,7 +333,7 @@ const anKunden = (datei: string) => AN_DEN_KUNDEN.some((p) => datei.startsWith(p
 const SIE_HEUTE: Record<string, number> = {};
 const SIE_BLEIBT: Bleibt = {
   'src/features/orders/einkauf.ts': [1, 'die Mail an den Großhändler — wie jede Mail mit „Sie“'],
-  'src/features/recht/auskunftDatei.ts': [3, '„Ihr Name an …“ meint die Person, deren Daten gelöscht werden, nicht den Leser'],
+  'src/features/recht/auskunftDatei.ts': [6, '„Ihr Name an …“ meint die Person, deren Daten gelöscht werden, nicht den Leser'],
 };
 
 describe('Anrede (D3-T22, E-D)', () => {

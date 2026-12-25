@@ -37,7 +37,9 @@ export type MeldungsArt =
   | 'notifyZeiterfassung'
   | 'notifyNachrichten'
   | 'notifyEinsaetze'
-  | 'notifyNotfall';
+  | 'notifyNotfall'
+  /** Ohne Schalter: dass jemand von außen in den Betrieb sieht, soll niemand abwählen (S-4). */
+  | 'immer';
 
 /**
  * Eine Postgres-Zeile als `OrderDoc`.
@@ -125,7 +127,7 @@ export function willMeldung(
   art: MeldungsArt,
 ): boolean {
   if (!prefs) return false; // kein Dokument -> auch kein registriertes Gerät
-  return prefs[art] !== false;
+  return art === 'immer' || prefs[art] !== false;
 }
 
 /**
@@ -733,5 +735,28 @@ export function textNotfall(e: NotfallEreignis): Meldung {
     body: e.ort ? `${e.nummer} · ${e.ort}` : e.nummer,
     link: '/eingaenge',
     tag: `notfall-${e.nummer}`,
+  };
+}
+
+/** Ein geöffneter Notzugang — was `push_notzugang` liefert. */
+export interface NotzugangEreignis {
+  freigabe: string;
+  bis: string;
+  empfaenger: string[];
+}
+
+/**
+ * DER SUPPORT HAT EINEN NOTZUGANG GEÖFFNET (S-4). Ohne den Grund (E-F17): er
+ * ist Freitext und stünde am Sperrbildschirm; in der App steht er.
+ */
+export function textNotzugang(e: NotzugangEreignis): Meldung {
+  const bis = new Date(e.bis).toLocaleString('de-AT', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Vienna',
+  });
+  return {
+    title: 'Senklot-Support: Notzugang geöffnet',
+    body: `Der Support kann bis ${bis} in deinem Betrieb mitlesen.`,
+    link: '/settings/support',
+    tag: `notzugang-${e.freigabe}`,
   };
 }

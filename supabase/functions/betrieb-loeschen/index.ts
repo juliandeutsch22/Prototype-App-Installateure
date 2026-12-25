@@ -18,7 +18,9 @@
  *      Deaktivieren gesperrt und haben keine Ansprüche mehr.
  *
  * Bricht etwas mittendrin ab, lässt sich derselbe Aufruf wiederholen: Schritt
- * 1 findet dann weniger, Schritt 2 läuft erst, wenn der Speicher leer ist.
+ * 1 findet dann weniger, Schritt 2 läuft erst, wenn der Speicher leer ist. Und
+ * bleiben nach Schritt 2 Anmeldekonten übrig, setzt er bei ihnen fort: ihre
+ * Kennungen stehen beim gelöschten Betrieb, bis jedes weg ist (S-3).
  *
  * Die Sicherung ausser Haus löscht diese Function bewusst NICHT — ihr
  * Schlüssel darf nur anlegen. Dort läuft eine Ablaufregel des Speichers ab
@@ -111,7 +113,9 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
     p_admin: aufrufer, p_kennung: kennung, p_bestaetigung: bestaetigung, p_grund: grund,
   });
   if (!pruefung.ok) return fehler(pruefung.grund || 'Abgewiesen.', statusZu(pruefung.code));
-  const plan = pruefung.daten as { dateien: Array<{ eimer: string; pfad: string }>; konten: string[] };
+  const plan = pruefung.daten as {
+    dateien: Array<{ eimer: string; pfad: string }>; konten: string[]; geloescht?: boolean;
+  };
 
   let dateien = 0;
   try {
@@ -123,9 +127,12 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
     );
   }
 
-  const ausfuehrung = await rpc('betrieb_loeschen_ausfuehren', {
-    p_admin: aufrufer, p_kennung: kennung, p_bestaetigung: bestaetigung, p_grund: grund,
-  });
+  // Schon gelöscht, nur Konten offen: Zeilen gibt es keine mehr.
+  const ausfuehrung = plan.geloescht
+    ? { ok: true, daten: { zeilen: 0, konten: plan.konten }, grund: '', code: '' }
+    : await rpc('betrieb_loeschen_ausfuehren', {
+      p_admin: aufrufer, p_kennung: kennung, p_bestaetigung: bestaetigung, p_grund: grund,
+    });
   if (!ausfuehrung.ok) {
     return fehler(
       `Die Dateien sind gelöscht, die Zeilen nicht: ${ausfuehrung.grund || 'abgewiesen'}. Derselbe Aufruf lässt sich wiederholen.`,
@@ -138,8 +145,10 @@ Deno.serve(mitCors(async (req: Request): Promise<Response> => {
   const offen: string[] = [];
   for (const uid of ergebnis.konten ?? []) {
     const r = await fetch(`${URL_BASIS}/auth/v1/admin/users/${uid}`, { method: 'DELETE', headers: alsDienst });
-    if (!r.ok && r.status !== 404) offen.push(uid);
     await r.body?.cancel();
+    if (!r.ok && r.status !== 404) offen.push(uid);
+    // Scheitert der Vermerk, ist das Konto trotzdem weg: der nächste Lauf bekommt 404 und holt ihn nach.
+    else await rpc('betrieb_konto_entfernt', { p_admin: aufrufer, p_kennung: kennung, p_uid: uid });
   }
 
   return antwort({

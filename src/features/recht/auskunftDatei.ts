@@ -59,6 +59,11 @@ export const SOFORT_GELOESCHT: Record<string, string> = {
   liegenschaft_beteiligungen: 'Beteiligungen an Liegenschaften',
   // K-6: der Fall im Klärfach bleibt (Beleg des Betriebs), nur ohne den Namen dessen, der ihn meldete.
   scheine_nicht_angekommen: 'Ihr Name an gemeldeten, nicht angekommenen Handwerksscheinen',
+  // S-12: der Plan, die Zuordnung und das Zeitfeld bleiben, nur ohne den Namen.
+  plaene_hochgeladen: 'Ihr Name an hochgeladenen Plänen',
+  lieferantenartikel_zugeordnet: 'Ihr Name an zugeordneten Lieferantenartikeln',
+  zeitfeld_definitionen: 'Ihr Name an eigenen Zeitfeldern des Betriebs',
+  uid_versuche: 'Zähler ihrer UID-Prüfungen',
 };
 
 /*
