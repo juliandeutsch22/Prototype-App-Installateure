@@ -25,6 +25,7 @@
 @import './styles/lot-nachrichten.css';
 @import './styles/lot-timer.css';
 @import './styles/lot-bewegung.css';
+@import './styles/lot-druckpunkt.css';
 
 @tailwind base;
 @tailwind components;
@@ -834,10 +835,10 @@ textarea {
 
 /*
  * Ein Wert oder Block, dessen Daten eben eingetroffen sind
- * (`components/Wert.tsx`): 160 ms nur über die Deckkraft, ohne Bewegung.
+ * (`components/Wert.tsx`): nur über die Deckkraft, ohne Bewegung.
  */
 .wert-erscheint {
-  animation: platzhalter-erscheinen 160ms ease-out both;
+  animation: platzhalter-erscheinen var(--motion-state) var(--ease-response) both;
 }
 
 /*

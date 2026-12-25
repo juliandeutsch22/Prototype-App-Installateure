@@ -24,18 +24,32 @@ import { TAKT_SELEKTOR } from './takt';
  *    die ganze Zeit bedienbar, und nichts wartet auf ihr Ende.
  */
 
-/** Die Stufen der Linie (`lot-feinschliff.css`) — in Millisekunden für die Web Animations API. */
+/**
+ * Die Stufen der Linie (`lot-feinschliff.css`) — in Millisekunden für die Web
+ * Animations API. Beide Sätze sind gleich (`bewegungStufen.test.ts`).
+ *
+ * WARUM NICHT KÜRZER (25.12.2026): bis dahin galten 160 ms für einen Zustand
+ * und 220 ms für ein Blatt, mit einer Kurve, die im ERSTEN Bild 42 % des Wegs
+ * sprang. Im Stromsparmodus zeichnet das iPhone 30 Bilder je Sekunde — von
+ * 160 ms blieben zwei sichtbare Schritte (69 %, 93 %), und das ist ein Sprung,
+ * keine Bewegung. Mit diesen Stufen und der Feder unten ist auch bei 30
+ * Bildern kein Schritt größer als rund ein Drittel des Wegs.
+ */
 export const DAUER = {
   druck: 100,
-  zustand: 160,
-  bestaetigt: 180,
-  fenster: 220,
-  weg: 140,
-  meldung: 240,
+  zustand: 240,
+  bestaetigt: 260,
+  fenster: 340,
+  weg: 200,
+  meldung: 300,
 } as const;
 
-/** `--ease-response`: schnell los, weich ans Ziel, ohne Überschwingen. */
-export const EASE = 'cubic-bezier(.22, 1, .36, 1)';
+/**
+ * `--ease-response`: eine Feder ohne Überschwingen (kritisch gedämpft, wie sie
+ * iOS für Segmente, Blätter und Seiten nimmt), als Kurve angenähert: sie
+ * nimmt weich Fahrt auf, statt loszuspringen, und setzt sanft auf.
+ */
+export const EASE = 'cubic-bezier(.26, .3, .16, 1)';
 
 export function bewegungReduziert(): boolean {
   return typeof window === 'undefined' || typeof window.matchMedia !== 'function'
@@ -48,14 +62,60 @@ export function kannBewegen(el: Element | null | undefined): el is HTMLElement {
   return !!el && typeof (el as HTMLElement).animate === 'function' && !bewegungReduziert();
 }
 
+/**
+ * DIE UHR LÄUFT AB DEM ERSTEN GEZEICHNETEN BILD (25.12.2026).
+ *
+ * Safari zählt eine Bewegung ab dem Augenblick, in dem sie angelegt wird —
+ * nicht ab dem, in dem man sie sieht. Angelegt wird sie aber genau dann, wenn
+ * React die neue Seite, die Liste oder das Blatt eben erst eingesetzt hat, und
+ * der Aufbau dieses Bilds kostet am Telefon oft länger als die Bewegung
+ * selbst: gemessen in WebKit war beim ersten Bild nach dem Wechsel eines
+ * Reiters schon alles vorbei (`bewegungen.spec.ts`, „ab dem ersten Bild“).
+ * Die Bewegung stand im Code und lief nicht.
+ *
+ * Darum steht sie still an ihrem Anfang, bis das erste Bild gezeichnet ist.
+ * Die Uhr daneben ist nur ein Netz: ein Fenster im Hintergrund zeichnet
+ * nichts, und kein Inhalt darf an seinem unsichtbaren Anfang hängen bleiben.
+ */
+export function abErstemBild(a: Animation | null | undefined): void {
+  if (typeof a?.pause !== 'function' || typeof requestAnimationFrame !== 'function') return;
+  a.pause();
+  const los = () => { if (a.playState === 'paused') a.play(); };
+  requestAnimationFrame(() => requestAnimationFrame(los));
+  setTimeout(los, 500);
+}
+
 /** Eine Bewegung abspielen — oder nichts tun, wo sie nicht laufen darf. */
 export function bewegen(
   el: Element | null | undefined,
   bilder: Keyframe[] | PropertyIndexedKeyframes,
-  optionen: KeyframeAnimationOptions,
+  optionen: KeyframeAnimationOptions = {},
 ): Animation | null {
   if (!kannBewegen(el)) return null;
-  return el.animate(bilder, { easing: EASE, ...optionen });
+  const a = el.animate(bilder, { duration: DAUER.zustand, easing: EASE, ...optionen });
+  abErstemBild(a);
+  return a;
+}
+
+/**
+ * Ein stummes Abbild von etwas, das gerade ging: nicht bedienbar, für die
+ * Vorlesehilfe nicht da, ohne Kennungen und Rollen — nichts findet es doppelt.
+ */
+export function geistVon(el: HTMLElement): HTMLElement {
+  const g = el.cloneNode(true) as HTMLElement;
+  for (const x of [g, ...g.querySelectorAll('[id], [role], [aria-modal], [aria-live], [autofocus]')]) {
+    for (const n of ['id', 'role', 'aria-modal', 'aria-live', 'autofocus']) x.removeAttribute(n);
+  }
+  g.setAttribute('data-geist', '');
+  g.setAttribute('aria-hidden', 'true');
+  g.setAttribute('inert', '');
+  g.style.pointerEvents = 'none';
+  return g;
+}
+
+/** Wo eine Bewegung endet: das Blatt, das Fenster — sonst die Inhaltsspalte. */
+export function grenzeVon(el: Element): Element | null {
+  return el.closest('.karte, [role="dialog"], .blatt-inhalt, .fenster-inhalt, .inhalt');
 }
 
 /** Liegt das Element auf dem Takt — ist es ein Blatt oder trägt eines? Dann wird es nicht verschoben (Regel 2). */
@@ -97,9 +157,9 @@ export function lagen(els: HTMLElement[]): Map<HTMLElement, number> {
  */
 export function nachruecken(vorher: Map<HTMLElement, number>, dauer: number = DAUER.zustand): void {
   for (const [el, alt] of vorher) {
-    if (!el.isConnected || !kannBewegen(el)) continue;
+    if (!el.isConnected) continue;
     const d = alt - el.getBoundingClientRect().top;
     if (Math.abs(d) < 0.5) continue;
-    el.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: dauer, easing: EASE });
+    bewegen(el, [{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: dauer });
   }
 }

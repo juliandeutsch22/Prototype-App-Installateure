@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { DAUER, EASE, kannBewegen } from './bewegung';
+import { DAUER, bewegen, kannBewegen } from './bewegung';
 
 /**
  * DER ARBEITSTAG WECHSELT WEICH (Plan 15.11.2026, B7).
  *
  * Start, Pause, Weiter und Stopp tauschen Fläche, Uhr und Knöpfe. Die
- * Fläche ging schon weich über (`background-color`, 160 ms), Schrift und
+ * Fläche ging schon weich über (`background-color`), Schrift und
  * Knöpfe aber sprangen sofort: gemessen standen beim Start rund 20 ms helle
  * Schrift auf noch heller Fläche, danach Grau auf Grau. Jetzt blendet der
  * Inhalt in derselben Zeit ein, in der die Fläche dunkel wird, und die
@@ -26,10 +26,10 @@ export function useZustandswechsel(ref: RefObject<HTMLElement>, stand: string, k
     const neu = new Set(el.querySelectorAll(knoepfe));
     for (const k of el.children) {
       if (neu.has(k)) continue;
-      k.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DAUER.zustand, easing: EASE });
+      bewegen(k, [{ opacity: 0 }, { opacity: 1 }]);
     }
     for (const k of neu) {
-      k.animate([{ opacity: 0, transform: 'scale(0.88)' }, { opacity: 1, transform: 'none' }], { duration: DAUER.bestaetigt, easing: EASE });
+      bewegen(k, [{ opacity: 0, transform: 'scale(0.88)' }, { opacity: 1, transform: 'none' }], { duration: DAUER.bestaetigt });
     }
   }, [ref, stand, knoepfe]);
 }

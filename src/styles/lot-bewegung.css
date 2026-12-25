@@ -50,12 +50,16 @@
     liegt; rollt sie seitlich, rollt er mit. Alter und neuer Reiter zeigen
     so lange keine eigene Kante — es gibt genau einen Strich, und der fährt.
   */
-  .reiterleiste, .segment, .akten-bereiche, [role="tablist"] { position: relative; }
-  [data-unterlinie-weg] { border-bottom-color: transparent !important; transition: none !important; }
+  .reiterleiste, .segment, .tagwahl, .akten-bereiche, [role="tablist"] { position: relative; }
+  /* Nur die Kante wechselt hart (der Strich deckt sie); das Wort färbt sich weich um, während er fährt. */
+  [data-unterlinie-weg] { border-bottom-color: transparent !important; transition-property: color, opacity !important; }
   /* Im Segment gleitet statt des Strichs die Fläche der Auswahl; sie liegt unter den Wörtern. */
   .segment > .segment-gleiter { inset: auto; z-index: 0; pointer-events: none; transform-origin: left; }
   .segment:has(> .segment-gleiter) > button { z-index: 1; }
   .segment > [data-unterlinie-weg]::before { visibility: hidden; }
+  /* Die Tage im Wochenplan (Handy) sind Felder ohne Luft: hier gleitet die ganze Fläche samt ihrem Strich, die Felder sind so lange durchsichtig. */
+  .tagwahl > .tagwahl-gleiter { position: absolute; z-index: 0; pointer-events: none; transform-origin: left; background: var(--auswahl); box-shadow: inset 0 -2px 0 var(--petrol); }
+  .tagwahl:has(> .tagwahl-gleiter) > button { z-index: 1; background: none; box-shadow: none; }
 
   /*
     E95 — DIE AUSWAHLFLÄCHE DER UNTEREN LEISTE GLEITET (`lib/untenGleiten.ts`).
@@ -124,8 +128,8 @@
       transform: translateY(120%);
       opacity: 0;
       visibility: hidden;
-      /* Lesezeit 1,2 s, dann der Weg (220 ms); unsichtbar erst danach (1,42 s). */
-      transition: transform var(--motion-overlay) var(--ease-response) 1.2s, opacity var(--motion-overlay) var(--ease-response) 1.2s, visibility 0s linear 1.42s;
+      /* Lesezeit 1,2 s, dann der Weg (340 ms); unsichtbar erst danach (1,54 s). */
+      transition: transform var(--motion-overlay) var(--ease-response) 1.2s, opacity var(--motion-overlay) var(--ease-response) 1.2s, visibility 0s linear 1.54s;
     }
   }
 }

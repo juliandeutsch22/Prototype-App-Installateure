@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState } from 'react';
+import { DAUER } from './bewegung';
 
 /** Ein schließendes Overlay behält Sperre und Fokus bis zum letzten Bild.
  * Ein erneutes Öffnen bricht den Abbau ab. Ohne Animation/bei Reduce sofort. */
@@ -16,7 +17,7 @@ export function useOverlayAnwesenheit(offen: boolean) {
       return;
     }
     const fertig = () => setVorhanden(false);
-    const uhr = setTimeout(fertig, 140);
+    const uhr = setTimeout(fertig, DAUER.weg);
     const weniger = () => { if (frage.matches) fertig(); };
     frage.addEventListener?.('change', weniger);
     return () => {

@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { DAUER } from '@/lib/bewegung';
 import BottomSheet from '@/components/BottomSheet';
 import { offeneSperren } from '@/components/hintergrundSperre';
 
@@ -25,7 +26,7 @@ it('erneutes Öffnen während des Schließens bricht den Abbau ab; Fokus/Sperre 
   act(() => vi.advanceTimersByTime(200));
   expect(screen.getByRole('dialog')).toBeInTheDocument(); expect(offeneSperren()).toBe(1);
   rerender(<BottomSheet open={false} onClose={vi.fn()} label="Unterbrechbar">Inhalt</BottomSheet>);
-  act(() => vi.advanceTimersByTime(141));
+  act(() => vi.advanceTimersByTime(DAUER.weg + 1));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); expect(offeneSperren()).toBe(0);
 });
 it('Reduce schließt unmittelbar und räumt die Hintergrundsperre auf', () => {
