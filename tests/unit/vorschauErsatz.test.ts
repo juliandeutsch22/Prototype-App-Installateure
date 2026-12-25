@@ -157,6 +157,17 @@ describe('Erzeugte Ersatzmodule der Vorschau', () => {
     expect(modul('vacations')).not.toContain('export const mitGebuchtenTeilen = NOOP');
   });
 
+  it('Mahnkosten, Rückgaben, ältere Nummern und Übergaben haben ihre Form (als NOOP stürzte das Rechnungsfenster ab)', () => {
+    for (const m of ['invoices', 'pg/invoices']) for (const f of ['mahnkostenOffen', 'rueckgabenNachRechnung', 'rechnungsnummernVorZeitraum'])
+      expect(modul(m), `${m}: ${f}`).toContain(`export const ${f} = () => A([]);`);
+    for (const m of ['exportUebergaben', 'pg/exportUebergaben']) {
+      expect(modul(m)).toContain('export const exportStandLaden = () => A({ uebergaben: [], nachtraege: [] });');
+      expect(modul(m)).toContain('export const zahlungsstapelMitTag = () => A(null);');
+      // Bleibt gleich: Schreibendes ist NOOP.
+      expect(modul(m)).toContain('export const exportUebergeben = NOOP;');
+    }
+  });
+
   it('jeder Aufruf wird gezählt — für die Leistungsprüfung (L11)', () => {
     expect(modul('customers')).toContain("const A = <T,>(v: T) => (ZAEHLEN('abfrage'), Promise.resolve(v));");
     expect(modul('customers')).toContain("ZAEHLEN('abo');");
