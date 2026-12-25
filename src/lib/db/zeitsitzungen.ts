@@ -1,8 +1,8 @@
-import { timerStandKey, timerStandLesen, timerStandMerken, timerEntwurfMerken, timerEntwuerfeLesen, timerEntwurfEntfernen, type TimerEntwurf } from '@/lib/zeitsitzungSpeicher';
+import { timerStandKey, timerStandLesen, timerStandMerken, timerEntwurfMerken, timerEntwuerfeLesen, timerEntwurfEntfernen, timerSchrittMerken, timerSchrittEntfernen, timerSchritteLesen, type TimerEntwurf } from '@/lib/zeitsitzungSpeicher';
 import { istNetzfehler } from '@/lib/sync/netzfehler';
 import { beimNutzerwechsel } from '@/lib/liveSpeicher';
 import { derClient } from './pg/kern';
-import { vorgangOhneEmpfang, wartendeVorgaenge } from './pg/ohneEmpfang';
+import { vorgangOhneEmpfang, vormerken, wartendeVorgaenge } from './pg/ohneEmpfang';
 import { objektAlsZeile } from './pg/felder';
 import { timerFortschreiben, type TimerBefehl, type Zeitsitzung } from '@/lib/zeitsitzung';
 import type { TimeEntry } from '@/types';
@@ -20,7 +20,18 @@ export async function zeitsitzungenLaden(companyId: string, uid: string): Promis
   const nr = (ladeStand.get(key) ?? 0) + 1; ladeStand.set(key, nr);
   const gemerkt = timerStandLesen(companyId, uid);
   const entwuerfe = timerEntwuerfeLesen(companyId, uid);
-  const wartend = await wartendeVorgaenge();
+  let wartend = await wartendeVorgaenge();
+  /*
+    WAS ANGEZEIGT WAR, ABER NICHT MEHR INS FACH KAM (`timerSchrittMerken`),
+    geht jetzt hinein — vor dem Lesen des Servers, sonst stünde der Stand
+    davor da. Kam der Schritt doch an, erkennt ihn die Datenbank an seiner
+    Kennung und zählt ihn nicht doppelt.
+  */
+  const schritte = timerSchritteLesen(companyId, uid);
+  const fehlt = schritte.filter((b) => !wartend.some((v) => (v.daten.parameter as { p_befehl?: string } | undefined)?.p_befehl === b.p_befehl));
+  try { for (const b of fehlt) await vormerken(timerAuftrag(b)); }
+  finally { for (const b of schritte) timerSchrittEntfernen(companyId, uid, b.p_befehl); }
+  if (fehlt.length) wartend = await wartendeVorgaenge();
   const c = derClient();
   let zeilen: Zeitsitzung[] = [];
   let fehler: { message: string } | null = null;
@@ -75,9 +86,13 @@ export async function zeitsitzungenLaden(companyId: string, uid: string): Promis
   if (ladeStand.get(key) === nr) timerMerken(companyId, uid, stand);
   return stand;
 }
-export async function timerSenden(b: TimerBefehl) {
-  return vorgangOhneEmpfang({ art: 'aufruf', tabelle: 'zeitsitzungen', zeile: b.p_id,
-    daten: { funktion: 'zeit_timer_befehl', parameter: b } });
+const timerAuftrag = (b: TimerBefehl) => ({ art: 'aufruf' as const, tabelle: 'zeitsitzungen', zeile: b.p_id,
+  daten: { funktion: 'zeit_timer_befehl', parameter: b } });
+/** Sendet einen Schritt, den die Ansicht schon zeigt — bis zum Ergebnis steht er zusätzlich in `timerSchrittMerken`. */
+export async function timerSenden(b: TimerBefehl, companyId: string, uid: string) {
+  timerSchrittMerken(companyId, uid, b); // Vor dem ersten Warten, also vor dem nächsten Bild.
+  try { return await vorgangOhneEmpfang(timerAuftrag(b)); }
+  finally { timerSchrittEntfernen(companyId, uid, b.p_befehl); }
 }
 /** Ein fehlgeschlagener Nachsendeversuch verliert seine Eingaben nicht mit dem Ausgangsfach. */
 async function abschlussSenden(s: Zeitsitzung, segment: number, art: TimerEntwurf['art'], eintrag?: Partial<TimeEntry>, grund?: string, bis = segment) {
