@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { postenNeuLaden } from '@/app/offenePosten';
-import { canAccess } from '@/app/navigation';
+import { canAccess, zusatzrechte } from '@/app/navigation';
 import {
   eingangAblehnen,
   eingangAendern,
@@ -18,7 +18,7 @@ import { listProjectsByIds } from '@/lib/db/projects';
 import { getQuote } from '@/lib/db/quotes';
 import { getTermin } from '@/lib/db/termine';
 import { listUsers } from '@/lib/db/users';
-import { darfEingangErfassen, darfEingangUmwandeln, darfKundenPflegen, darfTermineSchreiben } from '@/lib/permissions';
+import { darfAngeboteSchreiben, darfEingangErfassen, darfEingangUmwandeln, darfKundenPflegen, darfTermineSchreiben } from '@/lib/permissions';
 import { praefixeVon } from '@/lib/praefixe';
 import { useModul } from '@/lib/useModule';
 import { todayStr } from '@/lib/time';
@@ -219,9 +219,13 @@ export default function EingangView() {
   const buero = darfEingangErfassen(user.role) && !einblick;
   const fuehrung = darfEingangUmwandeln(user.role) && !einblick;
   const offen = e.stand === 'offen';
+  // A-13: ein Angebot legt an, wer Angebote schreibt — die Baustelle bleibt bei der Führung.
+  const angebotWeg = offen && angeboteAn && darfAngeboteSchreiben(user) && !einblick;
   const neuerKunde = !e.customerId && !!e.neukundeName;
   const ohneKunde = !e.customerId && !e.neukundeName;
   const kundePflegen = darfKundenPflegen(user);
+  // Aus den Angaben zum neuen Kunden wird beim Übernehmen ein Kunde — ohne „Kunden pflegen“ wiese die Datenbank ab.
+  const kundeFehlt = neuerKunde && !kundePflegen;
   const zielDa = ziel.zustand === 'bereit' ? ziel.daten : null;
   const zielWeg = e.stand === 'uebernommen' && !e.projectId && !e.quoteId;
   // Wie ein gelöschtes Angebot: aus dem Papierkorb heraus lässt sich der Eingang wieder öffnen (Befund 09.11.2026).
@@ -302,7 +306,7 @@ export default function EingangView() {
 
   // Die Wege aus dem offenen Eingang — nur, was Rolle und Module erlauben.
   const besichtigen = besichtigungMoeglich && !!e.customerId;
-  const wege = (offen && fuehrung) || besichtigen;
+  const wege = (offen && fuehrung) || angebotWeg || besichtigen;
   const ablehnen = () => { setGrund(''); setFrage('ablehnen'); };
 
   const menue: RowMenuItem[] = [];
@@ -331,7 +335,7 @@ export default function EingangView() {
     if (zielDa?.art === 'baustelle' && canAccess(user.role, '/admin-projects', company?.modules)) {
       return <KnopfLink to={`/admin-projects/${zielDa.id}`}>Zur Baustelle</KnopfLink>;
     }
-    if (zielDa?.art === 'angebot' && zielDa.nummer && canAccess(user.role, '/quotes', company?.modules)) {
+    if (zielDa?.art === 'angebot' && zielDa.nummer && canAccess(user.role, '/quotes', company?.modules, zusatzrechte(user, company))) {
       return <KnopfLink to={`/quotes/${zielDa.id}`}>Zum Angebot</KnopfLink>;
     }
     return undefined;
@@ -346,7 +350,7 @@ export default function EingangView() {
         ? <Link to={`/admin-projects/${zielDa.id}`} className="link -my-3 py-3">Baustelle {nr}</Link>
         : <>Baustelle {nr}</>;
     }
-    return zielDa.nummer && canAccess(user.role, '/quotes', company?.modules)
+    return zielDa.nummer && canAccess(user.role, '/quotes', company?.modules, zusatzrechte(user, company))
       ? <Link to={`/quotes/${zielDa.id}`} className="link -my-3 py-3">Angebot {zielDa.nummer}</Link>
       : <>ein Angebot</>;
   })();
@@ -447,8 +451,8 @@ export default function EingangView() {
             <WegInhalt motiv="bau" name="Baustelle anlegen" unter="Der Auftrag ist klar" />
           </button>
         )}
-        {offen && fuehrung && angeboteAn && (
-          <button type="button" className="eingang-weg" disabled={busy} onClick={() => void mitPruefung('angebot')} aria-label="Angebot anlegen" aria-describedby="eingang-weg-beleg">
+        {angebotWeg && (
+          <button type="button" className="eingang-weg" disabled={busy || kundeFehlt} onClick={() => void mitPruefung('angebot')} aria-label="Angebot anlegen" aria-describedby="eingang-weg-beleg">
             <WegInhalt motiv="beleg" name="Angebot anlegen" unter="Zuerst einen Preis nennen" />
           </button>
         )}
@@ -458,6 +462,11 @@ export default function EingangView() {
           </button>
         )}
       </div>
+      {angebotWeg && kundeFehlt && (
+        <p className="text-meta text-ink-muted">
+          Für ein Angebot zuerst unter „Bearbeiten“ einen vorhandenen Kunden wählen.
+        </p>
+      )}
       <p className="eingang-ablehnen">
         Passt nicht zu uns?
         <Button variant="ghost" groesse="klein" disabled={busy} onClick={ablehnen}>Ablehnen</Button>

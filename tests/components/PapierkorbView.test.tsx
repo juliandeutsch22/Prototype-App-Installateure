@@ -104,6 +104,19 @@ describe('Der Papierkorb', () => {
     expect(screen.queryByRole('button', { name: 'Abgelaufene endgültig löschen' })).toBeNull();
   });
 
+  // A-13. GEGENPROBE: ohne die Unterscheidung nach Führung stehen Scheine und „Endgültig löschen“ da — rot.
+  it('mit „Angebote schreiben“: nur die Angebote, wiederherstellen ja, endgültig löschen nein', async () => {
+    const nutzer = userEvent.setup();
+    rolle = 'Verwaltung';
+    zeige();
+    const zeile = (await screen.findByText('Familie Huber')).closest('li')!;
+    expect(screen.queryByText('Familie Gruber')).toBeNull();
+    expect(zaehleScheine).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Endgültig löschen' })).toBeNull();
+    await nutzer.click(within(zeile).getByRole('button', { name: 'Wiederherstellen' }));
+    await waitFor(() => expect(updateQuote).toHaveBeenCalledWith('q1', { status: 'Entwurf' }));
+  });
+
   it('wiederherstellen: das Angebot wird wieder Entwurf, der Schein über seinen Rückweg', async () => {
     const nutzer = userEvent.setup();
     zeige();

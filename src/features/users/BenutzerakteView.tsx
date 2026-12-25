@@ -29,7 +29,7 @@ import { MailLink } from '@/components/Kontakt';
 import { useToast } from '@/components/Toast';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import {
-  aliquoterAnspruch, alsAenderung, alsEntwurf, austrittFehler, entwurfFehler, gleich, jugendschutzHinweise, mitKundenFreigabe, mitLagerFreigaben,
+  aliquoterAnspruch, alsAenderung, alsEntwurf, austrittFehler, entwurfFehler, gleich, jugendschutzHinweise, mitBueroFreigaben, mitLagerFreigaben,
   mitRechnungsFreigabe, mitZeitkontoWahl,
   urlaubsfeldName, zahlOderNull, zahlOderVorgabe,
   type BenutzerEntwurf,
@@ -714,8 +714,11 @@ function StammdatenLesen({ p, teil }: { p: AppUser; teil: 'profil' | 'zeitkonto'
     </>}
     {teil === 'rechte' && <>
       <Angabe wort="Rolle">{p.role}</Angabe>
-      {mitKundenFreigabe(p.role) && (
-        <Angabe wort="Kunden pflegen">{p.kundenPflegen ? 'ja' : 'nein'}</Angabe>
+      {mitBueroFreigaben(p.role) && (
+        <>
+          <Angabe wort="Kunden pflegen">{p.kundenPflegen ? 'ja' : 'nein'}</Angabe>
+          <Angabe wort="Angebote schreiben">{p.angeboteSchreiben ? 'ja' : 'nein'}</Angabe>
+        </>
       )}
       {mitLagerFreigaben(p.role) && (
         <>
@@ -843,7 +846,7 @@ function StammdatenFormular({
         ohnehin, Monteure nie (siehe `darfKundenPflegen`) — ein Haken, der bei
         ihnen nichts bewirkt, wäre eine Einstellung, die lügt.
       */}
-      {mitKundenFreigabe(entwurf.role) && (
+      {mitBueroFreigaben(entwurf.role) && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-0 flex-1">
             <Schalter
@@ -856,6 +859,23 @@ function StammdatenFormular({
           <InfoHint about="Kunden anlegen und ändern">
             Kunden anlegen, bearbeiten, löschen und aus einer Datei übernehmen. Baustellen einem
             Kunden zuordnen bleibt bei der Leitung, die Kunden ohnehin pflegen darf.
+          </InfoHint>
+        </div>
+      )}
+      {mitBueroFreigaben(entwurf.role) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <Schalter
+              id="b-angebote"
+              label="Darf Angebote schreiben und versenden"
+              an={entwurf.angeboteSchreiben}
+              onChange={(wert) => setze('angeboteSchreiben', wert)}
+            />
+          </div>
+          <InfoHint about="Angebote schreiben und versenden">
+            Angebote lesen, schreiben, überarbeiten, versenden, als abgelehnt markieren und verwerfen, auch aus dem
+            Auftragseingang. Annehmen, eine Annahme zurücknehmen, der Annahme-Link und das endgültige
+            Löschen bleiben bei der Leitung, die Angebote ohnehin schreibt.
           </InfoHint>
         </div>
       )}

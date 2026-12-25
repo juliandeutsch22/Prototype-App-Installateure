@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
-import { canAccess } from '@/app/navigation';
+import { canAccess, zusatzrechte } from '@/app/navigation';
 import {
   AKTE_GRENZE,
   beteiligterAendern,
@@ -390,7 +390,7 @@ export default function LiegenschaftView() {
   );
 
   // V3: Baustelle, Angebot, Eingang, Wartung für diese Liegenschaft — Ort und Zuordnung vorbelegt.
-  const { haupt, rest } = naechsterSchritt(einblick ? [] : neuFuerMenue(user.role, company?.modules, { liegenschaft: l.id }, navigate));
+  const { haupt, rest } = naechsterSchritt(einblick ? [] : neuFuerMenue(user.role, company?.modules, { liegenschaft: l.id }, navigate, zusatzrechte(user, company)));
   const bearbeiten: RowMenuItem = { label: 'Bearbeiten', onSelect: () => setFenster({ art: 'liegenschaft' }) };
   const menue: RowMenuItem[] = [
     ...rest,

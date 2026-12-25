@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { UnterreiterAnmeldung, UnterreiterLeiste } from './unterreiterLeiste';
 import { useAuth } from '@/app/AuthContext';
-import { unterseitenFuer } from '@/app/navigation';
+import { unterseitenFuer, zusatzrechte } from '@/app/navigation';
 import { useReiterImBild } from './reiterImBild';
 import { ANSICHTSWECHSEL } from '@/lib/ansichtswechsel';
 
@@ -50,7 +50,7 @@ export default function Unterreiter({
 }) {
   const { user, company } = useAuth();
   const sichtbar = user
-    ? unterseitenFuer(basis, user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle }, company?.modules)
+    ? unterseitenFuer(basis, user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle }, company?.modules, zusatzrechte(user, company))
     : [];
 
   const ort = useLocation();

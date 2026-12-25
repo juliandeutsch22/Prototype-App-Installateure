@@ -1,8 +1,8 @@
 import type { Customer, Liegenschaft, Role } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import type { RowMenuItem } from '@/components/RowMenu';
-import { canAccess } from '@/app/navigation';
-import { darfEingangErfassen, isGF } from '@/lib/permissions';
+import { canAccess, type Zusatzrechte } from '@/app/navigation';
+import { darfAngeboteSchreiben, darfEingangErfassen, isGF } from '@/lib/permissions';
 import { listCustomersByIds } from '@/lib/db/customers';
 import { getLiegenschaft } from '@/lib/db/liegenschaften';
 
@@ -26,9 +26,9 @@ export interface NeuFuer {
 }
 
 /** Was es zu einem Kunden oder einer Liegenschaft neu geben kann — mit dem Recht, es anzulegen. */
-const ZIELE: { pfad: string; text: string; darf: (r: Role) => boolean }[] = [
+const ZIELE: { pfad: string; text: string; darf: (r: Role, z?: Zusatzrechte) => boolean }[] = [
   { pfad: '/eingaenge', text: 'Neuer Eingang', darf: darfEingangErfassen },
-  { pfad: '/quotes', text: 'Neues Angebot', darf: isGF },
+  { pfad: '/quotes', text: 'Neues Angebot', darf: (r, z) => darfAngeboteSchreiben({ role: r, angeboteSchreiben: z?.angeboteSchreiben }) },
   { pfad: '/admin-projects', text: 'Neue Baustelle', darf: isGF },
   { pfad: '/wartungen', text: 'Neue Wartung', darf: isGF },
 ];
@@ -47,9 +47,10 @@ export function neuFuerMenue(
   module: Record<string, boolean> | undefined,
   v: NeuFuer,
   oeffnen: (adresse: string) => void,
+  zusatz?: Zusatzrechte,
 ): RowMenuItem[] {
   return ZIELE
-    .filter((z) => z.darf(rolle) && canAccess(rolle, z.pfad, module))
+    .filter((z) => z.darf(rolle, zusatz) && canAccess(rolle, z.pfad, module, zusatz))
     .map((z) => ({ label: z.text, onSelect: () => oeffnen(neuFuerAdresse(z.pfad, v)) }));
 }
 

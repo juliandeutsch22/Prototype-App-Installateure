@@ -38,6 +38,8 @@ export interface UserProfileInput {
   initialVacationDays?: number | null;
   /** Freigabe „Kunden pflegen“ (Verwaltung, Buchhaltung). */
   kundenPflegen?: boolean;
+  /** Freigabe „Angebote schreiben“ (Verwaltung, Buchhaltung). */
+  angeboteSchreiben?: boolean;
   katalogEinspielen?: boolean;
   einkaufSehen?: boolean;
   rechnungenLesen?: boolean;

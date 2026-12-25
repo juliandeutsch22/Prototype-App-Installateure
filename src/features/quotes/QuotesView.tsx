@@ -25,7 +25,7 @@ import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
 import { calcTotals, cent, discountLabel, positionNetto, rabattAnteil, titelSummen, type InvoicePosition, type PositionsArt } from '@/features/invoices/totals';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
 import { todayStr, localDateStr, fmtStunden } from '@/lib/time';
-import { isGF } from '@/lib/permissions';
+import { darfAngeboteSchreiben, isGF } from '@/lib/permissions';
 import { EINGANG_DRINGLICHKEITEN, type Abrechnungsart, type Customer, type EingangDringlichkeit, type InvoiceDiscount, type Liegenschaft, type Quote } from '@/types';
 import { DRINGLICHKEIT_TEXT } from '@/features/auftragseingang/eingangText';
 import type { WithId } from '@/lib/db/core';
@@ -483,7 +483,9 @@ export default function QuotesView() {
     vom Juni rechnet beim Bearbeiten mit dem Satz, mit dem er entstand.
   */
   const vatRate = bearbeitet?.vatRate ?? company?.rates?.vatRate ?? INVOICE_DEFAULTS.vatRate;
-  const darfAendern = user ? isGF(user.role) : false;
+  const darfAendern = user ? darfAngeboteSchreiben(user) : false;
+  /** Annehmen bleibt bei der Führung — auch wo jemand Angebote schreiben darf (A-13). */
+  const darfAnnehmen = user ? isGF(user.role) : false;
   // „Neues Angebot“ aus „Suchen oder springen“ (F15): `?neu` öffnet das Formular — nur, wo der Knopf steht.
   useNeuAusAdresse(() => setFormOffen(true), darfAendern);
 
@@ -1184,8 +1186,8 @@ export default function QuotesView() {
     */
     const knapp = (handy || tafel) && darfAendern && !schonAngenommen;
     const nachfassen = q.status === 'Versendet' && abgelaufen(q);
-    const annehmenInsMenue = knapp && (q.status === 'Entwurf' || nachfassen);
-    const fassungInsMenue = knapp && q.status === 'Versendet' && !nachfassen;
+    const annehmenInsMenue = darfAnnehmen && knapp && (q.status === 'Entwurf' || nachfassen);
+    const fassungInsMenue = darfAnnehmen && knapp && q.status === 'Versendet' && !nachfassen;
     const frist = fristZustand(q, heute);
     return (
     <ListRow
@@ -1242,7 +1244,7 @@ export default function QuotesView() {
       {darfAendern && (q.status === 'Versendet' || q.status === 'Entwurf') && (
         schonAngenommen ? (
           <Marke>Fassung {schonAngenommen.quoteNumber} angenommen</Marke>
-        ) : annehmenInsMenue ? null : (
+        ) : annehmenInsMenue || !darfAnnehmen ? null : (
           <Button variant="ghost" loading={busy} onClick={annehmen}>
             Annehmen → Baustelle
           </Button>

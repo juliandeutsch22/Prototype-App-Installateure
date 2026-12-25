@@ -122,7 +122,8 @@ const authWert = {
     uid: 'chef',
     email: 'chefin@perl.at',
     name: 'Julian Deutsch',
-    role: 'Geschäftsführung' as const,
+    role: 'Geschäftsführung' as string,
+    angeboteSchreiben: false,
     companyId: 'perl',
     docId: 'chef',
   },
@@ -1709,6 +1710,41 @@ describe('Liegenschaft am Angebot (M02c)', () => {
   „Neue Fassung“ fehlt im Menü. Ab dem Tablet (und ohne `matchMedia`) bleibt
   alles wie bisher — das prüft der Test „zeigt beim versendeten Angebot …“.
 */
+/*
+  A-13: mit „Angebote schreiben“ die Liste samt Formular, ohne Annehmen.
+  GEGENPROBE: hängt beides an derselben Bedingung, ist der erste Test rot.
+*/
+describe('Mit „Angebote schreiben“ (A-13)', () => {
+  const als = async (role: string, angeboteSchreiben: boolean, lauf: () => Promise<void>) => {
+    Object.assign(authWert.user, { role, angeboteSchreiben });
+    try { await lauf(); } finally { Object.assign(authWert.user, { role: 'Geschäftsführung', angeboteSchreiben: false }); }
+  };
+
+  it('Verwaltung: neues Angebot, bearbeiten, versenden, verwerfen — kein „Annehmen → Baustelle“', () => als('Verwaltung', true, async () => {
+    versendetesAngebot();
+    angebote.push({ ...angebote[0], id: 'q2', quoteNumber: 'AN-2026-0008', status: 'Entwurf' });
+    const nutzer = userEvent.setup();
+    zeichne();
+    await screen.findByText(/AN-2026-0008/);
+    expect(screen.queryByText('Annehmen → Baustelle')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Neue Fassung' })).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: /^Weitere Aktionen für Angebot AN-2026-0008/ }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Als versendet markieren', 'Als abgelehnt markieren', 'Verwerfen']);
+    await nutzer.keyboard('{Escape}');
+    await nutzer.click(screen.getByRole('button', { name: 'Angebot AN-2026-0008 bearbeiten' }));
+    expect(await screen.findByText('Angebot AN-2026-0008 bearbeiten')).toBeInTheDocument();
+  }));
+
+  it('gleich geblieben: ohne die Freigabe sieht die Buchhaltung die Liste und ändert nichts', () => als('Buchhaltung', false, async () => {
+    versendetesAngebot();
+    zeichne();
+    await screen.findByText(/AN-2026-0007/);
+    for (const name of ['Neues Angebot', 'Neue Fassung', 'Annehmen → Baustelle', /^Weitere Aktionen/]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+  }));
+});
+
 describe('Angebotszeile am Handy (E72)', () => {
   const vorher = window.matchMedia;
   const handy = () => {

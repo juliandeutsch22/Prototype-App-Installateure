@@ -402,7 +402,7 @@ describe('Wächter für neue Regeln', () => {
     const { rows } = await db.query<{ regel: string; text: string }>(
       `select tablename || '.' || policyname as regel, coalesce(qual, '') || ' ' || coalesce(with_check, '') as text
          from pg_policies where schemaname = 'public'`);
-    const ohneZeile = /(app\.(ist_fuehrung|ist_buch_oder_spitze|ist_spitze|ist_plattform|rolle|hat_rolle|darf_einkauf_sehen|darf_katalog_einspielen|darf_kunden_pflegen|darf_rechnungen_lesen|lesebetrieb|supportbetrieb)|auth\.uid)\(/g;
+    const ohneZeile = /(app\.(ist_fuehrung|ist_buch_oder_spitze|ist_spitze|ist_plattform|rolle|hat_rolle|darf_einkauf_sehen|darf_katalog_einspielen|darf_kunden_pflegen|darf_rechnungen_lesen|darf_angebote_schreiben|lesebetrieb|supportbetrieb)|auth\.uid)\(/g;
     const nackt: string[] = [];
     for (const { regel, text } of rows) {
       for (const m of text.matchAll(ohneZeile)) {

@@ -447,6 +447,7 @@ function profilAus(
     companyId,
     docId: uid,
     kundenPflegen: zeile.kunden_pflegen === true,
+    angeboteSchreiben: zeile.angebote_schreiben === true,
     katalogEinspielen: zeile.katalog_einspielen === true,
     einkaufSehen: zeile.einkauf_sehen === true,
     rechnungenLesen: zeile.rechnungen_lesen === true,

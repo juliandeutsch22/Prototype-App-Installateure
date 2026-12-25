@@ -3,7 +3,7 @@ import { schluessel as speicherSchluessel, useGemerkt } from '@/lib/zwischenspei
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { useUngespeichertWarnung } from '@/lib/ungespeichert';
-import { canAccess } from '@/app/navigation';
+import { canAccess, zusatzrechte } from '@/app/navigation';
 import {
   listCustomersByIds,
   listProjectsForCustomer,
@@ -201,7 +201,7 @@ export default function KundenakteView() {
     gab. Und ein Link auf die Baustellenliste führte Verwaltung und
     Buchhaltung auf „Kein Zugriff" (Prüflauf 25.09.2026, P4-03).
   */
-  const darfAngebote = user ? canAccess(user.role, '/quotes', company?.modules) : false;
+  const darfAngebote = user ? canAccess(user.role, '/quotes', company?.modules, zusatzrechte(user, company)) : false;
   const baustellenSichtbar = user ? canAccess(user.role, '/admin-projects', company?.modules) : false;
   // Der Auftragseingang (M02b): Rolle und Unterfähigkeit, dieselbe Frage wie die Navigation.
   const eingaengeSichtbar = user ? canAccess(user.role, '/eingaenge', company?.modules) : false;
@@ -763,7 +763,7 @@ export default function KundenakteView() {
     </div>
   ) : null;
 
-  const neuFuer = user && !einblick ? neuFuerMenue(user.role, company?.modules, { kunde: k.id }, navigate) : [];
+  const neuFuer = user && !einblick ? neuFuerMenue(user.role, company?.modules, { kunde: k.id }, navigate, zusatzrechte(user, company)) : [];
   const { haupt, rest } = naechsterSchritt(neuFuer);
   // Unterwegs ist der Anruf der nächste Schritt; er steht gefüllt unter dem Titel, daneben kein zweiter gefüllter Knopf.
   const anrufZuerst = amHandy && !!k.contactPhone?.trim();

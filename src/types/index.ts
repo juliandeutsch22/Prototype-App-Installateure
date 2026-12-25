@@ -562,6 +562,8 @@ export interface AppUser {
   stundenInsBudget?: boolean;
   /** Freigabe „Kunden pflegen“ — wirkt für Verwaltung und Buchhaltung (siehe `darfKundenPflegen`). */
   kundenPflegen?: boolean;
+  /** Freigabe „Angebote schreiben“ (A-13) — wie oben, siehe `darfAngeboteSchreiben`. */
+  angeboteSchreiben?: boolean;
   /** Freigaben seit 30.09.2026 (M37, M38) — wirken nur in der passenden Rolle. */
   katalogEinspielen?: boolean;
   einkaufSehen?: boolean;
@@ -630,6 +632,8 @@ export interface CurrentUser {
   docId: string;
   /** Aus der eigenen Zeile in `users`; die Grenze zieht die Datenbank. */
   kundenPflegen?: boolean;
+  /** Freigabe „Angebote schreiben“ (A-13) — wie oben, siehe `darfAngeboteSchreiben`. */
+  angeboteSchreiben?: boolean;
   /** Freigaben seit 30.09.2026 (M37, M38) — wirken nur in der passenden Rolle. */
   katalogEinspielen?: boolean;
   einkaufSehen?: boolean;

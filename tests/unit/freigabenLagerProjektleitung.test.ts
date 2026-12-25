@@ -4,9 +4,11 @@
  * hier: welche Wege erscheinen, und dass eine Freigabe mit der Rolle fällt.
  */
 import { describe, it, expect } from 'vitest';
-import { canAccess, navForRole, zusatzrechte } from '@/app/navigation';
+import { canAccess, navForRole, unterseitenFuer, zusatzrechte } from '@/app/navigation';
+import { suchAktionen } from '@/app/suchAktionen';
+import { neuFuerMenue } from '@/features/customers/neuFuer';
 import {
-  darfEinkaufSehen, darfKatalogEinspielen, einplanbar,
+  darfAngeboteSchreiben, darfEinkaufSehen, darfKatalogEinspielen, einplanbar,
 } from '@/lib/permissions';
 import { alsEntwurf, alsProfil } from '@/features/users/benutzerEntwurf';
 import type { AppUser } from '@/types';
@@ -30,9 +32,64 @@ describe('M38 — Rechnungen lesen', () => {
 
   it('die Zusatzrechte kommen aus der eigenen Zeile und dem Betrieb', () => {
     expect(zusatzrechte({ rechnungenLesen: true }, { projektleitungImEinsatzplan: true }))
-      .toEqual({ rechnungenLesen: true, projektleitungImEinsatzplan: true, leitungImEinsatzplan: false });
-    expect(zusatzrechte(null, null)).toEqual({ rechnungenLesen: false, projektleitungImEinsatzplan: false, leitungImEinsatzplan: false });
+      .toEqual({ rechnungenLesen: true, projektleitungImEinsatzplan: true, leitungImEinsatzplan: false, angeboteSchreiben: false });
+    expect(zusatzrechte(null, null)).toEqual({ rechnungenLesen: false, projektleitungImEinsatzplan: false, leitungImEinsatzplan: false, angeboteSchreiben: false });
     expect(zusatzrechte(null, { leitungImEinsatzplan: true }).leitungImEinsatzplan).toBe(true);
+  });
+});
+
+/*
+  „Angebote schreiben“ (A-13). GEGENPROBE: ohne den Eintrag am Reiter und an
+  der Unterseite sind die ersten drei rot.
+*/
+describe('A-13 — Angebote schreiben', () => {
+  const mit = { angeboteSchreiben: true };
+  const unter = (r: Parameters<typeof navForRole>[0], z?: typeof mit) => unterseitenFuer('/settings', r, {}, undefined, z).map((s) => s.pfad);
+
+  it('die Verwaltung sieht „Angebote“ nur mit Freigabe', () => {
+    expect(pfade('Verwaltung')).not.toContain('/quotes');
+    expect(pfade('Verwaltung', mit)).toContain('/quotes');
+    expect(canAccess('Verwaltung', '/quotes', undefined, mit)).toBe(true);
+    expect(canAccess('Verwaltung', '/quotes')).toBe(false);
+    expect(canAccess('Verwaltung', '/quotes', { angebote: false }, mit)).toBe(false);
+  });
+
+  it('wer verwirft, holt auch zurück: der Papierkorb kommt für Verwaltung und Buchhaltung dazu', () => {
+    for (const r of ['Verwaltung', 'Buchhaltung'] as const) {
+      expect(unter(r), r).not.toContain('papierkorb');
+      expect(unter(r, mit).filter((p) => p !== 'papierkorb'), r).toEqual(unter(r));
+      expect(unter(r, mit), r).toContain('papierkorb');
+    }
+    // Ohne das Modul öffnet die Freigabe nichts.
+    expect(zusatzrechte(mit, { modules: { angebote: false } }).angeboteSchreiben).toBe(false);
+    expect(zusatzrechte(mit, {}).angeboteSchreiben).toBe(true);
+  });
+
+  it('Suche und Akte bieten „Neues Angebot“ an, sonst nichts dazu', () => {
+    const suche = (u: object) => suchAktionen({ companyId: 'c', role: 'Verwaltung', ...u } as never, { id: 'c' } as never).map((a) => a.text);
+    expect(suche(mit)).toEqual([...suche({}), 'Neues Angebot'].sort((a, b) => suche(mit).indexOf(a) - suche(mit).indexOf(b)));
+    expect(suche({})).not.toContain('Neues Angebot');
+    const akte = (z?: typeof mit) => neuFuerMenue('Verwaltung', undefined, { kunde: 'k' }, () => undefined, z).map((i) => i.label);
+    expect(akte(mit)).toEqual(['Neuer Eingang', 'Neues Angebot']);
+    expect(akte()).toEqual(['Neuer Eingang']);
+  });
+
+  it('Führung immer, Monteur nie — auch mit gesetztem Haken', () => {
+    for (const role of ['Projektleiter', 'Geschäftsführung', 'Administrator'] as const) expect(darfAngeboteSchreiben({ role }), role).toBe(true);
+    for (const role of ['Verwaltung', 'Buchhaltung'] as const) {
+      expect(darfAngeboteSchreiben({ role }), role).toBe(false);
+      expect(darfAngeboteSchreiben({ role, ...mit }), role).toBe(true);
+    }
+    expect(darfAngeboteSchreiben({ role: 'Mitarbeiter', ...mit })).toBe(false);
+    expect(pfade('Mitarbeiter', mit)).toEqual(pfade('Mitarbeiter'));
+    expect(unter('Mitarbeiter', mit)).toEqual(unter('Mitarbeiter'));
+  });
+
+  it('fällt mit der Rolle', () => {
+    const vera = { id: 'v', uid: 'v', companyId: 'c', name: 'Vera', email: 'v@x.at', role: 'Verwaltung', ...mit } as AppUser;
+    expect(alsProfil(alsEntwurf(vera)).angeboteSchreiben).toBe(true);
+    expect(alsProfil({ ...alsEntwurf(vera), role: 'Buchhaltung' }).angeboteSchreiben).toBe(true);
+    expect(alsProfil({ ...alsEntwurf(vera), role: 'Mitarbeiter' }).angeboteSchreiben).toBe(false);
   });
 });
 

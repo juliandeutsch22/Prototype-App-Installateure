@@ -1,7 +1,7 @@
 import type { Role } from '@/types';
 import type { IconName } from '@/components/Icon';
 import type { OffenePosten } from '@/lib/db/offenePosten';
-import { aktiveSchalter, type ModulId, type SchalterId } from '@/lib/module';
+import { aktiveSchalter, istAn, type ModulId, type SchalterId } from '@/lib/module';
 
 /**
  * DIE BEREICHE DER APP (Linie V11, 24.12.2026): sieben für die Arbeit,
@@ -79,20 +79,24 @@ export interface Zusatzrechte {
   projektleitungImEinsatzplan?: boolean;
   /** Geschäftsführung und Administrator im Einsatzplan (V12, E2). */
   leitungImEinsatzplan?: boolean;
+  /** Verwaltung und Buchhaltung schreiben Angebote (A-13). */
+  angeboteSchreiben?: boolean;
 }
 
 export function zusatzrechte(
-  user: { rechnungenLesen?: boolean } | null | undefined,
-  company: { projektleitungImEinsatzplan?: boolean; leitungImEinsatzplan?: boolean } | null | undefined,
+  user: { rechnungenLesen?: boolean; angeboteSchreiben?: boolean } | null | undefined,
+  company: { projektleitungImEinsatzplan?: boolean; leitungImEinsatzplan?: boolean; modules?: Record<string, boolean> } | null | undefined,
 ): Zusatzrechte {
   return {
     rechnungenLesen: user?.rechnungenLesen === true,
     projektleitungImEinsatzplan: company?.projektleitungImEinsatzplan === true,
     leitungImEinsatzplan: company?.leitungImEinsatzplan === true,
+    // Ohne das Modul öffnet das Recht nichts — auch nicht den Papierkorb, der sonst leer dastünde.
+    angeboteSchreiben: user?.angeboteSchreiben === true && istAn(company?.modules, 'angebote'),
   };
 }
 
-function eintragFuer(item: NavItem, role: Role, zusatz?: Zusatzrechte): boolean {
+function eintragFuer(item: Pick<NavItem, 'roles' | 'zusatz'>, role: Role, zusatz?: Zusatzrechte): boolean {
   return item.roles.includes(role)
     || ([] as Zusatz[]).concat(item.zusatz ?? []).some((z) => z.rolle === role && !!zusatz?.[z.wenn]);
 }
@@ -175,7 +179,7 @@ export const NAV: NavItem[] = [
   // Kunden VOR den Baustellen: der Kunde ist der Ausgangspunkt, die Baustelle
   // hängt an ihm. Auch die Buchhaltung braucht ihn — für die Rechnungsadresse.
   // Angebot vor Baustelle: so laeuft der Auftrag auch in Wirklichkeit.
-  { path: '/quotes', label: 'Angebote', short: 'Angebote', icon: 'file', roles: ['Buchhaltung', ...LEAD], group: 'Aufträge', modul: 'angebote' },
+  { path: '/quotes', label: 'Angebote', short: 'Angebote', icon: 'file', roles: ['Buchhaltung', ...LEAD], group: 'Aufträge', modul: 'angebote', zusatz: { rolle: 'Verwaltung', wenn: 'angeboteSchreiben' } },
   { path: '/customers', label: 'Kunden', short: 'Kunden', icon: 'contact', roles: ['Buchhaltung', 'Verwaltung', ...LEAD], group: 'Kunden' },
   /*
     LIEGENSCHAFTEN (M02c, A09): neben den Kunden, für dieselben Rollen — wer
@@ -248,6 +252,8 @@ export interface Unterseite {
   pfad: string;
   label: string;
   roles?: Role[];
+  /** Rollen, die sie nur mit Freigabe bekommen — wie bei den Reitern (`NavItem`). */
+  zusatz?: NavItem['zusatz'];
   /**
    * Nur, wenn der Betrieb diese Einstellung eingeschaltet hat. Ohne sie gibt
    * es die Unterseite nicht — auch nicht per Adresse.
@@ -267,6 +273,9 @@ export interface Unterseite {
    */
   nurMitModul?: SchalterId[];
 }
+
+/** Verwaltung und Buchhaltung mit „Angebote schreiben“ (A-13). */
+const MIT_ANGEBOTSRECHT: Zusatz[] = [{ rolle: 'Verwaltung', wenn: 'angeboteSchreiben' }, { rolle: 'Buchhaltung', wenn: 'angeboteSchreiben' }];
 
 export const UNTER: Record<string, Unterseite[]> = {
   /*
@@ -388,8 +397,12 @@ export const UNTER: Record<string, Unterseite[]> = {
       (`app.schein_schreibt`). Der Monteur hat für seine eigenen Scheine den
       Umschalter „verworfene anzeigen“ in der Scheinliste; eine Unterseite
       hier bekommt er nicht — unter Einstellungen bleibt er bei seinem Konto.
+
+      A-13: Wer Angebote schreibt, verwirft sie auch — und holt sie hier
+      zurück. Scheine und das endgültige Löschen sieht er dort nicht
+      (`PapierkorbView`).
     */
-    { pfad: 'papierkorb', label: 'Papierkorb', roles: LEAD, nurMitModul: ['angebote', 'scheine'] },
+    { pfad: 'papierkorb', label: 'Papierkorb', roles: LEAD, nurMitModul: ['angebote', 'scheine'], zusatz: MIT_ANGEBOTSRECHT },
     /*
       NACHRICHTEN (M10/B09): die Aufbewahrung privater Gespräche (D3) und
       die gemeldeten Nachrichten (D5) — Sache der Geschäftsführung, nicht
@@ -413,11 +426,12 @@ export function unterseitenFuer(
   role: Role,
   schalter?: Partial<Record<NonNullable<Unterseite['nurMitSchalter']>, boolean>>,
   module?: Record<string, boolean>,
+  zusatz?: Zusatzrechte,
 ): Unterseite[] {
   const an = aktiveSchalter(module);
   return (UNTER[basis] ?? []).filter(
     (s) =>
-      (!s.roles || s.roles.includes(role)) &&
+      (!s.roles || eintragFuer({ roles: s.roles, zusatz: s.zusatz }, role, zusatz)) &&
       (!s.nurMitSchalter || !!schalter?.[s.nurMitSchalter]) &&
       (!s.nurMitModul || s.nurMitModul.some((m) => an.has(m))),
   );
@@ -439,7 +453,7 @@ export function navForRole(
   const an = aktiveSchalter(module);
   return NAV.filter((item) => eintragFuer(item, role, zusatz) && (!item.modul || an.has(item.modul))
     && (!item.nurOhneModul || !an.has(item.nurOhneModul)))
-    .map((item) => (item.path === '/settings' && nurMeinKonto(role, module) ? { ...item, ...MEIN_KONTO } : item));
+    .map((item) => (item.path === '/settings' && nurMeinKonto(role, module, zusatz) ? { ...item, ...MEIN_KONTO } : item));
 }
 
 /** Zeichen und Schlüssel des eigenen Kontos — im Menü, im Blatt „Mehr“ und im Profil dasselbe. */
@@ -452,8 +466,8 @@ const MEIN_KONTO = { label: 'Mein Konto', short: 'Konto', zeichen: KONTO_ZEICHEN
  * „Einstellungen“ im Menü, „Mein Konto“ im Profil und als Titel. Leitung und
  * Buchhaltung haben dort mehr als ihr Konto und sehen weiter „Einstellungen“.
  */
-export function nurMeinKonto(role: Role, module?: Record<string, boolean>): boolean {
-  const unter = unterseitenFuer('/settings', role, undefined, module);
+export function nurMeinKonto(role: Role, module?: Record<string, boolean>, zusatz?: Zusatzrechte): boolean {
+  const unter = unterseitenFuer('/settings', role, undefined, module, zusatz);
   return unter.length === 1 && unter[0].pfad === 'meldungen';
 }
 

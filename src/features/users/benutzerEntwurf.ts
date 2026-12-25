@@ -176,6 +176,8 @@ export interface BenutzerEntwurf {
   tagessoll: Record<string, string>;
   /** Freigabe „Kunden pflegen“ — nur für Verwaltung und Buchhaltung angeboten. */
   kundenPflegen: boolean;
+  /** Freigabe „Angebote schreiben“ (A-13) — für dieselben Rollen. */
+  angeboteSchreiben: boolean;
   /** Freigaben für den Lageristen (Verwaltung, M37). */
   katalogEinspielen: boolean;
   einkaufSehen: boolean;
@@ -192,8 +194,8 @@ export interface BenutzerEntwurf {
   stundenInsBudget: boolean;
 }
 
-/** Für welche Rollen der Haken „Kunden pflegen“ etwas bedeutet. */
-export const mitKundenFreigabe = (r: Role) => r === 'Verwaltung' || r === 'Buchhaltung';
+/** Für welche Rollen „Kunden pflegen“ und „Angebote schreiben“ etwas bedeuten. */
+export const mitBueroFreigaben = (r: Role) => r === 'Verwaltung' || r === 'Buchhaltung';
 /** „Katalog einspielen“ und „Einkaufspreise sehen“ — nur für die Verwaltung angeboten (M37). */
 export const mitLagerFreigaben = (r: Role) => r === 'Verwaltung';
 /** „Rechnungen lesen“ — nur für die Projektleitung angeboten (M38). */
@@ -225,6 +227,7 @@ export function leererEntwurf(): BenutzerEntwurf {
     workDays: DEFAULT_WORK_DAYS,
     tagessoll: {},
     kundenPflegen: false,
+    angeboteSchreiben: false,
     katalogEinspielen: false,
     einkaufSehen: false,
     rechnungenLesen: false,
@@ -264,6 +267,7 @@ export function alsEntwurf(u: AppUser): BenutzerEntwurf {
       Object.entries(u.tagessoll ?? {}).map(([tag, h]) => [tag, zahlAlsText(h)]),
     ),
     kundenPflegen: u.kundenPflegen === true,
+    angeboteSchreiben: u.angeboteSchreiben === true,
     katalogEinspielen: u.katalogEinspielen === true,
     einkaufSehen: u.einkaufSehen === true,
     rechnungenLesen: u.rechnungenLesen === true,
@@ -400,7 +404,8 @@ export function alsProfil(e: BenutzerEntwurf): UserProfileInput {
       die Freigabe mit — sonst lebte sie unsichtbar weiter und wäre nach einem
       Wechsel zurück plötzlich wieder da, ohne dass jemand sie erteilt hätte.
     */
-    kundenPflegen: mitKundenFreigabe(e.role) && e.kundenPflegen,
+    kundenPflegen: mitBueroFreigaben(e.role) && e.kundenPflegen,
+    angeboteSchreiben: mitBueroFreigaben(e.role) && e.angeboteSchreiben,
     katalogEinspielen: mitLagerFreigaben(e.role) && e.katalogEinspielen,
     einkaufSehen: mitLagerFreigaben(e.role) && e.einkaufSehen,
     rechnungenLesen: mitRechnungsFreigabe(e.role) && e.rechnungenLesen,

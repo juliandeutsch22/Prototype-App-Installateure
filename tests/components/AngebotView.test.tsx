@@ -106,7 +106,7 @@ vi.mock('@/lib/db/belegMail', () => ({
   keinen — so, wie jedes Angebot vor dem Paket dastand.
 */
 vi.mock('@/lib/db/angebotLinks', () => ({
-  listAngebotLinks: vi.fn(async () => []),
+  listAngebotLinks: vi.fn(async () => links),
   angebotLinkErzeugen: vi.fn(),
   angebotLinkWiderrufen: vi.fn(),
   angebotLinkGesehen: vi.fn(async () => undefined),
@@ -123,6 +123,10 @@ vi.mock('@/features/quotes/angebotAnnehmen', () => ({
 }));
 
 const rolle = { wert: 'Geschäftsführung' as string };
+/** Freigabe „Angebote schreiben“ (A-13). */
+let angeboteSchreiben = false;
+/** Die Annahme-Links des Angebots — ab Werk keiner. */
+let links: unknown[] = [];
 const authWert = {
   user: {
     uid: 'chef',
@@ -131,6 +135,7 @@ const authWert = {
     get role() {
       return rolle.wert as 'Geschäftsführung';
     },
+    get angeboteSchreiben() { return angeboteSchreiben; },
     companyId: 'perl',
     docId: 'chef',
   },
@@ -183,6 +188,8 @@ beforeEach(() => {
   fassungen = [];
   kundeScheitert = false;
   rolle.wert = 'Geschäftsführung';
+  angeboteSchreiben = false;
+  links = [];
   vorgaengerStand = 'Versendet';
   belegMailStand.mockReset().mockResolvedValue({ eingerichtet: true, absender: 'office@senklot.at', datumMitVersand: true });
   updateQuote.mockClear();
@@ -933,6 +940,82 @@ async function amHandy(pruefung: () => Promise<void>) {
   DIE HAUPTAKTION FOLGT DEM STAND (V11, zweite Runde). Gegenprobe: vorher war
   in jedem Stand „PDF herunterladen“ der gefüllte Knopf.
 */
+/*
+  A-13: mit „Angebote schreiben“ alles bis zum Versand — Annehmen,
+  Zurücknehmen und der Annahme-Link bleiben bei der Führung.
+  GEGENPROBE: hinge alles an EINER Bedingung wie vorher, stünden hier
+  entweder keine Schritte oder auch „Annehmen“ und „Annahme-Link“.
+*/
+describe('Mit „Angebote schreiben“ (A-13)', () => {
+  const imMenue = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /^Weitere Aktionen für Angebot AN-2026-0007/ }));
+    return screen.getAllByRole('menuitem').map((m) => m.textContent);
+  };
+  const alles = () => document.body.textContent ?? '';
+  beforeEach(() => {
+    rolle.wert = 'Verwaltung';
+    angeboteSchreiben = true;
+    authWert.company = { ...authWert.company, modules: { 'angebote.online_annahme': true } };
+  });
+
+  it('Entwurf: bearbeiten, senden, als versendet markieren, ablehnen, kopieren, verwerfen', async () => {
+    angebot = { ...ANGEBOT, status: 'Entwurf' };
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Per Mail senden' })).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Bearbeiten' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Als versendet markieren' })).toBeInTheDocument();
+    expect(alles()).not.toMatch(/Annehmen|Annahme-Link/);
+    expect(await imMenue()).toEqual(['Als abgelehnt markieren', 'Als Kopie anlegen', 'Verwerfen']);
+  });
+
+  it('versendet: Neue Fassung und Mail, das PDF als Hauptaktion — kein Annehmen, kein Link', async () => {
+    angebot = { ...ANGEBOT, status: 'Versendet' };
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Per Mail senden' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Neue Fassung' })).toBeInTheDocument();
+    expect(alles()).not.toMatch(/Annehmen|Annahme-Link/);
+    expect([...document.querySelectorAll('.daumen .bg-brand, .seitenkopf-aktion .bg-brand')].map((x) => x.textContent)).toEqual(['PDF herunterladen']);
+  });
+
+  it('versendet mit offenem Link: sein Stand steht da, zurückziehen und „Zurück in den Entwurf“ nicht', async () => {
+    angebot = { ...ANGEBOT, status: 'Versendet' };
+    links = [{
+      id: 'l1', quoteId: ANGEBOT.id, zustand: 'offen', erzeugtAm: Date.parse('2026-10-01T09:00:00Z'), erzeugtVonName: 'Chefin',
+      gueltigBis: '2099-01-01', fassung: 2, abrechnung: 'Pauschal', neuereFassung: null,
+    }];
+    zeige();
+    expect(await screen.findByRole('heading', { name: 'Annahme per Link' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /zurückziehen|widerrufen|Neuer Link/i })).toBeNull();
+    expect(await imMenue()).toEqual(['Als abgelehnt markieren', 'Als Kopie anlegen']);
+  });
+
+  it('angenommen: senden und kopieren, nicht zurücknehmen; im Papierkorb wiederherstellen', async () => {
+    angebot = { ...ANGEBOT, status: 'Angenommen', projectId: 'p1', projectNumber: 'B-2026-0007' };
+    const { unmount } = zeige();
+    await screen.findByRole('heading', { name: /Positionen \(/ });
+    expect(await imMenue()).toEqual(['Per Mail senden …', 'Als Kopie anlegen']);
+    unmount();
+    angebot = { ...ANGEBOT, status: 'Verworfen', verworfenAm: Date.parse('2026-11-02T09:00:00+01:00') };
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Wiederherstellen' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zum Papierkorb' })).toBeInTheDocument();
+  });
+
+  it('gleich geblieben: die Führung hat mit offenem Link Annehmen und „Zurück in den Entwurf“', async () => {
+    rolle.wert = 'Projektleiter';
+    angeboteSchreiben = false;
+    angebot = { ...ANGEBOT, status: 'Versendet' };
+    links = [{
+      id: 'l1', quoteId: ANGEBOT.id, zustand: 'offen', erzeugtAm: Date.parse('2026-10-01T09:00:00Z'), erzeugtVonName: 'Chefin',
+      gueltigBis: '2099-01-01', fassung: 2, abrechnung: 'Pauschal', neuereFassung: null,
+    }];
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Annehmen → Baustelle' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Annahme per Link' })).toBeInTheDocument();
+    expect(await imMenue()).toEqual(['Als abgelehnt markieren', 'Zurück in den Entwurf', 'Als Kopie anlegen']);
+  });
+});
+
 describe('Hauptaktion nach dem Stand', () => {
   const gefuellt = () => [...document.querySelectorAll('.daumen .bg-brand, .seitenkopf-aktion .bg-brand')].map((e) => e.textContent);
   const faelle: [string, Partial<Quote>, string][] = [

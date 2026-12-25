@@ -80,10 +80,11 @@ vi.mock('@/lib/db/customers', () => ({
 
 let rolle = 'Geschäftsführung';
 let kundenPflegen = false;
+let angeboteSchreiben = false;
 let module: Record<string, boolean> = {};
 vi.mock('@/app/AuthContext', () => ({
   useAuth: () => ({
-    user: { uid: 'u1', companyId: 'perl', role: rolle, name: 'Carla Chefin', kundenPflegen },
+    user: { uid: 'u1', companyId: 'perl', role: rolle, name: 'Carla Chefin', kundenPflegen, angeboteSchreiben },
     company: { id: 'perl', name: 'Perl', praefixBaustelle: 'B', modules: module },
   }),
 }));
@@ -126,6 +127,7 @@ beforeEach(() => {
   angebotStatus = 'Entwurf';
   rolle = 'Geschäftsführung';
   kundenPflegen = false;
+  angeboteSchreiben = false;
   for (const f of Object.values(db)) f.mockClear();
   terminAnlegen.mockClear();
   gleichnamige = [];
@@ -238,6 +240,49 @@ describe('Offen — die Führung', () => {
     await nutzer.click(within(fenster).getByRole('button', { name: 'Termin anlegen' }));
     await waitFor(() => expect(terminAnlegen).toHaveBeenCalledWith('perl', expect.objectContaining({ art: 'Besichtigung', customerId: 'k1', datum: '2026-11-12' }), expect.any(String)));
     await waitFor(() => expect(db.eingangTerminSetzen).toHaveBeenCalledWith(ID, 't1'));
+  });
+});
+
+/*
+  A-13: mit „Angebote schreiben“ macht das Büro aus dem Eingang ein Angebot —
+  die Baustelle, das Löschen und der Rest bleiben, wo sie waren.
+  GEGENPROBE: solange der Weg an der Führung hängt, sind die ersten drei rot.
+*/
+describe('Offen — mit „Angebote schreiben“ (A-13)', () => {
+  it.each(['Verwaltung', 'Buchhaltung'])('%s: „Angebot anlegen“, aber keine Baustelle und kein Löschen', async (r) => {
+    const nutzer = userEvent.setup();
+    rolle = r;
+    angeboteSchreiben = true;
+    zeige();
+    await weg(nutzer, 'Angebot anlegen');
+    expect(screen.queryByRole('button', { name: 'Baustelle anlegen' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Weitere Aktionen/ })).toBeNull();
+    await nutzer.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Angebot anlegen' }));
+    await waitFor(() => expect(db.eingangZuAngebot).toHaveBeenCalledWith(ID));
+    expect(await screen.findByTestId('adresse')).toHaveTextContent('/quotes/q1');
+  });
+
+  it('ein neuer Kunde ohne „Kunden pflegen“: der Weg ist gesperrt und sagt, was zu tun ist', async () => {
+    rolle = 'Verwaltung';
+    angeboteSchreiben = true;
+    eingang = { ...OFFEN, customerId: null, kundeName: 'Familie Neu', neukundeName: 'Familie Neu' };
+    const ohne = zeige();
+    expect(await screen.findByRole('button', { name: 'Angebot anlegen' })).toBeDisabled();
+    expect(screen.getByText(/zuerst unter „Bearbeiten“ einen vorhandenen Kunden wählen/)).toBeInTheDocument();
+    ohne.unmount();
+    kundenPflegen = true;
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Angebot anlegen' })).toBeEnabled();
+  });
+
+  it('gleich geblieben: ist das Modul Angebote aus, gibt es den Weg nicht', async () => {
+    rolle = 'Verwaltung';
+    angeboteSchreiben = true;
+    module = { angebote: false };
+    zeige();
+    expect(await screen.findByRole('button', { name: 'Bearbeiten' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Angebot anlegen' })).toBeNull();
   });
 });
 

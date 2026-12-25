@@ -862,12 +862,26 @@ describe('Kunden pflegen und Zeitkonto', () => {
     expect(profilAendern.mock.calls[0][1]).toMatchObject({ kundenPflegen: true, fuehrtZeitkonto: false });
   });
 
+  // A-13. GEGENPROBE: ohne den Schalter rot.
+  it.each(['Verwaltung', 'Buchhaltung'] as const)('bietet „Angebote schreiben“ an (%s) — speichert es allein und zeigt es unter den Rechten', async (role) => {
+    gefunden = person({ uid: 'u2', name: 'Vera Büro', role, angeboteSchreiben: false });
+    zeige();
+    await bearbeite();
+    const haken = await screen.findByRole('switch', { name: 'Darf Angebote schreiben und versenden' });
+    expect(haken).not.toBeChecked();
+    await userEvent.click(haken);
+    await userEvent.click(await screen.findByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(profilAendern).toHaveBeenCalled());
+    expect(profilAendern.mock.calls[0][1]).toMatchObject({ angeboteSchreiben: true, kundenPflegen: false });
+  });
+
   it('bietet sie dem Monteur nicht an', async () => {
     gefunden = person({ uid: 'u2', role: 'Mitarbeiter' });
     zeige();
     await bearbeite();
     await screen.findByRole('textbox', { name: /^Name/ });
     expect(screen.queryByRole('switch', { name: 'Darf Kunden anlegen und ändern' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Darf Angebote schreiben und versenden' })).not.toBeInTheDocument();
   });
 
   it('lässt die Geschäftsführung ihr Zeitkonto wählen', async () => {
