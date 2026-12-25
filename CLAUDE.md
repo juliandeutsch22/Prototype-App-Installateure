@@ -69,7 +69,7 @@ Grenze, keine Annahme über „den“ Betrieb.
   Source Serif 4 regulär (Seiten- und Blatttitel), IBM Plex Mono nur für
   Zeichenfolgen (Prüfsumme, Code, Passwort, Link). Text/Titel in 400/500 (600 nur für
   den Firmennamen). Hell ist Standard; „Dunkel“ und „System“ auf Wahl
-  (Mein Konto → Darstellung und Bewegung). Kontraste gemessen
+  (Mein Konto → Darstellung). Kontraste gemessen
   (`lotGrundwerte.test.ts`), beide Sätze.
 - Breiten: Handy bis 759 px, Tablet 760–1.199 (`md:`), Schreibtisch ab 1.200 (`lg:`).
 - Markt Österreich. Oberfläche und Code-Kommentare auf Deutsch.

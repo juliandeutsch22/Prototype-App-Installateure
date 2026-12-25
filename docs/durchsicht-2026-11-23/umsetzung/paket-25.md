@@ -72,6 +72,9 @@ Für sich allein, ohne die Auslagerung aus Paket 21, liegt der Zweig über zwei 
 vor dem ersten Bild 290,9 statt 290 KB). Die Startseite lädt den Baustein der Inventur nur, wo Fahrer vorzählen dürfen.
 **Bei den Bausteinen ist keine Luft mehr:** der nächste neue braucht einen, der wegfällt.
 
+Nach dem Zusammenführen mit der neuen Gestaltung und Paket 20 (dort steht, was dafür aus dem Start ging): 289,6 KB vor
+dem ersten Bild, 257 Bausteine, Startseite 133,5 KB in 65 Dateien.
+
 ## Benannte Grenzen
 
 Mit Grund in `docs/grenzen-durchsicht-2026-10-24.md`, Abschnitt „Paket 25“: Altpreise gelten als fest; andere Liefereinheit
