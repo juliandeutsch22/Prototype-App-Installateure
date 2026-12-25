@@ -158,6 +158,10 @@ Zehn Befunde, alle am Code nachvollzogen und behoben. Gegenprobe gegen `5d8c4a6`
   verlorener Antwort nur einen Tippfehler ausbessert, legt deshalb einen zweiten an: der ist sichtbar
   und lässt sich zusammenführen oder löschen, ein überschriebener Eintrag nicht.
 
+- **Im Browser**, `tests/links/angebotWechsel.spec.ts` bei 390 und 1.440 px: aus „Angebot bearbeiten“ über die Suche ins
+  neue Angebot, ein angefangenes Angebot überlebt das Bearbeiten eines anderen, „Neues Angebot“ aus der Kundenakte und
+  gleich zurück, Kunde speichern und weitergehen. Gegenprobe gegen `5d8c4a6`: 6 ✘, 2 „bleibt gleich“ ✓.
+
 ## Schon erledigt
 
 - **D2-C13** mit dem Rechtspaket. **D2-T11**: beide Wege bleiben (Vorgabe).
