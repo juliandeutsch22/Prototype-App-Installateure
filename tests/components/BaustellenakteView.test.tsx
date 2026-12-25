@@ -19,8 +19,12 @@ import { kundeWaehlen } from './kundenAuswahl';
  * zweiten die grössere Hälfte der Belegschaft hängt.
  */
 
+/** Der Stand, den die Akte beim Speichern mitschickt (A-2, E-F14). */
+const STAND = 1_790_000_000_000;
+
 const BAUSTELLE: Project & { id: string } = {
   id: 'b1',
+  updatedAt: STAND,
   companyId: 'perl',
   projectNumber: '2026-101',
   customerId: 'k1',
@@ -482,6 +486,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ contactName: 'Herr Huber' }),
+      STAND,
     );
   });
 
@@ -504,6 +509,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ estimatedHours: null }),
+      STAND,
     );
   });
 
@@ -516,10 +522,11 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ billingMode: null }),
+      STAND,
     );
   });
 
-  it('Gegenprobe: unverändertes Budget und Abrechnung bleiben beim Speichern erhalten', async () => {
+  it('schickt nur das geänderte Feld — Budget und Abrechnung bleiben, wie sie sind (A-2)', async () => {
     zeige();
     await bearbeite();
     await userEvent.type(await screen.findByLabelText(/Baustellenadresse/), '!');
@@ -527,7 +534,8 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
 
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
-      expect.objectContaining({ estimatedHours: 40, billingMode: 'Pauschal' }),
+      { address: 'Ringstraße 3, 2700 Wiener Neustadt!' },
+      STAND,
     );
   });
 
@@ -537,7 +545,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     await userEvent.type(await screen.findByLabelText(/Bezeichnung/), 'Bad 2. OG');
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() =>
-      expect(updateProject).toHaveBeenCalledWith('b1', expect.objectContaining({ bezeichnung: 'Bad 2. OG' })),
+      expect(updateProject).toHaveBeenCalledWith('b1', { bezeichnung: 'Bad 2. OG' }, STAND),
     );
   });
 
@@ -587,6 +595,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ billingMode: 'Regie' }),
+      STAND,
     );
   });
 
@@ -602,6 +611,7 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     expect(updateProject).toHaveBeenCalledWith(
       'b1',
       expect.objectContaining({ customerId: 'k2', customerName: 'Bäckerei Süd' }),
+      STAND,
     );
   });
 
@@ -662,6 +672,75 @@ describe('Die Stammdaten für alle, die ändern dürfen', () => {
     await vi.waitFor(() => expect(updateProject).toHaveBeenCalled());
     expect(baustelleUmnummern).not.toHaveBeenCalled();
     expect(screen.queryByText(/Projektnummer ändern\?/)).not.toBeInTheDocument();
+  });
+
+  it('Nummer und ein anderes Feld: erst die Nummer, dann nur das Feld (A-2)', async () => {
+    zeige();
+    await bearbeite();
+    const feld = await screen.findByLabelText(/Projektnummer/);
+    await userEvent.clear(feld);
+    await userEvent.type(feld, '2026-110');
+    await userEvent.type(screen.getByLabelText(/Bezeichnung/), 'Bad');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Nummer ändern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenCalledWith('b1', { bezeichnung: 'Bad' }, STAND));
+    expect(baustelleUmnummern).toHaveBeenCalledWith('b1', '2026-110');
+    expect(baustelleUmnummern.mock.invocationCallOrder[0]).toBeLessThan(updateProject.mock.invocationCallOrder[0]);
+  });
+
+  /** Einmal „überholt“, und beim neuerlichen Laden steht die Änderung des anderen da. */
+  const inzwischenGeaendert = (fremd: Partial<Project>) => {
+    updateProject.mockImplementationOnce(async () => {
+      baustellen = [{ ...BAUSTELLE, ...fremd, updatedAt: STAND + 5 }];
+      throw Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' });
+    });
+  };
+
+  it('inzwischen anderswo dasselbe Feld geändert: fragt nach, statt still zu überschreiben (A-2, E-F14)', async () => {
+    zeige();
+    await bearbeite();
+    const feld = await screen.findByLabelText(/Bezeichnung/);
+    await userEvent.type(feld, 'Bad');
+    inzwischenGeaendert({ bezeichnung: 'Küche', description: 'neu vom Büro' });
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByText('Inzwischen geändert — übernehmen?')).toBeInTheDocument();
+    expect(screen.getByText(/während hier bearbeitet wurde: Bezeichnung\./)).toBeInTheDocument();
+    // Bis zur Entscheidung geht nichts hinaus; die eigene Eingabe steht noch da, die andere Änderung ist geholt.
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled();
+    expect(updateProject).toHaveBeenCalledTimes(1);
+    expect(feld).toHaveValue('Bad');
+    expect(screen.getByLabelText(/Beschreibung/)).toHaveValue('neu vom Büro');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Meine Eingabe behalten' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenLastCalledWith('b1', { bezeichnung: 'Bad' }, STAND + 5));
+  });
+
+  it('„Übernehmen“ holt den anderen Stand; was sonst getippt ist, bleibt', async () => {
+    zeige();
+    await bearbeite();
+    await userEvent.type(await screen.findByLabelText(/Bezeichnung/), 'Bad');
+    await userEvent.type(screen.getByLabelText(/Baustellenadresse/), '!');
+    inzwischenGeaendert({ bezeichnung: 'Küche' });
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Übernehmen' }));
+    expect(screen.getByLabelText(/Bezeichnung/)).toHaveValue('Küche');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenLastCalledWith(
+      'b1', { address: 'Ringstraße 3, 2700 Wiener Neustadt!' }, STAND + 5,
+    ));
+  });
+
+  it('gleich geblieben: verschiedene Felder fragen nicht — beide Änderungen bleiben stehen', async () => {
+    zeige();
+    await bearbeite();
+    await userEvent.type(await screen.findByLabelText(/Bezeichnung/), 'Bad');
+    inzwischenGeaendert({ status: 'Pausiert', estimatedHours: 60 });
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() => expect(updateProject).toHaveBeenLastCalledWith('b1', { bezeichnung: 'Bad' }, STAND + 5));
+    expect(screen.queryByText('Inzwischen geändert — übernehmen?')).toBeNull();
+    expect(await screen.findByText('Baustelle gespeichert')).toBeInTheDocument();
   });
 
   it('verwirft die Änderung auf Wunsch wieder', async () => {

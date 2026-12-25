@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import KnopfLink from '@/components/KnopfLink';
 import { einsaetzeDerBaustelle } from '@/lib/db/assignments';
 import type { Assignment } from '@/types';
@@ -15,7 +15,9 @@ import { useAuth } from '@/app/AuthContext';
 import { useUngespeichertWarnung } from '@/lib/ungespeichert';
 import BetriebsurlaubHinweis from './BetriebsurlaubHinweis';
 import { baustelleUmnummern, listProjectsByIds, updateProject } from '@/lib/db/projects';
-import { alsEntwurf, gleich, stammdatenFehler, stundenbudgetAus, type BaustellenEntwurf } from './baustellenEntwurf';
+import { BAUSTELLE_GRUPPEN, BAUSTELLE_NAMEN, aenderungAus, alsEntwurf, gleich, stammdatenFehler, type BaustellenEntwurf } from './baustellenEntwurf';
+import { abgeglichenSpeichern, uebernommen, ueberholt, type StandFrage } from '@/lib/standabgleich';
+import StandRueckfrage from '@/components/StandRueckfrage';
 import BaustellenPlaene from './BaustellenPlaene';
 import BaustellenScheine, { SCHEINE_JE_SEITE, ScheinZeilen, type AktenScheineStand } from './BaustellenScheine';
 import { listUsers } from '@/lib/db/users';
@@ -172,6 +174,10 @@ export default function BaustellenakteView() {
   const [plaeneStand, setPlaeneStand] = useState<WithId<BaustellenDokument>[] | null | 'fehler'>(null);
   const [scheinStand, setScheinStand] = useState<AktenScheineStand>({ scheine: null, verrechnet: new Set(), fehler: false });
   const [speicherFehler, setSpeicherFehler] = useState<string | null>(null);
+  /** Jemand hat dieselbe Angabe geändert, während hier bearbeitet wurde (E-F14). */
+  const [standFrage, setStandFrage] = useState<StandFrage<BaustellenEntwurf> | null>(null);
+  /** Die eigene Eingabe auf dem neuen Stand — der Wechsel des Stands darf sie nicht verwerfen. */
+  const aufNeuemStand = useRef<BaustellenEntwurf | null>(null);
   /** Eine geänderte Nummer wird erst nach Rückfrage gespeichert. */
   const [nummerFragen, setNummerFragen] = useState<{ alt: string; neu: string } | null>(null);
   /*
@@ -357,7 +363,8 @@ export default function BaustellenakteView() {
     jedes erneute Zeichnen die halb getippte Eingabe.
   */
   useEffect(() => {
-    setEntwurf(daten ? alsEntwurf(daten) : null);
+    setEntwurf(daten ? aufNeuemStand.current ?? alsEntwurf(daten) : null);
+    aufNeuemStand.current = null;
   }, [daten]);
 
   const geaendert = entwurf !== null && daten !== null && !gleich(entwurf, alsEntwurf(daten));
@@ -413,71 +420,59 @@ export default function BaustellenakteView() {
       return;
     }
     const neueNummer = entwurf.projectNumber.trim();
-    const nummerNeu = neueNummer !== daten.projectNumber;
-    if (nummerNeu && !nummerBestaetigt) {
+    if (neueNummer !== daten.projectNumber && !nummerBestaetigt) {
       setNummerFragen({ alt: daten.projectNumber, neu: neueNummer });
       return;
     }
     setSpeichert(true);
     setSpeicherFehler(null);
-    /*
-      DIE NUMMER GEHT EIGENE WEGE. An ihr hängen Buchungen, Scheine und
-      Einsätze als Text; `baustelle_umnummern` zieht sie in einem Schritt
-      nach oder lehnt mit Grund ab. Über `updateProject` gewechselt, blieben
-      sie auf der alten Nummer stehen — genau so war es bis zum 23.09.
-    */
-    if (nummerNeu) {
-      try {
-        await baustelleUmnummern(id, neueNummer);
-      } catch (e) {
-        setSpeicherFehler(grundAus(e, 'Die Nummer konnte nicht geändert werden.'));
-        setSpeichert(false);
+    const laden = async () => (await listProjectsByIds(companyId, [id]))[0] ?? null;
+    let nummerNeu = false;
+    let nummerFehler: string | null = null;
+    try {
+      const { ueberholt: neu } = await abgeglichenSpeichern({
+        daten,
+        entwurf: { ...entwurf, projectNumber: neueNummer },
+        alsEntwurf,
+        gruppen: BAUSTELLE_GRUPPEN,
+        laden,
+        schreiben: async (eingabe, grundlage) => {
+          let stand = grundlage.updatedAt;
+          /*
+            DIE NUMMER GEHT EIGENE WEGE. An ihr hängen Buchungen, Scheine und
+            Einsätze als Text; `baustelle_umnummern` zieht sie in einem Schritt
+            nach oder lehnt mit Grund ab. Über `updateProject` gewechselt, blieben
+            sie auf der alten Nummer stehen — genau so war es bis zum 23.09.
+          */
+          if (eingabe.projectNumber !== grundlage.projectNumber) {
+            // Das Umnummern vergleicht keinen Stand: vorher nachsehen, danach den neuen nehmen.
+            if (stand && (await laden())?.updatedAt !== stand) throw ueberholt();
+            try {
+              await baustelleUmnummern(id, eingabe.projectNumber);
+            } catch (e) {
+              nummerFehler = grundAus(e, 'Die Nummer konnte nicht geändert werden.');
+              throw e;
+            }
+            nummerNeu = true;
+            if (stand) stand = (await laden())?.updatedAt;
+          }
+          await updateProject(id, aenderungAus(eingabe, alsEntwurf(grundlage), liegenschaftenAn), stand);
+        },
+      });
+      if (neu) {
+        aufNeuemStand.current = neu.entwurf;
+        setBaustelle({ zustand: 'bereit', daten: neu.daten });
+        setStandFrage(neu.frage);
         return;
       }
-    }
-    try {
-      await updateProject(id, {
-        customerId: entwurf.customerId || undefined,
-        customerName: entwurf.customerName,
-        bezeichnung: entwurf.bezeichnung.trim(),
-        address: entwurf.address,
-        status: entwurf.status,
-        // Leer heisst „nicht festgelegt" — der Schein rechnet dann mit Regie,
-        // wie bisher. Eine leere Zeichenkette in die Daten zu schreiben wäre
-        // ein dritter Zustand, den niemand entworfen hat. `null`, nicht
-        // weglassen: weggelassen bliebe die alte Art in der Datenbank stehen.
-        billingMode: entwurf.billingMode || null,
-        // Leeres Feld heisst „kein Budget" — dann bleibt die Ampel der
-        // Projektauswertung bewusst aus, statt 0 h anzunehmen. Auch hier
-        // `null`, damit ein geleertes Budget wirklich weg ist.
-        estimatedHours: stundenbudgetAus(entwurf.estimatedHours) ?? null,
-        description: entwurf.description,
-        startDate: entwurf.startDate,
-        endDate: entwurf.endDate,
-        contactName: entwurf.contactName,
-        contactPhone: entwurf.contactPhone,
-        // A8: leer heißt „nicht angegeben“ — `null`, damit ein geleertes Feld wirklich leer ist.
-        dringlichkeit: entwurf.dringlichkeit || null,
-        wunschtermin: entwurf.wunschtermin || null,
-        assignedEmployees: entwurf.assignedEmployees,
-        projectManagers: entwurf.projectManagers,
-        /*
-          LIEGENSCHAFT UND TOP (M02c) nur, wenn sie sich geändert haben — und
-          nur mit der Unterfähigkeit. Ausgeschaltet bleibt eine bestehende
-          Zuordnung, wie sie ist; leer heißt lösen.
-        */
-        ...(liegenschaftenAn && (entwurf.liegenschaftId !== (daten.liegenschaftId ?? '') || entwurf.topId !== (daten.topId ?? ''))
-          ? { liegenschaftId: entwurf.liegenschaftId || null, topId: (entwurf.liegenschaftId && entwurf.topId) || null }
-          : {}),
-      });
       setBearbeitet(false);
       toast.success(nummerNeu ? `Baustelle gespeichert — jetzt ${neueNummer}` : 'Baustelle gespeichert');
       setVersuch((v) => v + 1);
     } catch {
       setSpeicherFehler(
-        nummerNeu
+        nummerFehler ?? (nummerNeu
           ? `Die Nummer ist auf ${neueNummer} geändert, die übrigen Angaben aber nicht gespeichert.`
-          : 'Die Baustelle konnte nicht gespeichert werden.',
+          : 'Die Baustelle konnte nicht gespeichert werden.'),
       );
       // Die Nummer steht bereits neu — die Akte muss sie zeigen.
       if (nummerNeu) setVersuch((v) => v + 1);
@@ -485,6 +480,12 @@ export default function BaustellenakteView() {
       setSpeichert(false);
     }
   }
+
+  const verwerfen = () => {
+    if (daten) setEntwurf(alsEntwurf(daten));
+    setSpeicherFehler(null);
+    setStandFrage(null);
+  };
 
   if (baustelle.zustand === 'laedt') {
     return (
@@ -835,10 +836,14 @@ export default function BaustellenakteView() {
         { id: 'plaene', titel: 'Pläne', sprungziele: ['b-plaene'], inhalt: plaene },
       ]} />
       {darfAendern && entwurf && <AktenBearbeiten offen={bearbeitet} titel="Baustelle bearbeiten"
-        geaendert={geaendert} speichert={speichert} onSchliessen={() => setBearbeitet(false)} onVerwerfen={() => { setEntwurf(alsEntwurf(b)); setSpeicherFehler(null); }}>
+        geaendert={geaendert} speichert={speichert} onSchliessen={() => setBearbeitet(false)} onVerwerfen={verwerfen}>
         <StammdatenFormular liegenschaftenAn={liegenschaftenAn} entwurf={entwurf} setEntwurf={setEntwurf} staff={staff} leads={leads} namenDa={namenDa}
           geaendert={geaendert} speichert={speichert} fehler={speicherFehler} onSpeichern={() => void stammdatenSpeichern()}
-          onVerwerfen={() => setEntwurf(alsEntwurf(b))} angebote={angenommene} angeboteSichtbar={angeboteSichtbar} />
+          rueckfrage={<StandRueckfrage frage={standFrage} namen={BAUSTELLE_NAMEN} onEntscheiden={(ja) => {
+            if (ja && standFrage) setEntwurf(uebernommen(entwurf, standFrage));
+            setStandFrage(null);
+          }} />}
+          gesperrt={!!standFrage} onVerwerfen={verwerfen} angebote={angenommene} angeboteSichtbar={angeboteSichtbar} />
       </AktenBearbeiten>}
 
       {nachweisOffen && (
@@ -955,6 +960,9 @@ interface FormularProps {
   fehler: string | null;
   onSpeichern: () => void;
   onVerwerfen: () => void;
+  /** „Inzwischen geändert — übernehmen?“; bis zur Entscheidung ist das Speichern gesperrt (E-F14). */
+  rueckfrage: ReactNode;
+  gesperrt: boolean;
   /** Für den Hinweis, woher der Pauschalpreis kommt (M14) — die angenommenen, vollständig (A-4). */
   angebote: Quote[];
   angeboteSichtbar: boolean;
@@ -970,7 +978,7 @@ interface FormularProps {
  */
 function StammdatenFormular({
   liegenschaftenAn, entwurf, setEntwurf, staff, leads, namenDa,
-  geaendert, speichert, fehler, onSpeichern, onVerwerfen, angebote, angeboteSichtbar,
+  geaendert, speichert, fehler, onSpeichern, onVerwerfen, rueckfrage, gesperrt, angebote, angeboteSichtbar,
 }: FormularProps) {
   const setze = <F extends keyof BaustellenEntwurf>(feld: F, wert: BaustellenEntwurf[F]) =>
     setEntwurf({ ...entwurf, [feld]: wert });
@@ -1188,7 +1196,8 @@ function StammdatenFormular({
         Schreibtisch steht sie rechtsbündig unter den Daten. So ist
         „Speichern" nach einer Änderung zu erreichen, ohne ans Ende zu rollen.
       */}
-      <Speicherleiste geaendert={geaendert} speichert={speichert} onVerwerfen={onVerwerfen} onSpeichern={onSpeichern} />
+      {rueckfrage}
+      <Speicherleiste geaendert={geaendert} speichert={speichert} speichernGesperrt={gesperrt} onVerwerfen={onVerwerfen} onSpeichern={onSpeichern} />
     </>
   );
 }

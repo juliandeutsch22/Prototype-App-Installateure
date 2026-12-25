@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { TERMIN_ARTEN, type AppUser, type Termin, type TerminArt } from '@/types';
-import { terminAendern, terminAnlegen } from '@/lib/db/termine';
+import { getTermin, terminAendern, terminAnlegen, type TerminEingabe } from '@/lib/db/termine';
+import { abgeglichenSpeichern, nurGeaendert, uebernommen, type Gruppen, type StandFrage } from '@/lib/standabgleich';
+import StandRueckfrage from '@/components/StandRueckfrage';
 import { listAbwesendInRange, type Abwesenheit } from '@/lib/db/vacations';
 import { useAuth } from '@/app/AuthContext';
 import { fehltBeimTermin } from '@/features/assignments/besetzung';
@@ -27,6 +29,21 @@ export type TerminVorgabe =
   | { bezug: 'frei'; datum: string }
   | { bezug: 'baustelle'; projectNumber: string }
   | { bezug: 'kunde'; customerId: string; baustellen: { projectNumber: string; label: string }[] };
+
+/** Was das Formular von einem bestehenden Termin zeigt — leer ist überall Leertext, auch wo die Datenbank `null` führt. */
+const eingabeVon = (t: Termin): TerminEingabe => ({
+  art: t.art, datum: t.datum, zeitVon: t.zeitVon ?? '', zeitBis: t.zeitBis ?? '',
+  projectNumber: t.projectNumber ?? '', customerId: t.customerId ?? '', teilnehmer: t.teilnehmer ?? [], notiz: t.notiz ?? '',
+});
+
+/** Was nur zusammen stimmt: Tag und Uhrzeit; Baustelle oder Kunde — genau eines von beiden. */
+const GRUPPEN: Gruppen<TerminEingabe> = [['datum', 'zeitVon', 'zeitBis'], ['projectNumber', 'customerId']];
+
+/** Wie die Angaben in der Rückfrage „Inzwischen geändert“ heißen. */
+const FELDNAMEN: Record<keyof TerminEingabe, string> = {
+  art: 'Art', datum: 'Tag', zeitVon: 'Uhrzeit', zeitBis: 'Uhrzeit', projectNumber: 'Wo', customerId: 'Wo',
+  teilnehmer: 'Teilnehmer', notiz: 'Notiz',
+};
 
 /**
  * EIN TERMIN, DER KEIN EINSATZ IST (Plan 10.4): Art, Tag, Uhrzeit oder
@@ -83,6 +100,24 @@ export default function TerminFormular({
   /** Die Kennung des neuen Termins: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
   const kennung = useRef(crypto.randomUUID());
   const [speichert, setSpeichert] = useState(false);
+  /*
+    DER LETZTE GEWINNT NICHT MEHR STILL (N-P-6): geändert wird nur, was hier
+    geändert wurde, auf dem Stand, der beim Öffnen dastand (E-F14). `basis`
+    ist dieser Stand; nach einer Rückfrage der neue.
+  */
+  const [basis, setBasis] = useState(termin);
+  const [standFrage, setStandFrage] = useState<StandFrage<TerminEingabe> | null>(null);
+  const eintragen = (e: TerminEingabe) => {
+    setArt(e.art);
+    setDatum(e.datum);
+    setZeitVon(e.zeitVon ?? '');
+    setZeitBis(e.zeitBis ?? '');
+    setWo(e.customerId ? 'kunde' : 'baustelle');
+    setProjectNumber(e.projectNumber ?? '');
+    setCustomerId(e.customerId ?? '');
+    setTeilnehmer(e.teilnehmer);
+    setNotiz(e.notiz ?? '');
+  };
 
   /*
     WER AN DEM TAG FEHLT (P-6): beim Einteilen warnt das Formular längst, bei
@@ -117,6 +152,8 @@ export default function TerminFormular({
 
   async function speichern(e: FormEvent) {
     e.preventDefault();
+    // Die Eingabetaste speichert auch — die Rückfrage geht vor.
+    if (standFrage) return;
     setFehler(null);
     if (!datum) return setFehler('Bitte einen Tag wählen.');
     if (zeitVon && zeitBis && zeitBis <= zeitVon) return setFehler('„Bis“ muss nach „Von“ liegen.');
@@ -126,21 +163,26 @@ export default function TerminFormular({
       return setFehler(wo === 'baustelle' ? 'Bitte eine Baustelle wählen.' : 'Bitte einen Kunden wählen.');
     }
     setSpeichert(true);
-    const eingabe = {
-      art,
-      datum,
-      zeitVon,
-      zeitBis,
-      projectNumber: baustelle || null,
-      customerId: kunde || null,
-      teilnehmer,
-      notiz,
-    };
+    const eingabe: TerminEingabe = { art, datum, zeitVon, zeitBis, projectNumber: baustelle, customerId: kunde, teilnehmer, notiz };
     try {
       let id = termin?.id ?? '';
-      if (termin) await terminAendern(termin.id, eingabe);
-      else {
-        id = await terminAnlegen(companyId, eingabe, kennung.current);
+      if (basis) {
+        const { ueberholt } = await abgeglichenSpeichern({
+          daten: basis,
+          entwurf: eingabe,
+          alsEntwurf: eingabeVon,
+          gruppen: GRUPPEN,
+          laden: () => getTermin(companyId, basis.id),
+          schreiben: (e, grundlage) => terminAendern(basis.id, nurGeaendert(e, eingabeVon(grundlage), GRUPPEN), grundlage.updatedAt),
+        });
+        if (ueberholt) {
+          setBasis(ueberholt.daten);
+          eintragen(ueberholt.entwurf);
+          setStandFrage(ueberholt.frage);
+          return;
+        }
+      } else {
+        id = await terminAnlegen(companyId, { ...eingabe, projectNumber: baustelle || null, customerId: kunde || null }, kennung.current);
         kennung.current = crypto.randomUUID();
       }
       toast.success(termin ? 'Termin geändert' : 'Termin angelegt');
@@ -243,13 +285,22 @@ export default function TerminFormular({
       <TextareaField id="termin-notiz" label="Notiz" value={notiz} onChange={(e) => setNotiz(e.target.value)} />
 
       {fehler && <ErrorState message={fehler} />}
+      <StandRueckfrage frage={standFrage} namen={FELDNAMEN} onEntscheiden={(ja) => {
+        if (ja && standFrage) {
+          eintragen(uebernommen({
+            art, datum, zeitVon, zeitBis, teilnehmer, notiz,
+            projectNumber: wo === 'baustelle' ? projectNumber : '', customerId: wo === 'kunde' ? customerId : '',
+          }, standFrage));
+        }
+        setStandFrage(null);
+      }} />
 
       {zusatz}
       {/* Der Fensterfuß wie überall (E72, R7): Linie darüber, Abbrechen gerahmt, die Hauptaktion zuletzt. */}
       <div className="planung-fuss mt-0">
         <div className="planung-fuss-knoepfe">
           <Button type="button" variant="secondary" onClick={onAbbrechen} disabled={speichert}>Abbrechen</Button>
-          <Button type="submit" loading={speichert}>{termin ? 'Änderung speichern' : 'Termin anlegen'}</Button>
+          <Button type="submit" loading={speichert} disabled={!!standFrage}>{termin ? 'Änderung speichern' : 'Termin anlegen'}</Button>
         </div>
       </div>
     </form>

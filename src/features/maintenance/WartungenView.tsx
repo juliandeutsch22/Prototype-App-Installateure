@@ -14,11 +14,14 @@ import {
   wartungErledigt,
   wartungTagBerichtigen,
   type NewWartung,
+  type WartungAenderung,
 } from '@/lib/db/wartungen';
 import { getWartung, wartungEinplanen } from '@/lib/db/wartungen';
 import { neuFuerLaden, neuFuerLesen, ohneNeuFuer } from '@/features/customers/neuFuer';
 import { naechsterSchritt } from '@/features/projects/naechsterSchritt';
 import WartungVerlauf from './WartungVerlauf';
+import { abgeglichenSpeichern, nurGeaendert, uebernommen, ueberholt, type Gruppen, type StandFrage } from '@/lib/standabgleich';
+import StandRueckfrage from '@/components/StandRueckfrage';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
 import { listProjectsByNumbers, listRecentProjects } from '@/lib/db/projects';
@@ -115,6 +118,60 @@ const LEER = (): NewWartung => ({
   baujahr: null,
   preis: null,
 });
+
+/** Was das Formular von einer bestehenden Wartung zeigt — samt Anlagendaten (M39). */
+const formularVon = (w: Wartung): NewWartung => ({
+  customerId: w.customerId,
+  customerName: w.customerName,
+  anlage: w.anlage,
+  address: w.address ?? '',
+  intervallMonate: w.intervallMonate,
+  zuletztAm: w.zuletztAm ?? '',
+  faelligAm: w.faelligAm,
+  aktiv: w.aktiv !== false,
+  hinweis: w.hinweis ?? '',
+  hersteller: w.hersteller ?? '',
+  typ: w.typ ?? '',
+  seriennummer: w.seriennummer ?? '',
+  baujahr: w.baujahr ?? null,
+  preis: w.preis ?? null,
+});
+
+/** Das ganze Formular samt Liegenschaft und Top — für den Abgleich mit dem gespeicherten Stand. */
+type WartungEingabe = NewWartung & { liegenschaftId: string; topId: string };
+const eingabeVon = (w: Wartung): WartungEingabe => ({ ...formularVon(w), liegenschaftId: w.liegenschaftId ?? '', topId: w.topId ?? '' });
+
+/** Was nur zusammen stimmt: der Kunde und wo seine Anlage steht; der Tag, das Intervall und der Termin daraus. */
+const GRUPPEN: Gruppen<WartungEingabe> = [
+  ['customerId', 'customerName', 'address', 'liegenschaftId', 'topId'], ['zuletztAm', 'intervallMonate', 'faelligAm'],
+];
+
+/** Wie die Angaben in der Rückfrage „Inzwischen geändert“ heißen. */
+const FELDNAMEN: Partial<Record<keyof WartungEingabe, string>> = {
+  customerId: 'Kunde', customerName: 'Kunde', anlage: 'Anlage', address: 'Standort', liegenschaftId: 'Liegenschaft',
+  topId: 'Liegenschaft', zuletztAm: 'Zuletzt gewartet', intervallMonate: 'Intervall', faelligAm: 'Nächster Termin',
+  aktiv: 'Vereinbarung läuft', hinweis: 'Hinweis', hersteller: 'Hersteller', typ: 'Typ', seriennummer: 'Seriennummer',
+  baujahr: 'Baujahr', preis: 'Preis',
+};
+
+/**
+ * NUR, WAS GEÄNDERT WURDE (N-P-4). Vorher ging alles zurück, was beim Öffnen
+ * dastand: hatte ein Kollege inzwischen „Erledigt“ eingetragen, setzte eine
+ * Änderung am Hinweis die Fälligkeit wieder auf den alten Tag.
+ *
+ * Ein geleertes Feld geht als `null`: weggelassen — so war es bei Standort,
+ * Hinweis und Tag — meldete die App „Wartung geändert“, und der alte Wert
+ * stand weiter da.
+ */
+function aenderungAus(eingabe: WartungEingabe, basis: WartungEingabe, liegenschaftenAn: boolean): WartungAenderung {
+  const { liegenschaftId: _l, topId: _t, ...felder } = nurGeaendert(eingabe, basis, GRUPPEN);
+  void _l; void _t;
+  const raus: WartungAenderung = Object.fromEntries(
+    Object.entries(felder).map(([f, w]) => [f, typeof w === 'string' ? w.trim() || null : w]),
+  );
+  // M02c: nur, was sich an Liegenschaft und Top geändert hat — ausgeschaltet nichts.
+  return liegenschaftenAn ? { ...raus, ...zuordnungAenderung(eingabe, { liegenschaftId: basis.liegenschaftId || null, topId: basis.topId || null }) } : raus;
+}
 
 /**
  * DER NÄCHSTE TERMIN FOLGT AUS „ZULETZT GEWARTET“ PLUS INTERVALL
@@ -242,6 +299,8 @@ export default function WartungenView() {
   /** Liegenschaft und Top der Wartung (M02c) — nur mit der Unterfähigkeit. */
   const liegenschaftenAn = useModul('kunden.liegenschaften');
   const [ort, setOrt] = useState({ liegenschaftId: '', topId: '' });
+  /** Jemand hat dieselbe Angabe geändert, während hier bearbeitet wurde (N-P-4, E-F14). */
+  const [standFrage, setStandFrage] = useState<StandFrage<WartungEingabe> | null>(null);
   const [speichert, setSpeichert] = useState(false);
   const [erledigung, setErledigung] = useState<Erledigung | null>(null);
   const [einplanung, setEinplanung] = useState<Einplanung | null>(null);
@@ -458,27 +517,7 @@ export default function WartungenView() {
   const formOeffnen = (w?: WithId<Wartung>) => {
     if (w) {
       setBearbeitet(w);
-      setForm({
-        customerId: w.customerId,
-        customerName: w.customerName,
-        anlage: w.anlage,
-        address: w.address ?? '',
-        intervallMonate: w.intervallMonate,
-        zuletztAm: w.zuletztAm ?? '',
-        faelligAm: w.faelligAm,
-        aktiv: w.aktiv !== false,
-        hinweis: w.hinweis ?? '',
-        /*
-          DIE ANLAGENDATEN KOMMEN MIT (M39). Fehlten sie hier, stünden die
-          Felder leer, und `speichern` schriebe Hersteller, Typ und
-          Seriennummer als leer zurück — eine Änderung am Hinweis löschte sie.
-        */
-        hersteller: w.hersteller ?? '',
-        typ: w.typ ?? '',
-        seriennummer: w.seriennummer ?? '',
-        baujahr: w.baujahr ?? null,
-        preis: w.preis ?? null,
-      });
+      setForm(formularVon(w));
     } else {
       setBearbeitet(null);
       setForm(LEER());
@@ -490,6 +529,7 @@ export default function WartungenView() {
       Beim Anlegen zugeklappt — Anlagendaten und Preis sind dort selten.
     */
     setOrt({ liegenschaftId: w?.liegenschaftId ?? '', topId: w?.topId ?? '' });
+    setStandFrage(null);
     setWeitereOffen(!!w);
     setBerichtigen(false);
     setFormOffen(true);
@@ -523,6 +563,7 @@ export default function WartungenView() {
   const formSchliessen = () => {
     setFormOffen(false);
     setBearbeitet(null);
+    setStandFrage(null);
   };
 
   /**
@@ -557,7 +598,8 @@ export default function WartungenView() {
 
   const speichern = async (e: FormEvent) => {
     e.preventDefault();
-    if (!companyId) return;
+    // Die Eingabetaste speichert auch — die Rückfrage geht vor.
+    if (!companyId || standFrage) return;
     if (!form.customerId) {
       toast.error('Bitte einen Kunden wählen.');
       return;
@@ -582,25 +624,47 @@ export default function WartungenView() {
     }
     setSpeichert(true);
     try {
-      const daten: NewWartung = {
-        ...form,
-        anlage: form.anlage.trim(),
-        address: form.address?.trim() || undefined,
-        hinweis: form.hinweis?.trim() || undefined,
-        zuletztAm: form.zuletztAm || undefined,
-        hersteller: form.hersteller?.trim() || null,
-        typ: form.typ?.trim() || null,
-        seriennummer: form.seriennummer?.trim() || null,
-        // M02c: nur, was sich an Liegenschaft und Top geändert hat — ausgeschaltet nichts.
-        ...(liegenschaftenAn ? zuordnungAenderung(ort, bearbeitet) : {}),
-      };
       if (bearbeitet) {
-        // Erst der Tag, dann der Rest: so gibt es nie einen Augenblick mit beiden Ausführungen.
-        if (berichtigen && tagGeaendert && form.zuletztAm) await wartungTagBerichtigen(bearbeitet.id, form.zuletztAm);
-        await updateWartung(bearbeitet.id, daten);
+        const laden = () => getWartung(companyId, bearbeitet.id);
+        const { ueberholt: neu } = await abgeglichenSpeichern({
+          daten: bearbeitet,
+          entwurf: { ...form, ...ort },
+          alsEntwurf: eingabeVon,
+          gruppen: GRUPPEN,
+          laden,
+          schreiben: async (eingabe, grundlage) => {
+            // Erst der Tag, dann der Rest: so gibt es nie einen Augenblick mit beiden Ausführungen.
+            if (berichtigen && grundlage.zuletztAm && eingabe.zuletztAm && eingabe.zuletztAm !== grundlage.zuletztAm) {
+              // Das Berichtigen vergleicht keinen Stand: vorher nachsehen, danach den neuen nehmen.
+              if (grundlage.updatedAt && (await laden())?.updatedAt !== grundlage.updatedAt) throw ueberholt();
+              await wartungTagBerichtigen(bearbeitet.id, eingabe.zuletztAm);
+              grundlage = (await laden()) ?? grundlage;
+            }
+            await updateWartung(bearbeitet.id, aenderungAus(eingabe, eingabeVon(grundlage), liegenschaftenAn), grundlage.updatedAt);
+          },
+        });
+        if (neu) {
+          const { liegenschaftId, topId, ...felder } = neu.entwurf;
+          setBearbeitet(neu.daten);
+          setForm(felder);
+          setOrt({ liegenschaftId, topId });
+          setStandFrage(neu.frage);
+          return;
+        }
         toast.success('Wartung geändert.');
       } else {
-        await createWartung(companyId, daten, kennung.current);
+        await createWartung(companyId, {
+          ...form,
+          anlage: form.anlage.trim(),
+          address: form.address?.trim() || undefined,
+          hinweis: form.hinweis?.trim() || undefined,
+          zuletztAm: form.zuletztAm || undefined,
+          hersteller: form.hersteller?.trim() || null,
+          typ: form.typ?.trim() || null,
+          seriennummer: form.seriennummer?.trim() || null,
+          // M02c: nur mit der Unterfähigkeit.
+          ...(liegenschaftenAn ? zuordnungAenderung(ort, null) : {}),
+        }, kennung.current);
         toast.success('Wartung angelegt.');
       }
       setFormOffen(false);
@@ -1141,11 +1205,19 @@ export default function WartungenView() {
             />
           </WeitereAngaben>
           <Pflichthinweis />
+          <StandRueckfrage frage={standFrage} namen={FELDNAMEN} onEntscheiden={(ja) => {
+            if (ja && standFrage) {
+              const { liegenschaftId, topId, ...felder } = uebernommen({ ...form, ...ort }, standFrage);
+              setForm(felder);
+              setOrt({ liegenschaftId, topId });
+            }
+            setStandFrage(null);
+          }} />
           {/* U4: Unumkehrbares („Löschen“) im ⋯, nie neben „Speichern“. */}
           <Fensteraktionen
             fest
             about="Wartung"
-            haupt={<Button type="submit" disabled={speichert}>{speichert ? 'Speichert …' : 'Speichern'}</Button>}
+            haupt={<Button type="submit" disabled={speichert || !!standFrage}>{speichert ? 'Speichert …' : 'Speichern'}</Button>}
             zweit={<Button type="button" variant="ghost" onClick={formSchliessen}>Abbrechen</Button>}
             weitere={bearbeitet ? [{ label: 'Löschen …', onSelect: () => setToDelete(bearbeitet), danger: true }] : []}
           />

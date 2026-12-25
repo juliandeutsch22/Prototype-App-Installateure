@@ -8,6 +8,8 @@
  * Vergleich nur wie „der Speichern-Balken benimmt sich komisch" aus.
  */
 import type { Abrechnungsart, EingangDringlichkeit, Project } from '@/types';
+import type { ProjektAenderung } from '@/lib/db/projects';
+import { gleicherWert, nurGeaendert, type Gruppen } from '@/lib/standabgleich';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
 
 /**
@@ -81,20 +83,51 @@ export function alsEntwurf(p: Project): BaustellenEntwurf {
  * grundlos stehen.
  */
 export function gleich(a: BaustellenEntwurf, b: BaustellenEntwurf): boolean {
-  return (Object.keys(a) as (keyof BaustellenEntwurf)[]).every((f) => {
-    const x = a[f];
-    const y = b[f];
-    if (Array.isArray(x) && Array.isArray(y)) return gleicheMenge(x, y);
-    return x === y;
-  });
+  return (Object.keys(a) as (keyof BaustellenEntwurf)[]).every((f) => gleicherWert(a[f], b[f]));
 }
 
-/** Zwei Kennungslisten, ohne Rücksicht auf die Reihenfolge. */
-function gleicheMenge(a: readonly string[], b: readonly string[]): boolean {
-  if (a.length !== b.length) return false;
-  const links = [...a].sort();
-  const rechts = [...b].sort();
-  return links.every((w, i) => w === rechts[i]);
+/** Was nur zusammen stimmt: Kennung und Name des Kunden, der Zeitraum, der Ansprechpartner, Liegenschaft und Top. */
+export const BAUSTELLE_GRUPPEN: Gruppen<BaustellenEntwurf> = [
+  ['customerId', 'customerName'], ['startDate', 'endDate'], ['contactName', 'contactPhone'], ['liegenschaftId', 'topId'],
+];
+
+/** Wie die Angaben in der Rückfrage „Inzwischen geändert“ heißen. */
+export const BAUSTELLE_NAMEN: Record<keyof BaustellenEntwurf, string> = {
+  projectNumber: 'Projektnummer', customerId: 'Kunde', customerName: 'Kunde', bezeichnung: 'Bezeichnung',
+  address: 'Baustellenadresse', status: 'Status', billingMode: 'Abrechnung', estimatedHours: 'Stundenbudget',
+  description: 'Beschreibung', startDate: 'Zeitraum', endDate: 'Zeitraum', contactName: 'Ansprechpartner',
+  contactPhone: 'Ansprechpartner', dringlichkeit: 'Dringlichkeit', wunschtermin: 'Wunschtermin',
+  assignedEmployees: 'Team', projectManagers: 'Projektleitung', liegenschaftId: 'Liegenschaft', topId: 'Liegenschaft',
+};
+
+/**
+ * NUR, WAS GEÄNDERT WURDE (A-2, E-F14) — vorher ging alles zurück, was beim
+ * Öffnen dastand, und überschrieb, was inzwischen jemand anderer gespeichert
+ * hatte.
+ *
+ * Leer heißt „leeren“ und geht als `null`: weggelassen bliebe das alte Budget,
+ * die alte Abrechnungsart in der Datenbank stehen. Leere Daten macht
+ * `updateProject` zu `null`. Die Nummer fehlt: sie geht eigene Wege
+ * (`baustelleUmnummern`). Liegenschaft und Top nur mit der Unterfähigkeit —
+ * ausgeschaltet bleibt eine bestehende Zuordnung, wie sie ist (M02c).
+ */
+export function aenderungAus(entwurf: BaustellenEntwurf, basis: BaustellenEntwurf, liegenschaftenAn: boolean): ProjektAenderung {
+  const { projectNumber: _nr, liegenschaftId, topId, ...rest } = nurGeaendert(entwurf, basis, BAUSTELLE_GRUPPEN);
+  void _nr;
+  const raus: ProjektAenderung = {};
+  const { billingMode, estimatedHours, dringlichkeit, wunschtermin, customerId, bezeichnung, ...gleichnamig } = rest;
+  Object.assign(raus, gleichnamig);
+  if (customerId !== undefined) raus.customerId = customerId || undefined;
+  if (bezeichnung !== undefined) raus.bezeichnung = bezeichnung.trim();
+  if (billingMode !== undefined) raus.billingMode = billingMode || null;
+  if (estimatedHours !== undefined) raus.estimatedHours = stundenbudgetAus(estimatedHours) ?? null;
+  if (dringlichkeit !== undefined) raus.dringlichkeit = dringlichkeit || null;
+  if (wunschtermin !== undefined) raus.wunschtermin = wunschtermin || null;
+  if (liegenschaftenAn && liegenschaftId !== undefined) {
+    raus.liegenschaftId = liegenschaftId || null;
+    raus.topId = (liegenschaftId && topId) || null;
+  }
+  return raus;
 }
 
 /**

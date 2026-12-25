@@ -73,8 +73,8 @@ export function createProject(companyId: string, p: NewProject, kennung?: string
 /** Was beim Ändern mitgeht — `null` leert Abrechnungsart und Stundenbudget (siehe `pg/projects.ts`). */
 export type ProjektAenderung = pg.ProjektAenderung;
 
-export function updateProject(id: string, data: ProjektAenderung): Promise<void> {
-  return pg.updateProject(id, data);
+export function updateProject(id: string, data: ProjektAenderung, stand?: number): Promise<void> {
+  return pg.updateProject(id, data, stand);
 }
 
 export function baustelleUmnummern(id: string, neu: string): Promise<void> {

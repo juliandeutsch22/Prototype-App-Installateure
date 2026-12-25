@@ -124,13 +124,17 @@ export function listWartungenForCustomer(companyId: string, customerId: string, 
 
 export type NewWartung = Omit<Wartung, 'id' | 'companyId' | 'createdAt' | 'updatedAt'>;
 
+/** Beim Ändern heißt `null` „leeren“; weggelassen bleibt das Feld, wie es ist (siehe `updateProject`). */
+export type WartungAenderung = { [F in keyof NewWartung]?: NewWartung[F] | null };
+
 /** `kennung`: eine je geöffnetem Formular (siehe `anlegen`). */
 export function createWartung(companyId: string, w: NewWartung, kennung?: string): Promise<string> {
   return anlegen(WARTUNGEN, companyId, w, undefined, kennung);
 }
 
-export function updateWartung(id: string, data: Partial<NewWartung>): Promise<void> {
-  return aendern(WARTUNGEN, id, data);
+/** `stand`: das `updatedAt`, auf dem die Eingabe beruht — ist es überholt, `SL409` (siehe `aendern`). */
+export function updateWartung(id: string, data: WartungAenderung, stand?: number): Promise<void> {
+  return aendern(WARTUNGEN, id, data, undefined, stand);
 }
 
 export function deleteWartung(id: string): Promise<void> {

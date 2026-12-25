@@ -55,9 +55,9 @@ export function createCustomer(companyId: string, c: NewCustomer, kennung?: stri
 }
 
 export function updateCustomer(
-  companyId: string, id: string, data: Partial<NewCustomer>,
+  companyId: string, id: string, data: Partial<NewCustomer>, stand?: number,
 ): Promise<number> {
-  return pg.updateCustomer(companyId, id, data);
+  return pg.updateCustomer(companyId, id, data, stand);
 }
 
 export function deleteCustomer(companyId: string, id: string): Promise<void> {

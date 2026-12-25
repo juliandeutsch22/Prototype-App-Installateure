@@ -120,7 +120,7 @@ export async function reserveProjectNumber(
   return String(data);
 }
 
-export type NewProject = Omit<Project, 'id' | 'companyId' | 'createdAt'>;
+export type NewProject = Omit<Project, 'id' | 'companyId' | 'createdAt' | 'updatedAt'>;
 
 /**
  * EIN LEERES DATUM IST KEIN DATUM.
@@ -170,7 +170,8 @@ export type ProjektAenderung = Omit<Partial<Project>, 'billingMode' | 'estimated
   estimatedHours?: number | null;
 };
 
-export function updateProject(id: string, data: ProjektAenderung) {
+/** `stand`: das `updatedAt`, auf dem die Eingabe beruht — ist es überholt, `SL409` (siehe `aendern`). */
+export function updateProject(id: string, data: ProjektAenderung, stand?: number) {
   /*
     BEIM ÄNDERN REICHT WEGLASSEN NICHT. Wer ein eingetragenes Datum wieder
     LEERT, will es los sein — ein weggelassenes Feld bliebe in der Datenbank
@@ -179,7 +180,7 @@ export function updateProject(id: string, data: ProjektAenderung) {
   */
   const rein: Record<string, unknown> = { ...data };
   for (const feld of DATUMSFELDER) if (rein[feld] === '') rein[feld] = null;
-  return aendern(BAUSTELLEN, id, rein as Partial<Project>);
+  return aendern(BAUSTELLEN, id, rein as Partial<Project>, undefined, stand);
 }
 
 /**

@@ -19,7 +19,7 @@ const BERT: AppUser = { uid: 'bert', name: 'Bert Monteur', role: 'Mitarbeiter', 
 
 const LIEFERUNG: Termin = {
   id: 't1', companyId: 'perl', art: 'Lieferung', datum: '2026-06-02', zeitVon: '08:00', zeitBis: '10:00',
-  projectNumber: '2026-042', customerId: null, teilnehmer: ['anna'], notiz: 'Wannen, 2 Paletten',
+  projectNumber: '2026-042', customerId: null, teilnehmer: ['anna'], notiz: 'Wannen, 2 Paletten', updatedAt: 1000,
   ortName: 'Familie Huber', ortAdresse: 'Hauptstraße 12, 2700 Wiener Neustadt',
 };
 const ALT: Termin = {
@@ -31,7 +31,9 @@ let termine: Termin[] = [];
 const terminAnlegen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'neu');
 const terminAendern = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 const terminLoeschen = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
+const getTermin = vi.fn<() => Promise<Termin | null>>(async () => null);
 vi.mock('@/lib/db/termine', () => ({
+  getTermin: () => getTermin(),
   listTermineImZeitraum: vi.fn(async () => termine),
   listTermineDerBaustelle: vi.fn(async () => termine),
   listTermineDesKunden: vi.fn(async () => termine),
@@ -306,7 +308,48 @@ describe('Ändern und Löschen', () => {
     await userEvent.type(bis, '11:00');
     await userEvent.click(screen.getByRole('button', { name: 'Änderung speichern' }));
     await waitFor(() => expect(terminAendern).toHaveBeenCalledTimes(1));
-    expect(terminAendern).toHaveBeenCalledWith('t1', expect.objectContaining({ zeitVon: '08:00', zeitBis: '11:00', teilnehmer: ['anna'] }));
+    // Tag und Uhrzeit gehören zusammen; die Teilnehmer gehen seit N-P-6 nicht mehr ungeändert mit.
+    expect(terminAendern).toHaveBeenCalledWith('t1', { datum: '2026-06-02', zeitVon: '08:00', zeitBis: '11:00' }, 1000);
+  });
+
+  /*
+    DER LETZTE GEWANN STILL (N-P-6): wer nur die Notiz ergänzte, setzte Tag,
+    Uhrzeit und Teilnehmer auf den Stand vom Öffnen zurück.
+  */
+  async function notizErgaenzen(fremd: Partial<Termin>) {
+    termine = [LIEFERUNG];
+    zeige({ bezug: 'frei', datum: '2026-06-02' });
+    await userEvent.click(await screen.findByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* ändern/ }));
+    await userEvent.type(screen.getByLabelText('Notiz'), '!');
+    terminAendern.mockImplementationOnce(async () => { throw Object.assign(new Error('Inzwischen anderswo geändert.'), { code: 'SL409' }); });
+    getTermin.mockResolvedValue({ ...LIEFERUNG, ...fremd, updatedAt: 2000 });
+    await userEvent.click(screen.getByRole('button', { name: 'Änderung speichern' }));
+  }
+
+  it('hat inzwischen jemand den Termin verschoben, bleibt das stehen', async () => {
+    await notizErgaenzen({ datum: '2026-06-03', teilnehmer: ['anna', 'bert'] });
+    await waitFor(() => expect(terminAendern).toHaveBeenCalledTimes(2));
+    expect(terminAendern).toHaveBeenLastCalledWith('t1', { notiz: 'Wannen, 2 Paletten!' }, 2000);
+  });
+
+  it('hat jemand dieselbe Notiz geändert, wird gefragt', async () => {
+    await notizErgaenzen({ notiz: 'Wannen, 3 Paletten' });
+    expect(await screen.findByText(/während hier bearbeitet wurde: Notiz\./)).toBeInTheDocument();
+    expect(terminAendern).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Änderung speichern' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
+    expect(screen.getByLabelText('Notiz')).toHaveValue('Wannen, 3 Paletten');
+  });
+
+  it('gibt es ihn nicht mehr, sagt es das', async () => {
+    termine = [LIEFERUNG];
+    zeige({ bezug: 'frei', datum: '2026-06-02' });
+    await userEvent.click(await screen.findByRole('button', { name: /Lieferung \(Aviso\) · 08:00–10:00 am .* ändern/ }));
+    await userEvent.type(screen.getByLabelText('Notiz'), '!');
+    terminAendern.mockImplementationOnce(async () => { throw Object.assign(new Error('x'), { code: 'SL409' }); });
+    getTermin.mockResolvedValue(null);
+    await userEvent.click(screen.getByRole('button', { name: 'Änderung speichern' }));
+    expect(await screen.findByText('Inzwischen gelöscht — es gibt nichts mehr zu ändern.')).toBeInTheDocument();
   });
 
   it('löscht erst nach der Rückfrage', async () => {

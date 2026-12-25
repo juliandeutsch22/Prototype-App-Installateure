@@ -35,6 +35,7 @@ export default function Speicherleiste({
   onSpeichern,
   speichernText = 'Speichern',
   gesperrt = false,
+  speichernGesperrt = false,
   gespeichert = false,
   stand,
 }: {
@@ -49,6 +50,8 @@ export default function Speicherleiste({
   speichernText?: string;
   /** Speichern und Verwerfen gehen gerade nicht (etwa: ein Logo lädt noch hoch); den Grund nennt die Seite. */
   gesperrt?: boolean;
+  /** Nur das Speichern wartet, etwa auf „Inzwischen geändert — übernehmen?“ (E-F14); Verwerfen geht. */
+  speichernGesperrt?: boolean;
   /** Das Speichern ist bestätigt und seither nichts geändert (`useSpeicherstand`). */
   gespeichert?: boolean;
   /** Ein eigener Satz zum Stand statt „Nicht gespeicherte Änderungen“. */
@@ -72,7 +75,7 @@ export default function Speicherleiste({
           onClick={onSpeichern}
           loading={speichert}
           gespeichert={fertig}
-          disabled={gesperrt || fertig}
+          disabled={gesperrt || speichernGesperrt || fertig}
           data-speicherleiste=""
         >
           {speichert ? 'Speichert …' : fertig ? 'Gespeichert' : speichernText}

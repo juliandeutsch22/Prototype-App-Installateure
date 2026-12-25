@@ -195,7 +195,8 @@ describe('Bleibt gleich', () => {
       p_name: String(vorher.name),
       p_rest: {
         id: crypto.randomUUID(), company_id: 'fremd', created_at: '2000-01-01T00:00:00Z',
-        updated_at: '2000-01-01T00:00:00Z', adresse_pruefen: true, angaben_pruefen: true,
+        // `updated_at` ist seit Paket 22 der gesehene Stand (`standBeimSpeichern.test.ts`) — hier der richtige.
+        updated_at: vorher.updated_at, adresse_pruefen: true, angaben_pruefen: true,
         contact_phone: '01 222',
       },
     });

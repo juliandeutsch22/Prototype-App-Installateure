@@ -1110,6 +1110,8 @@ export interface Customer {
   notes?: string;
   active?: boolean;
   createdAt?: number;
+  /** Letzte Änderung — der Stand, auf dem eine Eingabe beruht (E-F14). */
+  updatedAt?: number;
 }
 
 
@@ -1187,6 +1189,8 @@ export interface Project {
   /** Wunschtermin des Kunden aus dem Eingang (A8), `JJJJ-MM-TT`. */
   wunschtermin?: string | null;
   createdAt?: number;
+  /** Letzte Änderung — der Stand, auf dem eine Eingabe beruht (E-F14). */
+  updatedAt?: number;
 }
 
 /**

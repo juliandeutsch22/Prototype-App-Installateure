@@ -17,7 +17,7 @@ src/lib/db/customers.ts#listCustomersByIds: (companyId: string, ids: string[]) =
 src/lib/db/customers.ts#listProjectsForCustomer: (companyId: string, customerId: string, max?: number) => Promise<WithId<Project>[]>
 src/lib/db/customers.ts#listUnlinkedProjectsByName: (companyId: string, customerName: string, max?: number) => Promise<WithId<Project>[]>
 src/lib/db/customers.ts#searchCustomers: (companyId: string, begriff: string, max?: number) => Promise<WithId<Customer>[]>
-src/lib/db/customers.ts#updateCustomer: (companyId: string, id: string, data: Partial<NewCustomer>) => Promise<number>
+src/lib/db/customers.ts#updateCustomer: (companyId: string, id: string, data: Partial<NewCustomer>, stand?: number) => Promise<number>
 src/lib/db/einsatzMaterial.ts#getEinsatzMaterial: (companyId: string, date: string, projectNumber: string) => Promise<WithId<EinsatzMaterial> | null>
 src/lib/db/einsatzMaterial.ts#ladenUmschalten: (companyId: string, date: string, projectNumber: string, positionId: string, an: boolean, vonName: string) => Promise<number>
 src/lib/db/einsatzMaterial.ts#listEinsatzMaterialForDate: (companyId: string, date: string) => Promise<WithId<EinsatzMaterial>[]>
@@ -81,7 +81,7 @@ src/lib/db/projects.ts#listRecentProjects: (companyId: string, max: number) => P
 src/lib/db/projects.ts#reserveProjectNumber: (companyId: string, opts: { seedFrom: number; praefix?: string; }) => Promise<string | null>
 src/lib/db/projects.ts#searchProjects: (companyId: string, begriff: string, max?: number) => Promise<WithId<Project>[]>
 src/lib/db/projects.ts#subscribeRecentProjects: (companyId: string, max: number, cb: (rows: WithId<Project>[]) => void, onError: (e: Error) => void) => () => void
-src/lib/db/projects.ts#updateProject: (id: string, data: ProjektAenderung) => Promise<void>
+src/lib/db/projects.ts#updateProject: (id: string, data: ProjektAenderung, stand?: number) => Promise<void>
 src/lib/db/quotes.ts#ANGEBOT_TREFFER: 100
 src/lib/db/quotes.ts#createQuote: (companyId: string, q: NewQuote, kennung?: string) => Promise<string>
 src/lib/db/quotes.ts#deleteQuote: (id: string) => Promise<void>
@@ -126,7 +126,7 @@ src/lib/db/wartungen.ts#listFaelligeWartungen: (companyId: string, bis: string, 
 src/lib/db/wartungen.ts#listWartungen: (companyId: string, max?: number) => Promise<WithId<Wartung>[]>
 src/lib/db/wartungen.ts#listWartungenForCustomer: (companyId: string, customerId: string, max?: number) => Promise<WithId<Wartung>[]>
 src/lib/db/wartungen.ts#searchWartungen: (companyId: string, begriff: string, max?: number) => Promise<WithId<Wartung>[]>
-src/lib/db/wartungen.ts#updateWartung: (id: string, data: Partial<NewWartung>) => Promise<void>
+src/lib/db/wartungen.ts#updateWartung: (id: string, data: pg.WartungAenderung, stand?: number) => Promise<void>
 src/lib/db/wartungen.ts#wartungEingeplant: (id: string, projectNumber: string) => Promise<void>
 src/lib/db/wartungen.ts#wartungErledigt: (id: string, args: { erledigtAm: string; intervallMonate: number; projectNumber?: string; }) => Promise<void>
 src/lib/db/workSheets.ts#cancelWorkSheet: (id: string, grund: string, vonName: string) => Promise<void>

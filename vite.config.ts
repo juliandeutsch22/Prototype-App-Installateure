@@ -598,6 +598,8 @@ const ZEITREGELN = /\/src\/lib\/(dienstAm|standardZeitfelder|urlaubsregeln|wegze
 const GEMEINSAM_GEHOLT: [string, RegExp][] = [
   ['belegregeln', /\/src\/features\/invoices\/(reverseCharge|skonto|stornoBelegTag|zahlstand)\.ts$/],
   ['neuformular', /\/src\/(components\/NeuFormular\.tsx|lib\/formularEntwurf\.ts)$/],
+  // Das Fenster zum Bearbeiten und der Abgleich mit dem gespeicherten Stand (Paket 22): die Akten brauchen beides.
+  ['bearbeiten', /\/src\/(components\/(FormularFenster|StandRueckfrage)\.tsx|lib\/standabgleich\.ts)$/],
 ];
 
 /**
