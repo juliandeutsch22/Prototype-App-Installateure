@@ -362,6 +362,7 @@ Datei annimmt, ist nicht erprobt (liegt beim BRZ; die Seiten waren von hier nich
 | `rechnungskorrektur` (Einheit: Zahlstand, Skonto, Mahnung, Abzug, Erlös, beide Exporte, Schema 6.1, PDF, Archiv) | 21 grün | 11 rot (jede Stelle ohne die Korrektur) |
 | `ruecklass` (Einheit, Probecontainer): Grundlage und offener Rücklass nach einer Korrektur, App und Datenbank gleich | 21 und 19 grün | je 1 rot (Teilrechnung ungemindert) |
 | `rechnungskorrektur` (Probecontainer) | 18 grün | 5 rot (Folgeregeln von vorher) |
+| `durchklick/rechnungskorrektur.spec.ts`: ausstellen, PDF, Rest an der Rechnung, aufheben (Chromium, Safari am Schreibtisch und iPad) | grün | den Eintrag im ⋯ gibt es am Stand davor nicht |
 | `InvoicesView`, `BaustellenakteView`, `Suchfenster` | grün, 12 neu | 6 rot (Sperre im Einblick, Storno-Sperre, Akte, Suche) |
 | Menge: 60.000 Rechnungen, 20.000 Korrekturen | Monat 6 ms, eine Rechnung 7 ms, Projektleitung 16 ms, Suche 52 ms | — |
 
