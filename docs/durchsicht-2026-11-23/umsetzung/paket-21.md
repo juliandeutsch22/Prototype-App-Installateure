@@ -104,3 +104,7 @@ Stunden eintragen. In Chromium, am Handy, an beiden Tablets und in Safari.
 Beim Prüfen gefunden und behoben: der Zusatz „ausbezahlt … am …“ beim eigenen Saldo konnte nach der Zahl eintreffen;
 am Handy brach die Zeile dann um und schob die Liste. Beides erscheint jetzt zugleich, ohne Auszahlungen (Fehler, kein
 Netz) der Saldo allein (`TimeView.test.tsx`; ohne das Warten rot).
+
+**Einmal rot, nicht nachgestellt:** Im vollen Lauf brach der Aktenweg im lokalen WebKit beim Seitenwechsel mit „WebKit
+encountered an internal error“ ab, danach acht Wiederholungen grün. Text und Stelle passen zur benannten Grenze des
+lokalen WebKit (`grenzen-durchsicht-2026-10-24.md`, Netzwerkprozess); den Nachweis liefert die CI mit dem offiziellen.
