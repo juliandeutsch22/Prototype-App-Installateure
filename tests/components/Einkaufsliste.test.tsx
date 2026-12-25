@@ -34,9 +34,11 @@ const stornieren = vi.fn<(...a: unknown[]) => Promise<number>>(async () => 1);
 const nummern = vi.fn<(...a: unknown[]) => Promise<Map<string, string>>>(async () => new Map());
 const vorschlagGrund = vi.fn<(...a: unknown[]) => Promise<unknown>>(async () => null);
 
+const KATALOG = new Map<string, unknown>([['m1', { articleNumber: 'EV-12', unit: 'Stk' }]]);
+const katalogMap = vi.fn(async () => KATALOG);
+
 vi.mock('@/lib/db/einkauf', () => ({
-  katalogFuer: () =>
-    Promise.resolve(new Map([['m1', { articleNumber: 'EV-12', unit: 'Stk' }]])),
+  katalogFuer: () => katalogMap(),
   alsBestelltMarkieren: (...a: unknown[]) => alsBestellt(...a),
   geliefert: (...a: unknown[]) => geliefert(...a),
   teillieferung: (...a: unknown[]) => teilLieferung(...a),
@@ -119,6 +121,8 @@ function zeige(
 
 beforeEach(() => {
   lagerGeaendert.mockReset();
+  katalogMap.mockReset();
+  katalogMap.mockResolvedValue(KATALOG);
   suchen.mockReset();
   suchen.mockResolvedValue([]);
   vorschlag.mockReset();
@@ -660,6 +664,40 @@ describe('Einkaufsliste — Einheit des Artikels (M-4, N-M-1)', () => {
     await userEvent.type(d.getByLabelText('Ins Lager in Stk'), '20');
     await userEvent.click(d.getByRole('button', { name: 'Alles geliefert' }));
     await waitFor(() => expect(geliefert).toHaveBeenLastCalledWith(['a', 'p1'], undefined, '', { p1: 20 }));
+  });
+
+  /*
+    VORBELEGUNG (M-4, Paket 25). GEGENPROBE: am Stand davor ist das Feld leer,
+    auch wenn der Katalog die Packung kennt.
+  */
+  it('kennt der Artikel seine Packung, steht der Vorschlag im Feld und zieht mit der Teilmenge mit', async () => {
+    katalogMap.mockResolvedValue(new Map([['m1', { articleNumber: 'EV-12', unit: 'Stk', verpackungseinheit: 10 }]]));
+    const jetzt = Date.now() as never;
+    zeige([], undefined, [
+      posten({ id: 'p1', menge: 2, einheit: 'Pkg', bestelltAm: jetzt }),
+      posten({ id: 'p2', menge: 3, einheit: 'm', bestelltAm: jetzt }),
+    ]);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Geliefert …' }))[0]!);
+    const d = within(await screen.findByRole('dialog', { name: 'Lieferung buchen' }));
+    const feld = d.getByLabelText('Ins Lager in Stk');
+    await waitFor(() => expect(feld).toHaveValue('20'));
+    expect(d.getByText(/Vorgeschlagen mit 10 Stk je Packung laut Katalog/)).toBeInTheDocument();
+    await userEvent.clear(d.getByLabelText('Geliefert'));
+    await userEvent.type(d.getByLabelText('Geliefert'), '1');
+    expect(feld).toHaveValue('10');
+    await userEvent.type(feld, '{backspace}2');
+    expect(d.queryByText(/Vorgeschlagen/)).toBeNull();
+    await userEvent.click(d.getByRole('button', { name: 'Geliefert' }));
+    await waitFor(() => expect(teilLieferung).toHaveBeenCalledWith('p1', 1, 2, '', undefined, 12));
+
+    // „Alles geliefert“: Vorschlag, wo er stimmt — bei „3 m“ wird nicht geraten.
+    await userEvent.click(await screen.findByRole('button', { name: 'Alles geliefert …' }));
+    const alle = within(await screen.findByRole('dialog', { name: 'Alles geliefert?' }));
+    const felder = alle.getAllByLabelText('Ins Lager in Stk');
+    expect(felder.map((f) => (f as HTMLInputElement).value)).toEqual(['20', '']);
+    await userEvent.type(felder[1]!, '5');
+    await userEvent.click(alle.getByRole('button', { name: 'Alles geliefert' }));
+    await waitFor(() => expect(geliefert).toHaveBeenLastCalledWith(['p1', 'p2'], undefined, '', { p1: 20, p2: 5 }));
   });
 
   it('N-M-1: ein freier Posten „3 Pkg Pressfitting 15“ — der Name gehört einem Artikel in Stk', async () => {

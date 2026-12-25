@@ -129,6 +129,7 @@ vi.mock('@/lib/db/materialOrders', () => ({
     return () => undefined;
   },
   updateOrderStatus: (...a: unknown[]) => statusSetzen(...a),
+  abholenFragen: (ids: string[]) => abholFragen(ids),
   anforderungLoeschenPruefen: (...a: unknown[]) => loeschenPruefen(...a),
   anforderungLoeschen: (...a: unknown[]) => loeschen(...a),
   anforderungEiligSetzen: (...a: unknown[]) => eiligSetzen(...a),
@@ -142,6 +143,8 @@ vi.mock('@/lib/db/materialOrders', () => ({
   retoureRahmen: async () => null,
 }));
 let wartendeRetouren: WithId<MaterialOrder>[] = [];
+/** Paket 25: welche Anforderung beim Abholen die Menge des Artikels braucht. */
+const abholFragen = vi.fn<(ids: string[]) => Promise<Map<string, unknown>>>(async () => new Map());
 const annehmen = vi.fn<(...a: unknown[]) => Promise<boolean>>(async () => true);
 
 const retoureAnlegen = vi.fn<(...a: unknown[]) => Promise<string>>(async () => 'r1');
@@ -1310,6 +1313,35 @@ describe('Anforderungen — mehrere auf einmal', () => {
     expect(screen.getByText('1 ausgewählt')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Rohr B .* auswählen/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: /Rohr A .* auswählen/ })).not.toBeChecked();
+  });
+
+  /*
+    REST AUS PAKET 6 (Paket 25). GEGENPROBE: am Stand davor bucht die
+    Sammelaktion auch „3 Pkg“ roh als drei Stück, und die Einzelaktion fragt nicht.
+  */
+  it('bucht eine frei getippte in anderer Einheit nicht gesammelt, einzeln fragt sie die Menge des Artikels', async () => {
+    abholFragen.mockResolvedValue(new Map([['a', { artikel: 'Pressfitting 15', einheit: 'Stk', packung: null }]]));
+    anforderungen = [
+      anforderung({ id: 'a', materialName: 'Pressfitting 15', quantity: 3, materialId: undefined, einheit: 'Pkg', status: 'Abholbereit' }),
+      anforderung({ id: 'b', materialName: 'Rohr B', status: 'Abholbereit' }),
+    ];
+    zeige();
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Pressfitting 15 .* auswählen/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Rohr B .* auswählen/ }));
+    await userEvent.click(handlung({ name: 'Alle: nächster Schritt' }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getAllByRole('button').slice(-1)[0]!);
+    const grund = await screen.findByText(/Angefordert in Pkg, im Lager zählt „Pressfitting 15“ in Stk/, { selector: '[role="alert"]' });
+    expect(statusSetzen.mock.calls.map((c) => c[0])).toEqual(['b']);
+
+    await userEvent.click(within(grund.closest('li')!).getByRole('button', { name: /^Abgeholt/ }));
+    const d = within(await screen.findByRole('dialog', { name: 'Bestellung abschließen?' }));
+    const feld = await d.findByLabelText('Aus dem Lager in Stk');
+    expect(feld).toHaveValue('');
+    expect(d.getByRole('button', { name: 'Abschließen' })).toBeDisabled();
+    await userEvent.type(feld, '28');
+    await userEvent.click(d.getByRole('button', { name: 'Abschließen' }));
+    await waitFor(() => expect(statusSetzen).toHaveBeenLastCalledWith('a', 'Erledigt', expect.objectContaining({ mengeArtikel: 28 })));
+    abholFragen.mockResolvedValue(new Map());
   });
 
   it('fragt vor gesammelten Abholungen nach, wie die Einzelaktion — und bucht erst danach', async () => {

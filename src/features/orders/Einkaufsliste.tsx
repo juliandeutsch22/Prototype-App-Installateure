@@ -55,7 +55,8 @@ import {
 import { downloadBestellungPdf } from './bestellungPdf';
 import { zahlAlsText, zahlOder } from '@/lib/zahl';
 import { TeilmengeFeld } from './Teilmenge';
-import { teilwahl } from './teilmengeWahl';
+import ArtikelMengeFeld from './ArtikelMengeFeld';
+import { artikelMengeFehler, gebuchteMenge, mengeAusGebinden, teilwahl } from './teilmengeWahl';
 import { mengeFehler } from '@/lib/einheit';
 import { katalogNachNamen } from '@/lib/db/materials';
 import { grundAus } from '@/lib/fehlerGrund';
@@ -137,7 +138,7 @@ export default function Einkaufsliste({
   ladeStand?: 'laedt' | 'teilweise' | 'fehler' | 'bereit';
 }) {
   const toast = useToast();
-  const [katalog, setKatalog] = useState<Map<string, Pick<Material, 'articleNumber' | 'unit'>>>(new Map());
+  const [katalog, setKatalog] = useState<Map<string, Pick<Material, 'articleNumber' | 'unit' | 'verpackungseinheit'>>>(new Map());
   /** Die Nummer je Artikel und Großhändler (M03a) — bestellt wird mit der des Großhändlers. */
   const [nummern, setNummern] = useState<Map<string, string>>(new Map());
   const [fehler, setFehler] = useState<string | null>(null);
@@ -157,9 +158,11 @@ export default function Einkaufsliste({
   /*
     `artikelMenge` (M-4, N-M-1): trägt ein Posten eine andere Einheit als sein
     Artikel („2 Pkg“ am Artikel in Stk), ist seine Zahl keine Menge des
-    Artikels — gefragt wird, wie viel in der Einheit des Artikels kam.
+    Artikels — gefragt wird, wie viel in der Einheit des Artikels kam. `null`:
+    noch nichts eingetragen; dann steht der Vorschlag aus der
+    Verpackungseinheit im Feld und zieht mit der Teilmenge mit.
   */
-  const [lieferung, setLieferung] = useState<{ o: Unterwegs; menge: string; schein: string; artikelMenge: string } | null>(null);
+  const [lieferung, setLieferung] = useState<{ o: Unterwegs; menge: string; schein: string; artikelMenge: string | null } | null>(null);
   /** „Alles geliefert“ einer Gruppe — mit einer Lieferschein-Nr. für alle; `mengen` wie oben je abweichendem Posten. */
   const [alleLieferung, setAlleLieferung] = useState<{ g: EinkaufsGruppe; schein: string; mengen: Record<string, string> } | null>(null);
   /** Bestellung stornieren (M4) — nur mit Grund; er steht danach im Verlauf. */
@@ -214,7 +217,7 @@ export default function Einkaufsliste({
       .sort().join(NAMEN_TRENNER),
     [lagerPosten],
   );
-  const [nachNamen, setNachNamen] = useState<Map<string, Pick<Material, 'unit'>>>(new Map());
+  const [nachNamen, setNachNamen] = useState<Map<string, Pick<Material, 'unit' | 'verpackungseinheit'>>>(new Map());
   useEffect(() => {
     let weg = false;
     const namen = freieNamen ? freieNamen.split(NAMEN_TRENNER) : [];
@@ -231,7 +234,7 @@ export default function Einkaufsliste({
           const k = namensSchluessel(m.name);
           if (gesucht.has(k)) je.set(k, [...(je.get(k) ?? []), m]);
         }
-        setNachNamen(new Map([...je].filter(([, ms]) => ms.length === 1).map(([k, [m]]) => [k, { unit: m.unit }])));
+        setNachNamen(new Map([...je].filter(([, ms]) => ms.length === 1).map(([k, [m]]) => [k, { unit: m.unit, verpackungseinheit: m.verpackungseinheit }])));
       })
       .catch(() => undefined);
     return () => {
@@ -533,7 +536,7 @@ export default function Einkaufsliste({
                         <Button
                           variant="secondary"
                           loading={laeuft === o.id}
-                          onClick={() => setLieferung({ o, menge: zahlAlsText(o.menge), schein: '', artikelMenge: '' })}
+                          onClick={() => setLieferung({ o, menge: zahlAlsText(o.menge), schein: '', artikelMenge: null })}
                         >
                           Geliefert …
                         </Button>
@@ -622,7 +625,7 @@ export default function Einkaufsliste({
             lieferung.o.art === 'lager' ? 'geht ins Lager' : 'die Anforderung wird abholbereit'}. Das ist der Wareneingang — im Lager nicht noch einmal einbuchen.`
           : ''}
         gesperrt={!lieferung || teilwahl(lieferung.menge, lieferung.o.menge).art === 'fehler'
-          || (!!lieferung.o.artikelEinheit && artikelMengeFehler(lieferung.artikelMenge, lieferung.o.artikelEinheit) !== null)}
+          || (!!lieferung.o.artikelEinheit && artikelMengeFehler(mengeInsLager(lieferung.o, lieferung.artikelMenge, lieferung.menge), lieferung.o.artikelEinheit) !== null)}
         onCancel={() => setLieferung(null)}
         onConfirm={async () => {
           const f = lieferung;
@@ -635,7 +638,7 @@ export default function Einkaufsliste({
           await tun(
             f.o.id,
             async () => ((await (f.o.artikelEinheit
-              ? teillieferung(f.o.id, menge, f.o.menge, f.schein, ort, zahlOder(f.artikelMenge, NaN))
+              ? teillieferung(f.o.id, menge, f.o.menge, f.schein, ort, zahlOder(mengeInsLager(f.o, f.artikelMenge, f.menge), NaN))
               : teillieferung(f.o.id, menge, f.o.menge, f.schein, ort)))
               ? undefined
               : 'Inzwischen schon gebucht oder geändert — die Liste zeigt jetzt den neuen Stand.'),
@@ -662,8 +665,10 @@ export default function Einkaufsliste({
               <ArtikelMengeFeld
                 id="lieferung-artikelmenge"
                 einheit={lieferung.o.artikelEinheit}
-                bestellt={`${fmtMenge(lieferung.o.menge)}${lieferung.o.einheit ? ` ${lieferung.o.einheit}` : ''}`}
-                wert={lieferung.artikelMenge}
+                label={`Ins Lager in ${lieferung.o.artikelEinheit}`}
+                satz={bestelltSatz(lieferung.o)}
+                packung={vorgeschlagen(lieferung.o, lieferung.artikelMenge, lieferung.menge)}
+                wert={mengeInsLager(lieferung.o, lieferung.artikelMenge, lieferung.menge)}
                 onChange={(artikelMenge) => setLieferung({ ...lieferung, artikelMenge })}
               />
             )}
@@ -686,7 +691,7 @@ export default function Einkaufsliste({
           ? `${alleLieferung.g.unterwegs.length} bestellte Zeilen werden als vollständig geliefert gebucht. Fehlt etwas, die Zeile einzeln mit „Geliefert …“ und der gelieferten Menge buchen.`
           : ''}
         gesperrt={!!alleLieferung && alleLieferung.g.unterwegs.some((o) =>
-          !!o.artikelEinheit && artikelMengeFehler(alleLieferung.mengen[o.id] ?? '', o.artikelEinheit) !== null)}
+          !!o.artikelEinheit && artikelMengeFehler(mengeInsLager(o, alleLieferung.mengen[o.id]), o.artikelEinheit) !== null)}
         onCancel={() => setAlleLieferung(null)}
         onConfirm={async () => {
           const f = alleLieferung;
@@ -696,7 +701,7 @@ export default function Einkaufsliste({
           // M-4: nur die abweichenden Posten tragen eine Menge in der Einheit ihres Artikels.
           const mengen = Object.fromEntries(f.g.unterwegs
             .filter((o) => o.artikelEinheit)
-            .map((o) => [o.id, zahlOder(f.mengen[o.id] ?? '', NaN)]));
+            .map((o) => [o.id, zahlOder(mengeInsLager(o, f.mengen[o.id]), NaN)]));
           const ort = zielOrt || undefined;
           await tun(
             `alle-${f.g.supplierId}`,
@@ -718,8 +723,10 @@ export default function Einkaufsliste({
                 key={o.id}
                 id={`alle-artikelmenge-${o.id}`}
                 einheit={o.artikelEinheit!}
-                bestellt={`${fmtMenge(o.menge)}${o.einheit ? ` ${o.einheit}` : ''} × ${o.bezeichnung}`}
-                wert={alleLieferung.mengen[o.id] ?? ''}
+                label={`Ins Lager in ${o.artikelEinheit}`}
+                satz={bestelltSatz(o, true)}
+                packung={vorgeschlagen(o, alleLieferung.mengen[o.id])}
+                wert={mengeInsLager(o, alleLieferung.mengen[o.id])}
                 onChange={(wert) => setAlleLieferung({ ...alleLieferung, mengen: { ...alleLieferung.mengen, [o.id]: wert } })}
               />
             ))}
@@ -809,39 +816,18 @@ export default function Einkaufsliste({
 /** Trennt die Namen in der Abhängigkeit des Nachschlagens — ein Zeichen, das in keinem Namen steht. */
 const NAMEN_TRENNER = '\u0000';
 
-/** Was an der Menge in der Einheit des Artikels nicht stimmt — `null`, wenn sie passt. */
-function artikelMengeFehler(text: string, einheit: string): string | null {
-  if (!text.trim()) return 'Bitte die Menge eintragen.';
-  return mengeFehler(zahlOder(text, NaN), einheit);
+/** Was im Feld „Ins Lager“ steht: die Eingabe, sonst der Vorschlag aus der Verpackungseinheit. */
+function mengeInsLager(o: Unterwegs, eingabe: string | null | undefined, teil = ''): string {
+  return eingabe ?? mengeAusGebinden(gebuchteMenge(teil, o.menge), o.einheit, o.artikelPackung, o.artikelEinheit ?? '');
 }
 
-/**
- * DIE MENGE IN DER EINHEIT DES ARTIKELS (M-4, N-M-1): für einen Posten, der
- * anders bestellt ist, als der Artikel zählt („2 Pkg“, Artikel in Stk). Die
- * Datenbank bucht genau diese Zahl — die des Postens wäre keine Menge des
- * Artikels. Der Posten selbst bleibt, wie er bestellt war.
- */
-function ArtikelMengeFeld({
-  id, einheit, bestellt, wert, onChange,
-}: { id: string; einheit: string; bestellt: string; wert: string; onChange: (wert: string) => void }) {
-  const fehler = wert.trim() ? artikelMengeFehler(wert, einheit) : null;
-  return (
-    <div>
-      <InputField
-        id={id}
-        label={`Ins Lager in ${einheit}`}
-        pflicht
-        inputMode="decimal"
-        value={wert}
-        aria-invalid={fehler ? true : undefined}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <p className="mt-1 text-meta text-ink-muted">
-        Bestellt: {bestellt} — der Artikel zählt in {einheit}. Wie viel {einheit} kam?
-      </p>
-      {fehler && <p className="mt-1 text-meta text-danger" role="alert">{fehler}</p>}
-    </div>
-  );
+/** Die Verpackungseinheit, solange der Vorschlag aus ihr noch im Feld steht. */
+function vorgeschlagen(o: Unterwegs, eingabe: string | null | undefined, teil = ''): number | null {
+  return eingabe == null && mengeInsLager(o, eingabe, teil) ? o.artikelPackung ?? null : null;
+}
+
+function bestelltSatz(o: Unterwegs, mitName = false): string {
+  return `Bestellt: ${fmtMenge(o.menge)}${o.einheit ? ` ${o.einheit}` : ''}${mitName ? ` × ${o.bezeichnung}` : ''} — der Artikel zählt in ${o.artikelEinheit}. Wie viel ${o.artikelEinheit} kam?`;
 }
 
 /**

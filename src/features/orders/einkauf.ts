@@ -81,6 +81,8 @@ export interface Unterwegs {
    * Menge des Artikels.
    */
   artikelEinheit?: string;
+  /** Dazu die Verpackungseinheit des Artikels — für den Vorschlag, wie viel das ist. */
+  artikelPackung?: number | null;
 }
 
 /** Was je Grosshändler auf der Liste steht. */
@@ -144,10 +146,10 @@ function schluesselVon(o: { materialId?: string | null; materialName: string }, 
  */
 export function einkaufsliste(
   anforderungen: WithId<MaterialOrder>[],
-  katalog: Map<string, Pick<Material, 'articleNumber' | 'unit'>>,
+  katalog: Map<string, Pick<Material, 'articleNumber' | 'unit' | 'verpackungseinheit'>>,
   posten: WithId<EinkaufPosten>[] = [],
   nummern: ReadonlyMap<string, string> = new Map(),
-  nachNamen: ReadonlyMap<string, Pick<Material, 'unit'>> = new Map(),
+  nachNamen: ReadonlyMap<string, Pick<Material, 'unit' | 'verpackungseinheit'>> = new Map(),
 ): EinkaufsGruppe[] {
   const gruppen = new Map<string | null, EinkaufsGruppe>();
   const gruppe = (id: string | null) => {
@@ -233,7 +235,8 @@ export function einkaufsliste(
         bezeichnung: p.materialName,
         menge: Number(p.menge) || 0,
         einheit: p.einheit ?? undefined,
-        ...(artikel?.unit && einheitWeichtAb(p.einheit, artikel.unit) ? { artikelEinheit: artikel.unit } : {}),
+        ...(artikel?.unit && einheitWeichtAb(p.einheit, artikel.unit)
+          ? { artikelEinheit: artikel.unit, artikelPackung: artikel.verpackungseinheit ?? null } : {}),
         wer: p.angelegtVonName ?? undefined,
         kommission: LAGER_KOMMISSION,
         notiz: p.notiz ?? undefined,

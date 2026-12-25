@@ -82,13 +82,18 @@ export const ORDER_STATUS_FLOW: MaterialOrder['status'][] = [
   'Erledigt',
 ];
 
-export type { StatusErgebnis, StatusWie, Regalstand } from './pg/materialOrders';
+export type { AbholFrage, StatusErgebnis, StatusWie, Regalstand } from './pg/materialOrders';
 
 /** Status ändern — nur auf dem erwarteten Stand; sagt, was es bewirkt hat (Runde 7, R7-M3). */
 export function updateOrderStatus(
   orderId: string, newStatus: MaterialOrder['status'], wie?: pg.StatusWie,
 ): Promise<pg.StatusErgebnis> {
   return pg.updateOrderStatus(orderId, newStatus, wie);
+}
+
+/** Bei welchen Anforderungen beim Abholen die Menge des Artikels zu fragen ist. */
+export function abholenFragen(orderIds: readonly string[]): Promise<Map<string, pg.AbholFrage>> {
+  return pg.abholenFragen(orderIds);
 }
 
 export function anforderungEiligSetzen(orderId: string, eilig: boolean): Promise<void> {

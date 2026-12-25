@@ -14,6 +14,8 @@ import {
   sucheAnforderungen,
   ANFORDERUNG_TREFFER,
   updateOrderStatus,
+  abholenFragen,
+  type AbholFrage,
   anforderungLoeschenPruefen,
   anforderungLoeschen,
   ORDER_STATUS_FLOW,
@@ -37,6 +39,8 @@ import Einkaufsliste from './Einkaufsliste';
 import Bestellvorschlaege from './Bestellvorschlaege';
 import VorschlagGrund from './VorschlagGrund';
 import { TeilmengeFeld } from './Teilmenge';
+import AbholFrageFeld from './AbholFrageFeld';
+import { kannAndereEinheitHaben, useAbholFrage } from './useAbholFrage';
 import { abholTeil, teilwahl } from './teilmengeWahl';
 import { zahlAlsText } from '@/lib/zahl';
 import { darfEinkaufSehen } from '@/lib/permissions';
@@ -439,6 +443,8 @@ export default function AdminOrdersView() {
     abgezogen — „Beim Händler mitgenommen“ gab es nur beim Monteur.
   */
   const [abholHerkunft, setAbholHerkunft] = useState<'lager' | 'haendler'>('lager');
+  /** Frei getippt in anderer Einheit als im Regal: wie viel davon in der des Artikels mitgeht. */
+  const abholFrage = useAbholFrage(toComplete, abholMenge, !!toComplete && herkunftFragen(toComplete) && abholHerkunft === 'haendler');
   useEffect(() => {
     if (toComplete) {
       setAbholOrt(toComplete.lagerortId ?? HAUPTLAGER);
@@ -819,7 +825,7 @@ export default function AdminOrdersView() {
 
   async function setStatus(
     o: WithId<MaterialOrder>, next: MaterialOrder['status'], trotzFehlbestand = false, ort?: string | null, menge?: number,
-    herkunft?: 'haendler',
+    herkunft?: 'haendler', mengeArtikel?: number,
   ) {
     if (next === o.status) return;
     setBusyId(o.id);
@@ -827,6 +833,7 @@ export default function AdminOrdersView() {
       const r = await updateOrderStatus(o.id, next, {
         von: o.status, trotzFehlbestand, ...(ort ? { ort } : {}), ...(menge != null ? { menge, erwartet: o.quantity } : {}),
         ...(herkunft ? { herkunft } : {}),
+        ...(mengeArtikel != null ? { mengeArtikel } : {}),
       });
       if (r.art === 'fehlbestand') {
         // Nichts geändert: erst fragen, mit genau diesen Zahlen (R7-M2).
@@ -949,9 +956,23 @@ export default function AdminOrdersView() {
     let gut = 0;
     /** Was inzwischen jemand anderes weitergeschaltet hat — keine Fehler, aber auch nicht „weiter“ (R7-M3). */
     let schon = 0;
+    /*
+      FREI GETIPPT IN ANDERER EINHEIT (Paket 25): wie viele Stück „3 Pkg“
+      waren, muss jemand sagen — gesammelt wird nicht geraten. Die Zeile
+      bleibt gewählt und trägt den Grund.
+    */
+    const pruefen = liste.filter((o) => schrittFuer(o)?.art === 'abholung' && kannAndereEinheitHaben(o));
+    const fragen = pruefen.length > 0 ? await abholenFragen(pruefen.map((o) => o.id)).catch(() => null) : new Map<string, AbholFrage>();
     for (const o of liste) {
       const s = schrittFuer(o);
       if (!s) continue;
+      const frage = fragen?.get(o.id);
+      if (frage || (!fragen && pruefen.includes(o))) {
+        fehler[o.id] = frage
+          ? `Angefordert in ${o.einheit}, im Lager zählt „${frage.artikel}“ in ${frage.einheit} — bitte einzeln mit „Abgeholt“ buchen.`
+          : 'Die Einheit im Lager war nicht zu laden — bitte noch einmal versuchen.';
+        continue;
+      }
       try {
         const getan = s.art === 'auslager'
           ? await ausLager(o.id, o.status)
@@ -1733,7 +1754,7 @@ export default function AdminOrdersView() {
             ? abschlussText(abholTeil(toComplete, abholMenge), herkunftFragen(toComplete) ? abholHerkunft : undefined)
             : ''
         }
-        gesperrt={!!toComplete && toComplete.transactionType !== 'return' && teilwahl(abholMenge, toComplete.quantity).art === 'fehler'}
+        gesperrt={!!toComplete && toComplete.transactionType !== 'return' && (teilwahl(abholMenge, toComplete.quantity).art === 'fehler' || abholFrage.gesperrt)}
         onCancel={() => setToComplete(null)}
         onConfirm={async () => {
           if (toComplete) {
@@ -1750,7 +1771,7 @@ export default function AdminOrdersView() {
             const teil = toComplete.transactionType === 'return' ? null : teilwahl(abholMenge, toComplete.quantity);
             const vomHaendler = herkunftFragen(toComplete) && abholHerkunft === 'haendler';
             await setStatus(toComplete, 'Erledigt', false, vomHaendler ? null : ort,
-              teil?.art === 'teil' ? teil.menge : undefined, vomHaendler ? 'haendler' : undefined);
+              teil?.art === 'teil' ? teil.menge : undefined, vomHaendler ? 'haendler' : undefined, abholFrage.mengeArtikel);
           }
           setToComplete(null);
         }}
@@ -1776,6 +1797,7 @@ export default function AdminOrdersView() {
             onChange={setAbholMenge}
           />
         )}
+        {toComplete && <AbholFrageFeld id="abschluss-artikelmenge" o={toComplete} stand={abholFrage} />}
         {toComplete && toComplete.transactionType !== 'return' && weitere.length > 0 && (
           <OrtWahl id="abholen-ort" label="Woher" alle={lo.orte} wahl={weitere} wert={abholOrt} onChange={setAbholOrt} />
         )}

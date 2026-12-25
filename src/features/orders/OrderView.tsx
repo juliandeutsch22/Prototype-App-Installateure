@@ -15,6 +15,8 @@ import {
   anforderungZurueckziehen,
 } from '@/lib/db/materialOrders';
 import { TeilmengeFeld } from './Teilmenge';
+import AbholFrageFeld from './AbholFrageFeld';
+import { useAbholFrage } from './useAbholFrage';
 import { abholTeil, teilwahl } from './teilmengeWahl';
 import { listActiveProjects } from '@/lib/db/projects';
 import type { WithId } from '@/lib/db/core';
@@ -197,6 +199,8 @@ export default function OrderView() {
   const [herkunft, setHerkunft] = useState<'lager' | 'haendler'>('lager');
   /** Wie viel abgeholt wurde (M5) — leer heißt: alles. */
   const [abholMenge, setAbholMenge] = useState('');
+  /** Frei getippt in anderer Einheit als im Regal: wie viel davon in der des Artikels mitging. */
+  const abholFrage = useAbholFrage(toPickUp, abholMenge, !!toPickUp && herkunftFragen(toPickUp) && herkunft === 'haendler');
   /** Die Anforderung im Seitenfenster (C7, E89). */
   const [fenster, setFenster] = useState<WithId<MaterialOrder> | null>(null);
   /** Nachträglich eilig (17 F) — mit Rückfrage, weil andere davon eine Meldung bekommen. */
@@ -1079,7 +1083,7 @@ export default function OrderView() {
             : ''
         }
         onCancel={() => setToPickUp(null)}
-        gesperrt={!!toPickUp && teilwahl(abholMenge, toPickUp.quantity).art === 'fehler'}
+        gesperrt={!!toPickUp && (teilwahl(abholMenge, toPickUp.quantity).art === 'fehler' || abholFrage.gesperrt)}
         onConfirm={async () => {
           if (toPickUp) {
             const teil = teilwahl(abholMenge, toPickUp.quantity);
@@ -1088,6 +1092,7 @@ export default function OrderView() {
                 von: toPickUp.status,
                 ...(herkunftFragen(toPickUp) ? { herkunft } : {}),
                 ...(teil.art === 'teil' ? { menge: teil.menge, erwartet: toPickUp.quantity } : {}),
+                ...(abholFrage.mengeArtikel != null ? { mengeArtikel: abholFrage.mengeArtikel } : {}),
               });
               if (r.art === 'geaendert') {
                 toast.success(teil.art === 'teil'
@@ -1151,6 +1156,11 @@ export default function OrderView() {
               </label>
             ))}
           </fieldset>
+        )}
+        {toPickUp && (abholFrage.frage || abholFrage.fehler) && (
+          <div className="mt-3">
+            <AbholFrageFeld id="abgeholt-artikelmenge" o={toPickUp} stand={abholFrage} />
+          </div>
         )}
       </ConfirmDialog>
 

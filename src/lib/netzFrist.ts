@@ -83,6 +83,8 @@ export type Zugriffsart = keyof typeof FRISTEN;
 export const LESENDE_EDGE_FUNCTIONS: ReadonlySet<string> = new Set(['startseite-forderungen']);
 
 export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
+  // Paket 25: bei welchen beim Abholen die Menge des Artikels zu fragen ist.
+  'anforderung_abholen_fragen',
   'anforderungen_laufend',
   'angebot_links_neu_angenommen',
   'angebot_links_stand',
