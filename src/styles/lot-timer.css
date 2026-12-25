@@ -102,8 +102,9 @@
   .arbeitstag[data-stand='laeuft'] .arbeitstag-fuss .lot-knopf { color: var(--auf-dunkel-leise); }
   .arbeitstag[data-stand='laeuft'] .arbeitstag-fuss .lot-knopf:hover { background: transparent; color: var(--auf-dunkel); }
 
-  /* Bereit: der Start als großer Kreis, daneben Titel und Baustelle. Drei Rasterzellen hoch (E75). */
-  .arbeitstag-start { display: flex; align-items: center; gap: 1rem; min-height: 4.5rem; padding-right: 2rem; }
+  /* Bereit: der Start als großer Kreis, daneben Titel und Baustelle. Drei Rasterzellen hoch (E75).
+     Rechts kein Platz für ein „?“: die Hilfe steht im Seitenkopf. Mit ihm brach der Titel bei 360 px um. */
+  .arbeitstag-start { display: flex; align-items: center; gap: 1rem; min-height: 4.5rem; }
   .arbeitstag-start-text { display: flex; flex-direction: column; min-width: 0; }
   .arbeitstag-start-titel { font-family: var(--schrift-titel); font-size: var(--titel-blatt); line-height: 1.5rem; font-weight: 400; color: var(--ink-deep); }
 
