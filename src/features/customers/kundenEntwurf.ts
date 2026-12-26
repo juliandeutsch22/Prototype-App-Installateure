@@ -23,6 +23,7 @@ export function kundeAlsEntwurf(k: Customer): NewCustomer {
     vatId: k.vatId ?? '',
     kundenart: k.kundenart ?? null,
     ...konditionenEntwurf(k),
+    zustellungAn: k.zustellungAn ?? null,
     notes: k.notes ?? '',
     active: k.active !== false,
   };
@@ -40,7 +41,7 @@ export const KUNDE_NAMEN: Partial<Record<keyof NewCustomer, string>> = {
   kundennummer: 'Kundennummer', lieferantennummer: 'Lieferantennummer', contactName: 'Ansprechpartner',
   contactPhone: 'Telefon', email: 'E-Mail', vatId: 'UID-Nummer', kundenart: 'Kundenart',
   zahlungszielTage: 'Zahlungsziel', skontoProzent: 'Skonto', skontoTage: 'Skonto',
-  nachlassProzent: 'Nachlass', nachlassBezeichnung: 'Nachlass', notes: 'Notiz', active: 'Aktiv',
+  nachlassProzent: 'Nachlass', nachlassBezeichnung: 'Nachlass', zustellungAn: 'Zustellung der Rechnungen', notes: 'Notiz', active: 'Aktiv',
 };
 
 /**

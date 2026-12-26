@@ -6,7 +6,7 @@ import Button from '@/components/Button';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { FormGrid, InputField, Pflichthinweis, SelectField, TextareaField } from '@/components/Field';
 import FormularFenster from '@/components/FormularFenster';
-import KundenAuswahl from '@/components/KundenAuswahl';
+import KundenAuswahl, { AndererKunde } from '@/components/KundenAuswahl';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import ZahlFeld from '@/components/ZahlFeld';
@@ -39,6 +39,8 @@ const LEER = {
   projectNumber: null as string | null,
   customerId: '',
   customerName: '',
+  /** Abweichender Rechnungsempfänger (E-B9) — leer heißt: der Kunde. */
+  rechnungAn: '',
   /** Freiwilliger Name der Baustelle (G4). */
   bezeichnung: '',
   address: '',
@@ -164,6 +166,7 @@ export default function BaustelleNeu({ offen, users, namenDa, nummern, fuer, onS
       await createProject(user.companyId, {
         ...felder,
         projectNumber: nummer,
+        rechnungAn: form.rechnungAn || undefined,
         bezeichnung: form.bezeichnung.trim() || undefined,
         // Leer heißt „nicht festgelegt“ — keine leere Zeichenkette in die Daten.
         billingMode: form.billingMode || undefined,
@@ -205,6 +208,8 @@ export default function BaustelleNeu({ offen, users, namenDa, nummern, fuer, onS
       ...f,
       customerId: id,
       customerName: k?.name ?? f.customerName,
+      // Der Kunde selbst ist kein abweichender Empfänger.
+      rechnungAn: f.rechnungAn === id ? '' : f.rechnungAn,
       address: vorschlagen(f.address, vorher?.address, adresseVomKunden(k)),
       contactName: vorschlagen(f.contactName, vorher?.contactName, k?.contactName),
       contactPhone: vorschlagen(f.contactPhone, vorher?.contactPhone, k?.contactPhone),
@@ -249,6 +254,8 @@ export default function BaustelleNeu({ offen, users, namenDa, nummern, fuer, onS
                   kundeGewaehlt={form.customerId}
                   adresse={form.address}
                   ansprechpartner={{ name: form.contactName, telefon: form.contactPhone }}
+                  rechnungAn={form.rechnungAn}
+                  onRechnungAn={(k) => setze('rechnungAn', k.id)}
                   onKunde={(k) => kundeWaehlen(k.id, k)}
                   onAdresse={(a) => setze('address', a)}
                   onAnsprechpartner={(a) => setForm((f) => ({ ...f, contactName: a.name, contactPhone: a.telefon }))}
@@ -270,6 +277,8 @@ export default function BaustelleNeu({ offen, users, namenDa, nummern, fuer, onS
                 anlegen und die Baustellen übernehmen.
               </p>
             )}
+            <AndererKunde art="rechnung" companyId={user?.companyId ?? ''} id="prechnung" label="Rechnung geht an" leer="den Kunden"
+              zurueck="An den Kunden" nicht={form.customerId} value={form.rechnungAn} onChange={(id) => setze('rechnungAn', id)} />
             <InputField id="pbez" label="Bezeichnung (freiwillig)" placeholder="z. B. Bad 2. OG"
               maxLength={120} value={form.bezeichnung} onChange={(e) => setze('bezeichnung', e.target.value)} />
             {/* Ausdrücklich die BAUSTELLENadresse: die Rechnungsadresse steht

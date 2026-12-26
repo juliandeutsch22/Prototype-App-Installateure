@@ -8,6 +8,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { readdirSync, readFileSync } from 'node:fs';
 import { ToastProvider } from '@/components/Toast';
 import { invoiceCsvFilename } from '@/features/invoices/buchhaltungExport';
+import { kundeWaehlen } from './kundenAuswahl';
 import type { Invoice, Material, Project, TimeEntry, WorkSheet } from '@/types';
 import InvoicesView from '@/features/invoices/InvoicesView';
 import { bankgarantieSetzen, cancelInvoice, ruecklassFaelligStellen } from '@/lib/db/invoices';
@@ -167,11 +168,11 @@ const listUnpaidInvoices = vi.fn(async () => offene.map(alsKopf));
   inzwischen in der Datenbank geändert hat.
 */
 let frisch: Record<string, Invoice & { id: string }> = {};
-const listInvoicesByIds = vi.fn(async (_c: string, ids: string[]) =>
+const frischOderGezeigt = async (_c: string, ids: string[]) =>
   ids
     .map((id) => frisch[id] ?? [...rechnungen, ...offene].find((r) => r.id === id))
-    .filter((r): r is Invoice & { id: string } => !!r),
-);
+    .filter((r): r is Invoice & { id: string } => !!r);
+const listInvoicesByIds = vi.fn(frischOderGezeigt);
 /** Was auf dieser Baustelle schon verrechnet ist — Grundlage des Abzugs. */
 let derBaustelle: (Invoice & { id: string })[] = [];
 let baustellenAbfrageWirft = false;
@@ -381,6 +382,7 @@ let kunden: Array<{
   id?: string; name: string; email?: string; vatId?: string; address?: string;
   plz?: string; ort?: string; adressePruefen?: boolean; kundenart?: 'privat' | 'unternehmen' | null;
   zahlungszielTage?: number; skontoProzent?: number; skontoTage?: number; nachlassProzent?: number; nachlassBezeichnung?: string;
+  zustellungAn?: string;
 }> = [];
 /*
   KUNDEN WIE AUS DEM STAMM: mit PLZ, Ort und Kundenart (Runde 3, M9/M10) —
@@ -399,6 +401,8 @@ vi.mock('@/lib/db/customers', async () => ({
   keinen Buchungsstapel, und die Ansicht muss trotzdem vollständig sein.
 */
 let konten: Array<Record<string, unknown>> = [];
+let beteiligte: { id: string; liegenschaftId: string; rolle: string; customerId: string }[] = [];
+vi.mock('@/lib/db/liegenschaften', () => ({ listBeteiligte: vi.fn(async () => beteiligte) }));
 vi.mock('@/lib/db/konten', () => ({ buchungskonten: vi.fn(async () => konten) }));
 /** Der zentral gepflegte Basiszinssatz (seit 05.10.2026); ab Werk leer wie vor ihm. */
 let zentraleSaetze: Array<{ ab: string; satz: number }> = [];
@@ -601,6 +605,9 @@ async function bisZurVorschau(art?: string) {
   return waitFor(() => handlung({ name: /Rechnung erstellen/ }));
 }
 
+// Kommt in der App beim ersten Zusammenstellen nach; hier vorab, damit die erste Prüfung nicht am Übersetzen des Bausteins misst.
+beforeAll(async () => { await import('@/features/invoices/zusammenstellen'); }, 30_000);
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 8, 1, 9, 0, 0));
@@ -623,7 +630,8 @@ beforeEach(() => {
   listInvoicesForProject.mockClear();
   listUnpaidInvoices.mockClear();
   frisch = {};
-  listInvoicesByIds.mockClear();
+  // Auch die Vorgabe: eine Prüfung unten setzt sie dauerhaft um, sonst bekäme jede danach deren Rechnung.
+  listInvoicesByIds.mockClear().mockImplementation(frischOderGezeigt);
   listInvoicesInRange.mockClear();
   scheineUnverrechnet.mockClear();
   aufRechnung = [];
@@ -640,6 +648,7 @@ beforeEach(() => {
   wartungenAbfrage.mockClear();
   PROJEKT.billingMode = undefined;
   PROJEKT.customerId = undefined;
+  PROJEKT.rechnungAn = undefined;
   PROJEKT.startDate = undefined;
   PROJEKT.endDate = undefined;
   reservierteNummer = 'RE-2026-1099';
@@ -8829,5 +8838,231 @@ describe('Export: Übergabe an die Kanzlei (G-9)', () => {
     expect(satz.closest('.hinweiszeile')).toHaveTextContent(/auf „erhaltene Anzahlungen“ — die Rechnungsnummer steht im Verwendungszweck/);
     expect(handlung({ name: /Buchungsstapel für BMD/ })).toBeDisabled();
     expect(handlung({ name: 'Rechnungsausgangsbuch laden' })).toBeEnabled();
+  });
+});
+
+/*
+  RECHNUNGSEMPFÄNGER UND ZUSTELLUNG (E-B9, 26.12.2026). Der Mieter bestellt,
+  der Vermieter zahlt, die Hausverwaltung bekommt die Post. Gegenprobe: vorher
+  ging jede Rechnung an den Kunden der Baustelle — Empfänger, UID, Nachlass,
+  „p. A.“ und der gesperrte Abzug fehlten.
+*/
+describe('Rechnungsempfänger und Zustellung (E-B9)', () => {
+  const MIETER = { id: 'k1', name: 'Familie Huber', address: 'Bergweg 3, 2700 Wiener Neustadt' };
+  const VERMIETER = {
+    id: 'v', name: 'Vermieter GmbH', address: 'Ring 1, 1010 Wien', vatId: 'ATU55556666', zahlungszielTage: 30,
+    nachlassProzent: 10, nachlassBezeichnung: 'Rahmenvertrag', zustellungAn: 'hv',
+  };
+  const HV = { id: 'hv', name: 'Muster Hausverwaltung', address: 'Platz 2, 8010 Graz' };
+  const an = () => screen.findByRole('group', { name: 'Rechnung geht an' });
+  const zustellen = () => screen.findByRole('group', { name: 'Zustellen an (p. A.)' });
+
+  beforeEach(() => {
+    kunden = [MIETER, VERMIETER, HV];
+    PROJEKT.customerId = 'k1';
+  });
+
+  it('nimmt Empfänger, Konditionen, UID und Zustellung aus Baustelle und Kundenstamm', async () => {
+    PROJEKT.rechnungAn = 'v';
+    const knopf = await bisZurVorschau();
+    expect(await an()).toHaveTextContent('Vermieter GmbH');
+    expect(await an()).toHaveTextContent('Leistung für Familie Huber');
+    await waitFor(async () => expect(await zustellen()).toHaveTextContent('Muster Hausverwaltung'));
+    expect(screen.getByLabelText(/UID-Nummer des Kunden/)).toHaveValue('ATU55556666');
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    expect(lege.mock.calls[0][0]).toMatchObject({
+      customerId: 'v', customerName: 'Vermieter GmbH', address: 'Ring 1, 1010 Wien', customerVatId: 'ATU55556666',
+      leistungsort: 'Bergweg 3, 2700 Wiener Neustadt',
+      zustellungCustomerId: 'hv', zustellungName: 'Muster Hausverwaltung', zustellungAnschrift: 'Platz 2, 8010 Graz',
+      // 520 € abzüglich 10 % Rahmenvertrag des Vermieters.
+      totalNetto: 468, zahlungszielTage: 30,
+    });
+    // Dasselbe steht auf dem Beleg.
+    expect(pdfAusgabe.mock.calls[0][0]).toMatchObject({ zustellung: { name: 'Muster Hausverwaltung', anschrift: 'Platz 2, 8010 Graz' } });
+  });
+
+  it('bleibt gleich: ohne Abweichung geht sie an den Kunden der Baustelle, ohne Zustellung', async () => {
+    const knopf = await bisZurVorschau();
+    expect(await an()).toHaveTextContent('Familie Huber');
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    const inv = lege.mock.calls[0][0] as Invoice;
+    expect(inv).toMatchObject({ customerId: 'k1', customerName: 'Familie Huber', totalNetto: 520 });
+    expect(inv.zustellungName).toBeUndefined();
+  });
+
+  it('lässt sich für diese eine Rechnung ändern und zurücknehmen — UID, Nachlass und Zustellung ziehen mit', async () => {
+    const nutzer = userEvent.setup();
+    const knopf = await bisZurVorschau();
+    await nutzer.click(await screen.findByRole('button', { name: 'Rechnung geht an: ändern' }));
+    await kundeWaehlen(nutzer, 'Vermieter GmbH', 'Rechnung geht an');
+    await waitFor(() => expect(screen.getByLabelText(/UID-Nummer des Kunden/)).toHaveValue('ATU55556666'));
+    await waitFor(async () => expect(await zustellen()).toHaveTextContent('Muster Hausverwaltung'));
+
+    await nutzer.click(await screen.findByRole('button', { name: 'Rechnung geht an: An den Kunden' }));
+    expect(screen.getByLabelText(/UID-Nummer des Kunden/)).toHaveValue('');
+    expect(await zustellen()).toHaveTextContent('an die Anschrift des Empfängers');
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await nutzer.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    expect(lege.mock.calls[0][0]).toMatchObject({ customerId: 'k1', customerName: 'Familie Huber', totalNetto: 520 });
+  });
+
+  it('die Zustellung lässt sich für diese Rechnung weglassen', async () => {
+    PROJEKT.rechnungAn = 'v';
+    const knopf = await bisZurVorschau();
+    await userEvent.click(await screen.findByRole('button', { name: 'Zustellen an (p. A.): An den Empfänger' }));
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    expect((lege.mock.calls[0][0] as Invoice).zustellungName).toBeUndefined();
+  });
+
+  it('eine unvollständige Zustellanschrift sperrt — mit dem Weg in deren Akte', async () => {
+    PROJEKT.rechnungAn = 'v';
+    kunden = [MIETER, VERMIETER, { ...HV, plz: '', ort: '' }];
+    const knopf = await bisZurVorschau();
+    expect(await screen.findByText(/Zustellanschrift von Muster Hausverwaltung ist unvollständig/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Zur Kundenakte' })).toHaveAttribute('href', '/customers/hv');
+    expect(knopf).toBeDisabled();
+  });
+
+  it('eine Anzahlung an den Mieter lässt sich beim Vermieter nicht abziehen — das sperrt und sagt, warum', async () => {
+    PROJEKT.rechnungAn = 'v';
+    derBaustelle = [{
+      id: 'a1', invoiceNumber: 'RE-2026-1001', projectNumber: '2026-042', customerId: 'k1', customerName: 'Familie Huber',
+      invoiceDate: '2026-05-02', art: 'anzahlung', totalNetto: 200, totalVat: 40, totalBrutto: 240, vatRate: 0.2, paymentStatus: 'Bezahlt',
+    } as unknown as Invoice & { id: string }];
+    authWert.company.rechnungsarten = true;
+    const knopf = await bisZurVorschau('schluss');
+    expect(await screen.findByText(/an einen anderen Empfänger ausgestellt: RE-2026-1001 \(Familie Huber\)/)).toBeInTheDocument();
+    expect(knopf).toBeDisabled();
+    // Gegenprobe: an denselben Empfänger geht der Abzug.
+    await userEvent.click(await screen.findByRole('button', { name: 'Rechnung geht an: An den Kunden' }));
+    expect(await screen.findByRole('checkbox', { name: /RE-2026-1001/ })).toBeChecked();
+    await waitFor(() => expect(knopf).toBeEnabled());
+  });
+
+  it('die Mahnung geht über die Stelle, die heute die Post bekommt', async () => {
+    kunden = [MIETER, VERMIETER, HV, { id: 'alt', name: 'Alte Verwaltung', address: 'Gasse 9, 4020 Linz' }];
+    rechnungen = [{
+      id: 'r1', invoiceNumber: 'RE-2026-0009', projectNumber: '2026-042', customerId: 'v', customerName: 'Vermieter GmbH',
+      invoiceDate: '2026-08-01', dueDate: '2026-08-15', address: 'Ring 1, 1010 Wien', totalNetto: 1000, totalVat: 200, totalBrutto: 1200,
+      vatRate: 0.2, paymentStatus: 'Offen', zustellungCustomerId: 'alt', zustellungName: 'Alte Verwaltung', zustellungAnschrift: 'Gasse 9, 4020 Linz',
+    } as unknown as Invoice & { id: string }];
+    zeige();
+    await screen.findAllByText(/RE-2026-0009/);
+    await rechnungOeffnen('RE-2026-0009');
+    await userEvent.click(await waitFor(() => handlung({ name: /erzeugen/ })));
+    expect(await screen.findByText(/geht p\. A\. Muster Hausverwaltung/)).toBeInTheDocument();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Mahnung erzeugen' })));
+    await waitFor(() => expect(mahnungPdf).toHaveBeenCalled());
+    expect((mahnungPdf.mock.calls[0] as unknown[])[0]).toMatchObject({ zustellung: { name: 'Muster Hausverwaltung', anschrift: 'Platz 2, 8010 Graz' } });
+  });
+
+  // Fund der Gegenlesung: der Vertrag mit der Verwaltung ist zu Ende, gemahnt wurde trotzdem über sie.
+  it('steht beim Kunden keine Zustellung mehr, geht die Mahnung an ihn selbst', async () => {
+    kunden = [MIETER, { ...VERMIETER, zustellungAn: undefined }, HV];
+    rechnungen = [{
+      id: 'r1', invoiceNumber: 'RE-2026-0009', projectNumber: '2026-042', customerId: 'v', customerName: 'Vermieter GmbH',
+      invoiceDate: '2026-08-01', dueDate: '2026-08-15', address: 'Ring 1, 1010 Wien', totalNetto: 1000, totalVat: 200, totalBrutto: 1200,
+      vatRate: 0.2, paymentStatus: 'Offen', zustellungCustomerId: 'hv', zustellungName: 'Muster Hausverwaltung', zustellungAnschrift: 'Platz 2, 8010 Graz',
+    } as unknown as Invoice & { id: string }];
+    zeige();
+    await screen.findAllByText(/RE-2026-0009/);
+    await rechnungOeffnen('RE-2026-0009');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Zahlungserinnerung erzeugen' })));
+    const knopf = await waitFor(() => handlung({ name: 'Mahnung erzeugen' }));
+    expect(screen.queryByText(/geht p\. A\./)).toBeNull();
+    mahnungPdf.mockClear();
+    await userEvent.click(knopf);
+    await waitFor(() => expect(mahnungPdf).toHaveBeenCalled());
+    expect((mahnungPdf.mock.calls[0] as unknown[])[0]).toMatchObject({ zustellung: null });
+  });
+
+  // Fund der Gegenlesung: Ziel und Nachlass des falschen Empfängers blieben auf der Ersatzrechnung stehen.
+  it('beim Ersetzen mit anderem Empfänger ziehen Zahlungsziel und Nachlass mit', async () => {
+    const nutzer = userEvent.setup();
+    kunden = [{ ...MIETER, nachlassProzent: 5, nachlassBezeichnung: 'Stammkunde' }, VERMIETER, HV];
+    rechnungen = [{
+      id: 'alt1', companyId: 'perl', invoiceNumber: 'RE-2026-0040', projectNumber: '2026-042', customerId: 'k1', customerName: 'Familie Huber',
+      address: 'Bergweg 3, 2700 Wiener Neustadt', invoiceDate: '2026-08-20', dueDate: '2026-09-03', leistungVon: '2026-08-18', leistungBis: '2026-08-20',
+      positions: [{ label: 'Facharbeiterstunden', qty: 10, unit: 'h', unitPrice: 100, netto: 1000 }],
+      subtotalNetto: 1000, discount: { mode: 'percent', value: 5, label: 'Stammkunde' }, discountAmount: 50,
+      totalNetto: 950, totalVat: 190, totalBrutto: 1140, vatRate: 0.2, paymentStatus: 'Offen', linkedEntries: [],
+    } as unknown as Invoice & { id: string }];
+    zeige();
+    await screen.findAllByText(/RE-2026-0040/);
+    await rechnungOeffnen('RE-2026-0040');
+    await nutzer.click(await waitFor(() => handlung({ name: 'Stornieren und neu ausstellen …' })));
+    const dialog = await screen.findByRole('dialog', { name: /Stornieren und neu ausstellen/ });
+    await nutzer.type(within(dialog).getByLabelText(/Grund/), 'Falscher Empfänger');
+    await nutzer.click(handlung({ name: 'Neue Rechnung vorbereiten' }, dialog));
+    await screen.findByText('Ersetzt RE-2026-0040.');
+    await nutzer.click(await screen.findByRole('button', { name: 'Rechnung geht an: ändern' }));
+    await kundeWaehlen(nutzer, 'Vermieter GmbH', 'Rechnung geht an');
+    await waitFor(async () => expect(await zustellen()).toHaveTextContent('Muster Hausverwaltung'));
+    ersetze.mockClear();
+    const knopf = handlung({ name: /Rechnung erstellen/ });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await nutzer.click(knopf);
+    await waitFor(() => expect(ersetze).toHaveBeenCalledOnce());
+    expect((ersetze.mock.calls[0] as unknown[])[2]).toMatchObject({
+      customerId: 'v', zahlungszielTage: 30, discount: { value: 10, label: 'Rahmenvertrag' }, totalNetto: 900, zustellungCustomerId: 'hv',
+    });
+  });
+
+  it('eine Baustelle ohne verknüpften Kunden nennt den Weg, statt am Server zu scheitern', async () => {
+    PROJEKT.rechnungAn = 'v';
+    PROJEKT.customerId = undefined;
+    const knopf = await bisZurVorschau();
+    await waitFor(() => expect(knopf).toBeEnabled());
+    // Über den Namen gefunden: seine Kennung geht mit.
+    await userEvent.click(await screen.findByRole('button', { name: 'Rechnung geht an: An den Kunden' }));
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalled());
+    expect(lege.mock.calls[0][0]).toMatchObject({ customerId: 'k1', customerName: 'Familie Huber' });
+  });
+
+  it('… und sperrt, wo es ihn im Stamm nicht gibt', async () => {
+    PROJEKT.rechnungAn = 'v';
+    PROJEKT.customerId = undefined;
+    kunden = [VERMIETER, HV];
+    const knopf = await bisZurVorschau();
+    await userEvent.click(await screen.findByRole('button', { name: 'Rechnung geht an: An den Kunden' }));
+    expect(await screen.findByText(/Diese Baustelle ist mit keinem Kunden verknüpft/)).toBeInTheDocument();
+    expect(knopf).toBeDisabled();
+  });
+
+  describe('mit einer Liegenschaft', () => {
+    beforeEach(() => {
+      PROJEKT.liegenschaftId = 'l1';
+      (authWert.company as { modules?: Record<string, boolean> }).modules = { 'kunden.liegenschaften': true };
+      beteiligte = [{ id: 'b1', liegenschaftId: 'l1', rolle: 'rechnungsempfaenger', customerId: 'v' }];
+    });
+    afterEach(() => { delete (authWert.company as { modules?: Record<string, boolean> }).modules; });
+
+    it('schlägt ihren Rechnungsempfänger vor — übernommen wird er erst auf den Klick', async () => {
+      const knopf = await bisZurVorschau();
+      expect(await screen.findByText(/An der Liegenschaft steht Vermieter GmbH als Rechnungsempfänger/)).toBeInTheDocument();
+      expect(await an()).toHaveTextContent('Familie Huber');
+      await userEvent.click(screen.getByRole('button', { name: 'Rechnung an Vermieter GmbH' }));
+      expect(await an()).toHaveTextContent('Vermieter GmbH');
+      expect(screen.queryByText(/An der Liegenschaft steht/)).toBeNull();
+      await waitFor(() => expect(knopf).toBeEnabled());
+      await userEvent.click(knopf);
+      await waitFor(() => expect(lege).toHaveBeenCalled());
+      expect(lege.mock.calls[0][0]).toMatchObject({ customerId: 'v' });
+    });
+
+    it('bleibt gleich: ist er schon der Kunde, steht nichts da', async () => {
+      beteiligte = [{ id: 'b1', liegenschaftId: 'l1', rolle: 'rechnungsempfaenger', customerId: 'k1' }];
+      await bisZurVorschau();
+      expect(screen.queryByText(/An der Liegenschaft steht/)).toBeNull();
+    });
   });
 });

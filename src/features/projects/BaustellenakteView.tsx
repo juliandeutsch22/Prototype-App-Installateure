@@ -57,7 +57,7 @@ import Metric, { MetricRow } from '@/components/Metric';
 import { Masslinie, MasslinieZeile } from '@/components/Planlinie';
 import PageHeader from '@/components/PageHeader';
 import ConfirmDialog from '@/components/ConfirmDialog';
-import KundenAuswahl from '@/components/KundenAuswahl';
+import KundenAuswahl, { AndererKunde } from '@/components/KundenAuswahl';
 import { useKunde } from '@/features/customers/useKundenFuer';
 import { InputField, SelectField, TextareaField, FormGrid } from '@/components/Field';
 import AdresseFeld from '@/components/AdresseFeld';
@@ -209,6 +209,9 @@ export default function BaustellenakteView() {
 
   const companyId = user?.companyId;
   const darfAendern = user ? isGF(user.role) : false;
+  // E-B9: wer Kunden nicht öffnen darf (Monteur), braucht den Rechnungsempfänger nicht.
+  const darfKunden = !!user && canAccess(user.role, '/customers', company?.modules);
+  const [rechnungsempfaenger] = useKunde(companyId, (darfKunden && baustelle.zustand === 'bereit' && baustelle.daten?.rechnungAn) || '');
 
   useEffect(() => {
     if (!companyId || !id) return;
@@ -618,6 +621,11 @@ export default function BaustellenakteView() {
         /* Der Name als Verweis wie in der Angebotsakte (E99); „· Zur Kundenakte“ dahinter sagte nur noch einmal, wohin er führt. */
         ? <Link to={`/customers/${b.customerId}`} className="link inline-flex min-h-touch items-center">{b.customerName}</Link>
         : <span className="text-warning">Kein Kunde verknüpft — bisher nur als Text: „{b.customerName}".</span>}</AktenAngabe>
+      {darfKunden && b.rechnungAn && <AktenAngabe wort="Rechnung geht an" breit>
+        {rechnungsempfaenger
+          ? <Link to={`/customers/${b.rechnungAn}`} className="link inline-flex min-h-touch items-center">{rechnungsempfaenger.name}</Link>
+          : 'einen anderen Kunden'}
+      </AktenAngabe>}
       <AktenAngabe wort="Ansprechpartner vor Ort">{b.contactName}</AktenAngabe>
       <AktenAngabe wort="Baustellenadresse" breit>{b.address?.trim() ? <AdresseLink adresse={b.address} /> : null}</AktenAngabe>
       <AktenAngabe wort="Telefon vor Ort" breit>{b.contactPhone?.trim() ? <TelefonLink nummer={b.contactPhone} name={b.contactName} /> : null}</AktenAngabe>
@@ -1046,12 +1054,18 @@ function StammdatenFormular({
                   ...entwurf,
                   customerId: id,
                   customerName: gewaehlt?.name ?? entwurf.customerName,
+                  // Der Kunde selbst ist kein abweichender Empfänger (E-B9).
+                  rechnungAn: entwurf.rechnungAn === id ? '' : entwurf.rechnungAn,
                   // G5: die Anschrift des Kunden als Vorschlag — nur in ein leeres
                   // Feld oder statt des unveränderten Vorschlags des vorigen Kunden.
                   address: !entwurf.address || entwurf.address === vorher ? adresseVomKunden(gewaehlt) : entwurf.address,
                 });
               }}
             />
+          )}
+          {companyId && (
+            <AndererKunde art="rechnung" companyId={companyId} id="b-rechnung" label="Rechnung geht an" leer="den Kunden"
+              zurueck="An den Kunden" nicht={entwurf.customerId} value={entwurf.rechnungAn} onChange={(id) => setze('rechnungAn', id)} />
           )}
           {liegenschaftenAn && companyId && (
             <LiegenschaftAuswahl

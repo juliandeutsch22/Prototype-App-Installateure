@@ -15,7 +15,7 @@ import { tageWort, todayStr } from '@/lib/time';
 import type { MahnkostenOffen } from '@/lib/db/invoices';
 import { GekuerzteListe } from './RechnungsListe';
 import { MahnkostenAbschnitt } from './MahnungFolgen';
-import { kundenartFehlt } from './empfaenger';
+import { kundenartFehlt, type Zustellung } from './empfaenger';
 import type { Mahnlauf } from './mahnlauf';
 import {
   mahnforderungRechnen, mahnkosten, naechsteStufe, TEXTE, zinssatzText, type Mahnstufe, type Verzugszinsen,
@@ -190,6 +190,7 @@ export function MahnenFenster({
   mahnGrundlage,
   mahnen,
   kundeDerRechnung,
+  zustellung,
   istUnternehmer,
   zinsenFuer,
   company,
@@ -201,6 +202,8 @@ export function MahnenFenster({
   mahnGrundlage: { fuer: string; zahlungen: Zahlungseingang[]; frueher: Mahnung[] } | null;
   mahnen: (gezeigt: WithId<Invoice>, frist: string) => Promise<void>;
   kundeDerRechnung: (inv: Invoice) => WithId<Customer> | undefined;
+  /** Über wen das Schreiben geht (E-B9) — die Anschrift von heute. */
+  zustellung: Zustellung | null;
   istUnternehmer: (inv: Invoice) => boolean;
   zinsenFuer: (inv: Invoice, stufe: Mahnstufe, datum: string, zahlungen?: Zahlungseingang[]) => Verzugszinsen;
   company: Company | null;
@@ -229,7 +232,7 @@ export function MahnenFenster({
         message={
           mahnFuer
             ? `${mahnFuer.invoiceNumber} über ${euro(mahnFuer.totalBrutto)}, fällig war ` +
-              `${datumAT(mahnFuer.dueDate)}. Versendet wird der Beleg von dir.`
+              `${datumAT(mahnFuer.dueDate)}. ${zustellung ? `Das Schreiben geht p. A. ${zustellung.name}. ` : ''}Versendet wird der Beleg von dir.`
             : undefined
         }
         confirmLabel="Mahnung erzeugen"

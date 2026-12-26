@@ -63,6 +63,7 @@ export default function BelegMailDialog({
   belegId,
   werte,
   kundenEmail,
+  zustellung,
   pdfErzeugen,
   angebotsdatum,
   pdfLaden,
@@ -75,6 +76,8 @@ export default function BelegMailDialog({
   belegId: string;
   werte: BelegMailWerte;
   kundenEmail?: string;
+  /** Über wen der Beleg „p. A.“ geht (E-B9) — dann ist es dessen Adresse, nicht die des Kunden. */
+  zustellung?: string;
   /** Das PDF, genau wie beim „PDF laden“. Läuft erst beim Senden. */
   pdfErzeugen: () => Promise<Blob>;
   /**
@@ -210,8 +213,8 @@ export default function BelegMailDialog({
           />
           <p id="beleg-mail-an-hinweis" className="mt-1 text-meta text-ink-muted">
             {kundenEmail
-              ? `Aus dem ${anHaendler ? 'Großhändler' : 'Kunden'} vorbelegt. `
-              : `${anHaendler ? 'Beim Großhändler' : 'Beim Kunden'} ist keine Adresse hinterlegt. `}
+              ? zustellung ? `Zustellung über ${zustellung}. ` : `Aus dem ${anHaendler ? 'Großhändler' : 'Kunden'} vorbelegt. `
+              : `${zustellung ? `Bei ${zustellung}` : anHaendler ? 'Beim Großhändler' : 'Beim Kunden'} ist keine Adresse hinterlegt. `}
             Bis zu drei Adressen, durch Komma getrennt.
           </p>
         </div>

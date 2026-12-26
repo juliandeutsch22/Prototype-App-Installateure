@@ -24,6 +24,8 @@ export interface BaustellenEntwurf {
   projectNumber: string;
   customerId: string;
   customerName: string;
+  /** Abweichender Rechnungsempfänger (E-B9) — leer heißt: der Kunde. */
+  rechnungAn: string;
   /** Freiwilliger Name der Baustelle (G4). */
   bezeichnung: string;
   address: string;
@@ -50,6 +52,7 @@ export function alsEntwurf(p: Project): BaustellenEntwurf {
     projectNumber: p.projectNumber ?? '',
     customerId: p.customerId ?? '',
     customerName: p.customerName ?? '',
+    rechnungAn: p.rechnungAn ?? '',
     bezeichnung: p.bezeichnung ?? '',
     address: p.address ?? '',
     status: p.status,
@@ -104,7 +107,7 @@ export const BAUSTELLE_GRUPPEN: Gruppen<BaustellenEntwurf> = [
 
 /** Wie die Angaben in der Rückfrage „Inzwischen geändert“ heißen. */
 export const BAUSTELLE_NAMEN: Record<keyof BaustellenEntwurf, string> = {
-  projectNumber: 'Projektnummer', customerId: 'Kunde', customerName: 'Kunde', bezeichnung: 'Bezeichnung',
+  projectNumber: 'Projektnummer', customerId: 'Kunde', customerName: 'Kunde', rechnungAn: 'Rechnung geht an', bezeichnung: 'Bezeichnung',
   address: 'Baustellenadresse', status: 'Status', billingMode: 'Abrechnung', estimatedHours: 'Stundenbudget',
   description: 'Beschreibung', startDate: 'Zeitraum', endDate: 'Zeitraum', contactName: 'Ansprechpartner',
   contactPhone: 'Ansprechpartner', dringlichkeit: 'Dringlichkeit', wunschtermin: 'Wunschtermin',
@@ -126,9 +129,10 @@ export function aenderungAus(entwurf: BaustellenEntwurf, basis: BaustellenEntwur
   const { projectNumber: _nr, liegenschaftId, topId, ...rest } = nurGeaendert(entwurf, basis, BAUSTELLE_GRUPPEN);
   void _nr;
   const raus: ProjektAenderung = {};
-  const { billingMode, estimatedHours, dringlichkeit, wunschtermin, customerId, bezeichnung, ...gleichnamig } = rest;
+  const { billingMode, estimatedHours, dringlichkeit, wunschtermin, customerId, rechnungAn, bezeichnung, ...gleichnamig } = rest;
   Object.assign(raus, gleichnamig);
   if (customerId !== undefined) raus.customerId = customerId || undefined;
+  if (rechnungAn !== undefined) raus.rechnungAn = rechnungAn || null;
   if (bezeichnung !== undefined) raus.bezeichnung = bezeichnung.trim();
   if (billingMode !== undefined) raus.billingMode = billingMode || null;
   if (estimatedHours !== undefined) raus.estimatedHours = stundenbudgetAus(estimatedHours) ?? null;

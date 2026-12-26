@@ -16,9 +16,11 @@ import { ROLLE_TEXT, vorschlaege } from './liegenschaftText';
  * Hausverwaltung — nur, wer Kunde ist), Ansprechpartner aus dem Nutzer bzw.
  * Mieter des Tops, Adresse aus der Liegenschaft. ES BLEIBT VORSCHLAG: jede
  * Zeile wird erst mit „Übernehmen“ ins Formular geschrieben, und was dort
- * steht, bleibt änderbar. Rechnungen gehen weiter an den Kunden der
- * Baustelle, wie bisher; eine abweichende Rechnungsanschrift je Rechnung
- * gibt es nicht.
+ * steht, bleibt änderbar.
+ *
+ * DER RECHNUNGSEMPFÄNGER DER LIEGENSCHAFT kann der Kunde sein oder nur der,
+ * an den die Rechnung geht (E-B9) — wo das Formular dafür ein Feld hat
+ * (`onRechnungAn`), wird er für beides angeboten.
  */
 export default function LiegenschaftVorschlaege({
   companyId,
@@ -29,6 +31,8 @@ export default function LiegenschaftVorschlaege({
   adresse,
   adresseName = 'Baustellenadresse',
   ansprechpartner,
+  rechnungAn = '',
+  onRechnungAn,
   onKunde,
   onAdresse,
   onAnsprechpartner,
@@ -43,6 +47,10 @@ export default function LiegenschaftVorschlaege({
   /** Wie das Adressfeld im Formular heißt. */
   adresseName?: string;
   ansprechpartner: { name: string; telefon: string };
+  /** Der schon eingetragene abweichende Rechnungsempfänger. */
+  rechnungAn?: string;
+  /** Fehlt, wo das Formular keinen abweichenden Rechnungsempfänger kennt. */
+  onRechnungAn?: (kunde: WithId<Customer>) => void;
   onKunde: (kunde: WithId<Customer>) => void;
   onAdresse: (anschrift: string) => void;
   onAnsprechpartner: (a: { name: string; telefon: string }) => void;
@@ -85,6 +93,9 @@ export default function LiegenschaftVorschlaege({
   const adresseZeile = v.adresse && v.adresse !== adresse.trim() ? v.adresse : null;
   const ap = v.ansprechpartner && (v.ansprechpartner.name !== ansprechpartner.name.trim() || v.ansprechpartner.telefon !== ansprechpartner.telefon.trim())
     ? v.ansprechpartner : null;
+  // Erst, wenn ein Kunde feststeht: vorher ist er selbst der nähere Vorschlag.
+  const empfaenger = onRechnungAn && kundeGewaehlt
+    ? kundenZeilen.find((k) => k.rolle === 'rechnungsempfaenger' && k.customerId !== rechnungAn) : undefined;
   if (kundenZeilen.length === 0 && !adresseZeile && !ap) return null;
 
   return (
@@ -106,6 +117,18 @@ export default function LiegenschaftVorschlaege({
             </li>
           );
         })}
+        {empfaenger && (
+          <li className="flex flex-wrap items-center justify-between gap-2 py-1">
+            <span className="min-w-0 text-fliess text-ink">
+              Rechnung geht an: {kunden.get(empfaenger.customerId)!.name}
+              <span className="block text-meta text-ink-muted">{ROLLE_TEXT.rechnungsempfaenger}{empfaenger.amTop ? ' des Tops' : ''}</span>
+            </span>
+            <Button type="button" variant="secondary" groesse="klein" onClick={() => onRechnungAn!(kunden.get(empfaenger.customerId)!)}
+              aria-label={`${kunden.get(empfaenger.customerId)!.name} als Rechnungsempfänger übernehmen`}>
+              Übernehmen
+            </Button>
+          </li>
+        )}
         {adresseZeile && (
           <li className="flex flex-wrap items-center justify-between gap-2 py-1">
             <span className="min-w-0 text-fliess text-ink">{adresseName}: {adresseZeile}</span>

@@ -1,6 +1,7 @@
 import {
   belegFestlegen,
   briefkopf,
+  eigeneAnschrift,
   empfaenger,
   fusszeilen,
   GRAU,
@@ -59,6 +60,8 @@ export interface MahnungOptionen {
   frist: string;
   /** Anschrift des Kunden, wie sie auf der Rechnung stand. */
   adresse?: string;
+  /** Das Schreiben geht „p. A.“ an jemand anderen (E-B9). */
+  zustellung?: { name: string; anschrift: string } | null;
   /** UID des Kunden, falls bekannt. */
   kundenUid?: string;
   /**
@@ -191,6 +194,7 @@ export function mahnungInhalt(o: MahnungOptionen): MahnungInhalt {
       name: o.invoice.customerName,
       ...(o.adresse ? { adresse: o.adresse } : {}),
       ...(o.kundenUid ? { uid: o.kundenUid } : {}),
+      ...(o.zustellung ? { zustellung: o.zustellung } : {}),
     },
     rechnung: { nummer: o.invoice.invoiceNumber, baustelle: o.invoice.projectNumber },
     zeilen,
@@ -236,7 +240,7 @@ export async function mahnungPdfAusInhalt(company: Company, i: MahnungInhalt): P
 
   // Briefkopf, Empfänger und Kopfdaten — dieselben wie auf der Rechnung.
   briefkopf(doc, company);
-  empfaenger(doc, company, { name: i.empfaenger.name, adresse: i.empfaenger.adresse, uid: i.empfaenger.uid });
+  empfaenger(doc, company, i.empfaenger);
   kopfdaten(doc, [
     ['Datum', fmtDatum(i.datum)],
     ['Rechnung', i.rechnung.nummer],
@@ -252,7 +256,8 @@ export async function mahnungPdfAusInhalt(company: Company, i: MahnungInhalt): P
     return y + zeilen.length * zeilenhoehe;
   };
 
-  let y = TABELLE_AB + 4;
+  // Ohne Zustellung bleibt es bei der bisherigen Höhe.
+  let y = Math.max(TABELLE_AB + 4, eigeneAnschrift(doc, i.empfaenger) + 2);
   doc.setFontSize(10).setTextColor(...TINTE);
   doc.text('Sehr geehrte Damen und Herren,', rand, y);
   y = absatz(i.anrede, y + 7) + 5;

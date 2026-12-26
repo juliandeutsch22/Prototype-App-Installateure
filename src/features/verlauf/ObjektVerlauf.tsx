@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { listCustomersByIds } from '@/lib/db/customers';
 import { LotVerlauf } from '@/components/LotBausteine';
 import Button from '@/components/Button';
 import { datumAT } from '@/lib/datum';
 import { listObjektVerlauf, type Aktenart, type ObjektVerlaufZeile, type VerlaufZeiger } from '@/lib/db/objektVerlauf';
-import { JOURNAL_SEIT, verlaufEintrag, type VerlaufKontext } from './objektVerlaufText';
+import { JOURNAL_SEIT, kundenKennungen, verlaufEintrag, type VerlaufKontext } from './objektVerlaufText';
 
 type Akte = Aktenart;
 
@@ -41,11 +42,22 @@ function Verlauf({ companyId, objektart, objektId, name, top, kunde, stil = 'wei
   const [weiter, setWeiter] = useState<VerlaufZeiger | null>(null);
   const [mehr, setMehr] = useState<'ruht' | 'laedt' | 'fehler'>('ruht');
 
+  const [kundenNamen, setKundenNamen] = useState<ReadonlyMap<string, string>>(new Map());
+  /** Rechnungsempfänger und Zustellung stehen als Kennung im Journal (E-B9) — ohne Namen heißt es „ein anderer Kunde“. */
+  const namenDazu = (neu: ObjektVerlaufZeile[]) => {
+    const ids = kundenKennungen(neu);
+    if (ids.length === 0) return;
+    listCustomersByIds(companyId, ids)
+      .then((ks) => setKundenNamen((alt) => new Map([...alt, ...ks.map((k) => [k.id, k.name] as const)])))
+      .catch(() => undefined);
+  };
+
   const erste = () => {
     setStand('laedt');
     listObjektVerlauf(companyId, objektart, objektId)
       .then((s) => {
         setZeilen(s.zeilen);
+        namenDazu(s.zeilen);
         setWeiter(s.weiter);
         setStand('da');
       })
@@ -58,6 +70,7 @@ function Verlauf({ companyId, objektart, objektId, name, top, kunde, stil = 'wei
     listObjektVerlauf(companyId, objektart, objektId, weiter)
       .then((s) => {
         setZeilen((bisher) => [...bisher, ...s.zeilen]);
+        namenDazu(s.zeilen);
         setWeiter(s.weiter);
         setMehr('ruht');
       })
@@ -96,7 +109,7 @@ function Verlauf({ companyId, objektart, objektId, name, top, kunde, stil = 'wei
             <LotVerlauf
               name={titel}
               punkte={zeilen.map((z) => {
-                const e = verlaufEintrag(z, { name, top, kunde });
+                const e = verlaufEintrag(z, { name, top, kunde: (id) => kunde?.(id) ?? kundenNamen.get(id) });
                 return {
                   titel: e.titel,
                   zeit: e.zeit,

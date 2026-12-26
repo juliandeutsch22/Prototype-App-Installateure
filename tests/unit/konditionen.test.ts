@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { betriebsKonditionen, konditionenAbweichungen, kundenVorgabe, zahlungsbedingungen } from '@/features/invoices/konditionen';
+import { betriebsKonditionen, konditionenAbweichungen, konditionenWechseln, kundenVorgabe, zahlungsbedingungen } from '@/features/invoices/konditionen';
 import { euro } from '@/lib/betrag';
 import { INVOICE_DEFAULTS } from '@/features/invoices/assemble';
 import { gleicherRabatt, konditionenEntwurf, konditionenFehler, konditionenTexte, nachlassDesKunden } from '@/lib/kundenKonditionen';
@@ -158,5 +158,22 @@ describe('Vorgabe des Kunden (G-11): Rechnung vor Kunde vor Betrieb', () => {
       .toEqual(['Zahlungsziel 1 Tag', 'Skonto 3 % in 10 Tagen', 'Nachlass 5 % (Stammkunde)']);
     expect(konditionenTexte({ skontoProzent: 0 })).toEqual(['kein Skonto']);
     expect(konditionenTexte({})).toEqual([]);
+  });
+});
+
+/* E-B9 — Gegenprobe: ohne `konditionenWechseln` behielt eine Ersatzrechnung das Zahlungsziel des alten Empfängers. */
+describe('konditionenWechseln', () => {
+  const mieter = { skontoProzent: 2, skontoTage: 7 };
+  const vermieter = { zahlungszielTage: 30, skontoProzent: 0 };
+
+  it('nimmt Ziel und Skonto des neuen, wo die des bisherigen unverändert dastehen', () => {
+    const jetzt = { ...kundenVorgabe(BETRIEB, mieter), vatRate: 0.1 };
+    expect(konditionenWechseln(jetzt, BETRIEB, mieter, vermieter)).toMatchObject({ dueDays: 30, skontoProzent: undefined, vatRate: 0.1 });
+    expect(konditionenWechseln({ ...BETRIEB, dueDays: 30 }, BETRIEB, vermieter, undefined)).toMatchObject({ dueDays: 14 });
+  });
+
+  it('lässt, was für diese Rechnung eingetragen ist', () => {
+    const eigen = { ...BETRIEB, dueDays: 3, skontoProzent: 1, skontoTage: 2 };
+    expect(konditionenWechseln(eigen, BETRIEB, mieter, vermieter)).toEqual(eigen);
   });
 });

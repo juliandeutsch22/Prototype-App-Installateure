@@ -29,7 +29,7 @@ const geht = {
 
 const NULL_ZAHLEN = {
   baustellen: 0, angebote: 0, rechnungen: 0, scheine: 0, wartungen: 0, termine: 0, eingaenge: 0,
-  beteiligungen: 0, uidPruefungen: 0, verlauf: 0, beteiligungenDoppelt: 0,
+  beteiligungen: 0, rechnungAn: 0, zustellungen: 0, uidPruefungen: 0, verlauf: 0, beteiligungenDoppelt: 0,
 };
 const NULL_NAMEN = { baustellen: 0, angebote: 0, rechnungen: 0, scheine: 0, wartungen: 0 };
 

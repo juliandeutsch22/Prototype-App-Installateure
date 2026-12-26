@@ -5,7 +5,7 @@ import Hinweiszeile from '@/components/Hinweiszeile';
 import InfoHint from '@/components/InfoHint';
 import { Segmente } from '@/components/LotBausteine';
 import { useToast } from '@/components/Toast';
-import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
+import { kundenNachNamen, listCustomersByIds, updateCustomer } from '@/lib/db/customers';
 import { belegFirma } from '@/lib/db/aussteller';
 import { grundAus } from '@/lib/fehlerGrund';
 import type { WithId } from '@/lib/db/core';
@@ -103,10 +103,11 @@ export default function EbInterfaceDialog({
     setMerken(true);
     let aktiv = true;
     // Der Kunde der Rechnung — für Lieferantennummer, E-Mail und Kundennummer.
-    kundenNachNamen(company.id, [inv.customerName])
+    // Trägt die Rechnung seine Kennung, gilt sie — der Name kann sich geändert haben oder zweimal vorkommen (E-B9).
+    (inv.customerId ? listCustomersByIds(company.id, [inv.customerId]) : kundenNachNamen(company.id, [inv.customerName]))
       .then((treffer) => {
         if (!aktiv) return;
-        const k = treffer.find((t) => namensSchluessel(t.name) === namensSchluessel(inv.customerName)) ?? null;
+        const k = treffer.find((t) => t.id === inv.customerId || namensSchluessel(t.name) === namensSchluessel(inv.customerName)) ?? null;
         setKunde(k);
         if (k?.lieferantennummer?.trim()) setLieferant(k.lieferantennummer.trim());
       })

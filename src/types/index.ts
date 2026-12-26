@@ -1126,6 +1126,12 @@ export interface Customer {
   /** Nachlass in Prozent auf das Netto — für Angebote und Regierechnungen. */
   nachlassProzent?: number | null;
   nachlassBezeichnung?: string | null;
+  /**
+   * SEINE RECHNUNGEN GEHEN „p. A.“ AN DIESEN ANDEREN KUNDEN (E-B9) — die
+   * Hausverwaltung einer Eigentümergemeinschaft, die Erwachsenenvertretung.
+   * Empfänger und Schuldner bleibt er selbst.
+   */
+  zustellungAn?: string | null;
   notes?: string;
   active?: boolean;
   createdAt?: number;
@@ -1160,6 +1166,12 @@ export interface Project {
    * nach — sonst liefen Anzeige und Stammdaten auseinander.
    */
   customerName: string;
+  /**
+   * Rechnungsempfänger, wenn es NICHT der Kunde ist (E-B9): der Vermieter
+   * zahlt die Therme, beauftragt und vor Ort ist der Mieter. Vorgabe für neue
+   * Rechnungen dieser Baustelle.
+   */
+  rechnungAn?: string | null;
   address?: string;
   description?: string;
   status: 'Aktiv' | 'Pausiert' | 'Abgeschlossen';
@@ -2486,6 +2498,14 @@ export interface Invoice {
    */
   address?: string;
   /**
+   * DIE ZUSTELLANSCHRIFT („p. A.“), wie sie auf dem Beleg steht (E-B9) — nur,
+   * wenn die Rechnung nicht an den Empfänger selbst geht. Name und Anschrift
+   * festgehalten wie seine; die Kennung führt zum Kunden im Stamm.
+   */
+  zustellungCustomerId?: string;
+  zustellungName?: string;
+  zustellungAnschrift?: string;
+  /**
    * Der Ort der Leistung — die Anschrift der Baustelle, wo sie von der des
    * Empfängers abweicht. Steht als eigene Zeile auf dem Beleg. Altbestand hat
    * ihn nicht.
@@ -2738,7 +2758,8 @@ export interface MahnungInhalt {
   anrede: string;
   /** Der Satz mit der Frist, wie er auf dem Schreiben stand. */
   fristSatz: string;
-  empfaenger: { name: string; adresse?: string; uid?: string };
+  /** `zustellung`: das Schreiben ging „p. A.“ an jemand anderen (E-B9). */
+  empfaenger: { name: string; adresse?: string; uid?: string; zustellung?: { name: string; anschrift: string } };
   rechnung: { nummer: string; baustelle: string };
   /** Bezeichnung und Betrag je Zeile des Zahlenblocks. */
   zeilen: [string, string][];

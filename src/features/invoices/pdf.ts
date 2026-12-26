@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import {
   belegFestlegen,
   briefkopf,
+  eigeneAnschrift,
   empfaenger,
   fusszeilen,
   GRAU,
@@ -102,6 +103,8 @@ export function generateInvoicePdf(opts: {
    * eine eigene Zeile unter der Überschrift, wie beim Angebot.
    */
   leistungsort?: string;
+  /** Die Rechnung geht „p. A.“ an jemand anderen (E-B9). */
+  zustellung?: { name: string; anschrift: string } | null;
   /** Die Bestellnummer des Kunden — eine eigene Zeile, wenn angegeben. */
   bestellnummer?: string;
   /** Haft- oder Deckungsrücklass, wie er an der Rechnung steht — oder keiner. */
@@ -146,7 +149,7 @@ export function generateInvoicePdf(opts: {
   belegFestlegen(doc, { betrieb: company.id, art: 'rechnung', nummer: invoiceNumber, datum: invoiceDate });
 
   briefkopf(doc, company);
-  empfaenger(doc, company, {
+  const an = {
     name: project.customerName,
     adresse: project.address,
     /*
@@ -155,7 +158,9 @@ export function generateInvoicePdf(opts: {
       Steuerschuld nicht belegt.
     */
     uid: opts.customerVatId,
-  });
+    zustellung: opts.zustellung,
+  };
+  empfaenger(doc, company, an);
 
   /*
     DER LEISTUNGSZEITRAUM — Pflichtangabe nach § 11 Abs 1 Z 4 UStG. Ohne ihn
@@ -187,7 +192,7 @@ export function generateInvoicePdf(opts: {
   kopfdaten(doc, kopf);
 
   titel(doc, UEBERSCHRIFT[art]);
-  let zusatzY = 97;
+  let zusatzY = eigeneAnschrift(doc, an);
   if (art === 'anzahlung') {
     /*
       BEI EINER ANZAHLUNG IST DIE LEISTUNG NOCH NICHT ERBRACHT. Das steht da,

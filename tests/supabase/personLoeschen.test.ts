@@ -485,6 +485,8 @@ describe('Ein Kunde', () => {
       wartungen: 1, kontaktdaten: 2, termine: 0, auftragseingaenge: 2, liegenschaft_beteiligungen: 1, annahme_links: 0,
       // F16: Empfängeradressen seiner Belege per Mail (hier keine; mit Inhalt: `belegMail.test.ts`).
       mailversand_adressen: 0,
+      // E-B9: Kunden, deren Post über ihn geht (hier keine; mit Inhalt: `rechnungsempfaenger.test.ts`).
+      zustellungen: 0,
     });
     expect(await zaehle('liegenschaft_beteiligte', 'id', beteiligung)).toBe(1);
     expect(await zaehle('auftragseingaenge', 'customer_id', kunde)).toBe(3);

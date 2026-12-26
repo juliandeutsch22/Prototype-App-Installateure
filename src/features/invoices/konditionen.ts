@@ -48,6 +48,24 @@ export function kundenVorgabe(betrieb: InvoiceRates, kunde: KundenKonditionen | 
   };
 }
 
+/**
+ * Beim Wechsel des Empfängers (E-B9): Zahlungsziel und Skonto des neuen —
+ * aber nur, wo die des bisherigen unverändert dastehen. Was jemand für diese
+ * Rechnung eingetragen hat, bleibt.
+ */
+export function konditionenWechseln(
+  jetzt: InvoiceRates, betrieb: InvoiceRates, vorher: KundenKonditionen | undefined, neu: KundenKonditionen | undefined,
+): InvoiceRates {
+  const alt = kundenVorgabe(betrieb, vorher);
+  const dann = kundenVorgabe(betrieb, neu);
+  const [a, b] = [skontoVon(jetzt), skontoVon(alt)];
+  return {
+    ...jetzt,
+    ...(jetzt.dueDays === alt.dueDays ? { dueDays: dann.dueDays } : {}),
+    ...(a?.prozent === b?.prozent && a?.tage === b?.tage ? { skontoProzent: dann.skontoProzent, skontoTage: dann.skontoTage } : {}),
+  };
+}
+
 /** `n` Tage auf einen ISO-Tag, in UTC gerechnet — ohne Sommerzeitfallen. */
 function tagePlus(isoTag: string, n: number): string {
   return new Date(Date.parse(`${isoTag}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);

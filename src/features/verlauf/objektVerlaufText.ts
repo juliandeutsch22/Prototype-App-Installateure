@@ -86,6 +86,9 @@ const topName: Format = (w, k) => (leer(w) ? 'die ganze Liegenschaft' : k.top?.(
 /** Ein Kunde über seine Kennung — ohne Kunden standen freie Angaben da. */
 const kundeName: Format = (w, k) => (leer(w) ? 'freie Angaben' : k.kunde?.(String(w)) ?? 'ein anderer Kunde');
 
+/** Rechnungsempfänger und Zustellung (E-B9): leer heißt der Kunde selbst. */
+const andererKunde: Format = (w, k) => (leer(w) ? 'den Kunden selbst' : k.kunde?.(String(w)) ?? 'einen anderen Kunden');
+
 type Feld = [spalte: string, name: string, format: Format];
 
 /** Die Kopfangaben, die Angebot und Rechnung teilen — Rabatt und Summen. */
@@ -100,6 +103,15 @@ const RABATT_UND_SUMMEN: Feld[] = [
   ['total_vat', 'USt', geld],
   ['total_brutto', 'Summe brutto', geld],
 ];
+
+/** Spalten, die einen Kunden nur als Kennung tragen — `ObjektVerlauf` holt die Namen dazu. */
+export function kundenKennungen(zeilen: readonly { aenderungen: Record<string, unknown> }[]): string[] {
+  const ids = zeilen.flatMap(({ aenderungen: a }) => ['rechnung_an', 'zustellung_an'].flatMap((f) => {
+    const w = a[f] as { alt?: unknown; neu?: unknown } | undefined;
+    return [w?.alt, w?.neu];
+  }));
+  return [...new Set(ids.filter((x): x is string => typeof x === 'string' && x !== ''))];
+}
 
 /** Was im Verlauf lesbar steht — je Objektart in dieser Reihenfolge. */
 export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
@@ -122,6 +134,7 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['skonto_tage', 'Skontofrist (Tage)', zahl],
     ['nachlass_prozent', 'Nachlass %', zahl],
     ['nachlass_bezeichnung', 'Nachlass — Bezeichnung', text],
+    ['zustellung_an', 'Rechnungen zustellen an', andererKunde],
     ['notes', 'Notiz', text],
     ['active', 'Aktiv', janein],
   ],
@@ -129,6 +142,7 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['project_number', 'Baustellennummer', text],
     ['bezeichnung', 'Bezeichnung', text],
     ['customer_name', 'Kunde', text],
+    ['rechnung_an', 'Rechnung geht an', andererKunde],
     ['address', 'Baustellenadresse', text],
     ['description', 'Auftragsumfang', text],
     ['status', 'Stand', text],
@@ -178,6 +192,8 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['payment_status', 'Stand', text],
     ['customer_name', 'Kunde', text],
     ['address', 'Anschrift', text],
+    ['zustellung_name', 'Zustellung p. A.', text],
+    ['zustellung_anschrift', 'Zustellanschrift', text],
     ['customer_vat_id', 'UID des Kunden', text],
     ['project_number', 'Baustelle', text],
     ['invoice_date', 'Rechnungsdatum', datum],

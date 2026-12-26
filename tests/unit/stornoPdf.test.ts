@@ -134,3 +134,13 @@ describe('Der Satz zum Bezahlten bleibt, wie er ausgestellt wurde (G8)', () => {
     expect(await text({ ...rechnung, bezahltBetrag: 200 } as Invoice)).toContain('erstatten');
   });
 });
+
+/* E-B9 — Gegenprobe: ohne Zustellung im Beleg ginge das Storno an eine andere Stelle als die Rechnung. */
+describe('Storno einer Rechnung mit Zustellung', () => {
+  it('geht denselben Weg wie die Rechnung und nennt den Leistungsempfänger', async () => {
+    const s = await text({ ...rechnung, address: 'Bergweg 3, 2700 Wiener Neustadt', zustellungName: 'Muster Hausverwaltung', zustellungAnschrift: 'Ring 1, 1010 Wien' });
+    expect(s).toContain('p. A. Muster Hausverwaltung');
+    expect(s).toContain('Leistungsempfänger: Baumeister Gruber, Bergweg 3, 2700 Wiener Neustadt');
+    expect(await text({ ...rechnung, address: 'Bergweg 3, 2700 Wiener Neustadt' })).not.toMatch(/p\. A\.|Leistungsempfänger/);
+  });
+});

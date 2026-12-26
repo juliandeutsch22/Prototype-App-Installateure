@@ -28,7 +28,7 @@ vi.mock('@/lib/db/customers', () => ({
   listCustomersByIds: (c: string, ids: string[]) => listCustomersByIds(c, ids),
 }));
 
-const { default: KundenAuswahl, KUNDEN_TREFFER } = await import('@/components/KundenAuswahl');
+const { default: KundenAuswahl, AndererKunde, KUNDEN_TREFFER } = await import('@/components/KundenAuswahl');
 
 const kunde = (id: string, name: string, extra: Partial<Customer> = {}): WithId<Customer> =>
   ({ id, companyId: 'perl', name, ...extra }) as WithId<Customer>;
@@ -182,5 +182,46 @@ describe('KundenAuswahl', () => {
     const taste = createEvent.keyDown(feld, { key: 'Enter' });
     fireEvent(feld, taste);
     expect(taste.defaultPrevented).toBe(true);
+  });
+});
+
+/* E-B9 — „Rechnung geht an“, „Zustellen an“: meist leer, darum erst auf Knopf ein Suchfeld. */
+describe('AndererKunde', () => {
+  function Feld({ start = '', nicht }: { start?: string; nicht?: string }) {
+    const [wert, setWert] = useState(start);
+    return <MemoryRouter><AndererKunde art="rechnung" companyId="perl" id="a" label="Rechnung geht an" leer="den Kunden" value={wert} nicht={nicht}
+      onChange={(id, k) => { gewaehlt.push([id, k]); setWert(id); }} /></MemoryRouter>;
+  }
+
+  it('leer sagt es, was gilt; ändern, wählen, wieder entfernen', async () => {
+    const nutzer = userEvent.setup();
+    render(<Feld />);
+    expect(screen.getByRole('group', { name: 'Rechnung geht an' })).toHaveTextContent('den Kunden');
+    expect(screen.queryByRole('button', { name: /Entfernen/ })).toBeNull();
+    await nutzer.click(screen.getByRole('button', { name: 'Rechnung geht an: ändern' }));
+    await nutzer.type(screen.getByRole('searchbox', { name: 'Rechnung geht an' }), 'Nord');
+    await nutzer.click(await screen.findByRole('button', { name: 'Hausverwaltung Nord' }));
+    expect(screen.getByRole('group', { name: 'Rechnung geht an' })).toHaveTextContent('Hausverwaltung NordHauptplatz 1, 8010 Graz');
+    await nutzer.click(screen.getByRole('button', { name: 'Rechnung geht an: Entfernen' }));
+    expect(gewaehlt.map((g) => g[0])).toEqual(['k2', '']);
+  });
+
+  it('lädt den Namen zur Kennung; „Doch nicht ändern“ lässt alles, wie es war', async () => {
+    const nutzer = userEvent.setup();
+    render(<Feld start="k2" />);
+    expect(await screen.findByText('Hausverwaltung Nord')).toBeInTheDocument();
+    await nutzer.click(screen.getByRole('button', { name: 'Rechnung geht an: ändern' }));
+    await nutzer.click(screen.getByRole('button', { name: 'Doch nicht ändern' }));
+    expect(screen.getByText('Hausverwaltung Nord')).toBeInTheDocument();
+    expect(gewaehlt).toEqual([]);
+  });
+
+  it('der Kunde selbst steht nicht zur Wahl', async () => {
+    const nutzer = userEvent.setup();
+    render(<Feld nicht="k1" />);
+    await nutzer.click(screen.getByRole('button', { name: 'Rechnung geht an: ändern' }));
+    await nutzer.type(screen.getByRole('searchbox', { name: 'Rechnung geht an' }), 'n');
+    expect(await screen.findByRole('button', { name: 'Hausverwaltung Nord' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Familie Huber' })).toBeNull();
   });
 });

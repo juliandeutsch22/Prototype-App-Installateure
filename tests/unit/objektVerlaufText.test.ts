@@ -9,7 +9,7 @@
  * jede Prüfung hier ist rot.
  */
 import { describe, it, expect } from 'vitest';
-import { verlaufEintrag, VERLAUF_FELDER } from '@/features/verlauf/objektVerlaufText';
+import { kundenKennungen, verlaufEintrag, VERLAUF_FELDER } from '@/features/verlauf/objektVerlaufText';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
 import type { ObjektVerlaufZeile } from '@/lib/db/objektVerlauf';
 import { euro } from '@/lib/betrag';
@@ -276,5 +276,25 @@ describe('verlaufEintrag — Versand per Mail (F16)', () => {
   it('bleibt gleich: die Rechnung selbst und ältere Einträge ohne Belegart', () => {
     expect(versand('rechnung').titel).toBe('Per Mail versendet');
     expect(versand(undefined).titel).toBe('Per Mail versendet');
+  });
+});
+
+describe('Rechnungsempfänger und Zustellung im Verlauf (E-B9)', () => {
+  const zeile = (objektart: 'kunde' | 'baustelle', aenderungen: Record<string, unknown>) =>
+    ({ quelle: 'journal', id: '1', objektart, objektId: 'x', art: 'geaendert', aenderungen, am: Date.now() }) as never;
+  const kunde = (id: string) => (id === 'v' ? 'Vermieter Maier' : undefined);
+
+  it('nennt den Namen, nicht die Kennung; leer ist der Kunde selbst', () => {
+    expect(verlaufEintrag(zeile('baustelle', { rechnung_an: { alt: null, neu: 'v' } }), { kunde }).zeilen.join())
+      .toMatch(/Rechnung geht an den Kunden selbst → Vermieter Maier/);
+    expect(verlaufEintrag(zeile('kunde', { zustellung_an: { alt: 'v', neu: null } }), { kunde }).zeilen.join())
+      .toMatch(/Rechnungen zustellen an Vermieter Maier → den Kunden selbst/);
+  });
+
+  it('sagt der Ansicht, welche Kunden sie dafür braucht', () => {
+    expect(kundenKennungen([
+      { aenderungen: { rechnung_an: { alt: null, neu: 'v' } } }, { aenderungen: { zustellung_an: { alt: 'v', neu: 'w' } } },
+      { aenderungen: { name: { alt: 'a', neu: 'b' } } },
+    ])).toEqual(['v', 'w']);
   });
 });

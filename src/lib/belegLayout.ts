@@ -84,6 +84,14 @@ export function adresszeilen(adresse?: string): string[] {
   return a.split(/,\s*(?=(?:[A-Z]{1,2}-)?\d{4,5}\s)/).map((z) => z.trim()).filter(Boolean);
 }
 
+export interface BelegEmpfaenger {
+  name?: string;
+  adresse?: string;
+  uid?: string;
+  /** Der Beleg geht „p. A.“ an jemand anderen (E-B9) — dann steht dessen Anschrift im Fenster. */
+  zustellung?: { name: string; anschrift: string } | null;
+}
+
 /**
  * Absenderzeile und Empfänger — im Bereich eines Fensterkuverts.
  *
@@ -93,7 +101,7 @@ export function adresszeilen(adresse?: string): string[] {
 export function empfaenger(
   doc: jsPDF,
   company: Company,
-  e: { name?: string; adresse?: string; uid?: string },
+  e: BelegEmpfaenger,
 ): void {
   const absender = [company.name, company.addressLine].filter((z) => z && z.trim()).join(' · ');
   let y = 50;
@@ -106,7 +114,15 @@ export function empfaenger(
   }
   y += 7;
   doc.setFontSize(10).setTextColor(...TINTE);
-  const zeilen = [e.name?.trim() || '–', ...adresszeilen(e.adresse)];
+  /*
+    MIT ZUSTELLUNG STEHT IM FENSTER DEREN ANSCHRIFT — sonst käme der Brief
+    nicht an. Umgebrochen, weil „p. A. Hausverwaltung …“ sonst in die Kopfdaten
+    rechts daneben liefe.
+  */
+  const zeilen = e.zustellung
+    ? [e.name?.trim() || '–', `p. A. ${e.zustellung.name}`, ...adresszeilen(e.zustellung.anschrift)]
+      .flatMap((z) => doc.splitTextToSize(z, 100) as string[])
+    : [e.name?.trim() || '–', ...adresszeilen(e.adresse)];
   for (const z of zeilen) {
     doc.text(z, RAND, y);
     y += 5;
@@ -116,6 +132,21 @@ export function empfaenger(
     bei Reverse Charge ist sie Pflicht, ab 10.000 € an einen Unternehmer auch.
   */
   if (e.uid?.trim()) doc.text(`UID: ${e.uid.trim()}`, RAND, y);
+}
+
+/**
+ * NAME UND EIGENE ANSCHRIFT DES LEISTUNGSEMPFÄNGERS, wenn der Beleg an jemand
+ * anderen zugestellt wird (E-B9): beides gehört auf die Rechnung (§ 11 Abs 1
+ * Z 3 lit b UStG), und oben steht nur die Zustellanschrift. Als Zeile unter
+ * der Überschrift; zurück kommt die Höhe der nächsten.
+ */
+export function eigeneAnschrift(doc: jsPDF, e: BelegEmpfaenger, y = 97): number {
+  if (!e.zustellung || !e.adresse?.trim()) return y;
+  doc.setFontSize(9).setTextColor(...GRAU);
+  const zeilen = doc.splitTextToSize(`Leistungsempfänger: ${e.name?.trim() || '–'}, ${e.adresse.trim()}`, RECHTS - RAND) as string[];
+  doc.text(zeilen, RAND, y);
+  doc.setTextColor(...TINTE);
+  return y + zeilen.length * 5;
 }
 
 /**

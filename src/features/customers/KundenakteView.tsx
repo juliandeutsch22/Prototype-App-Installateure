@@ -62,6 +62,8 @@ import Icon from '@/components/Icon';
 import KundeOffen, { offeneBelege, type Teil } from './KundeOffen';
 import KundenZusammenfuehren from './KundenZusammenfuehren';
 import useUidVies from './useUidVies';
+import { useKunde } from './useKundenFuer';
+import { rechnungFuer } from './rechnungFuer';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import KundenLiegenschaften from '@/features/liegenschaften/KundenLiegenschaften';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
@@ -523,7 +525,7 @@ export default function KundenakteView() {
         {/* Dieselbe Belegzeile wie in Übersicht und Baustellenakte (E99, D2-A7) — die Art steht schon im Kartentitel. */}
         <ul className="akten-belege">
           {(alleRechnungen ? rechnungen.daten : rechnungen.daten.slice(0, RECHNUNGEN_KURZ)).map((r) => (
-            <AktenBelegZeile key={r.id} datum={r.invoiceDate} nummer={r.invoiceNumber} zusatz={<Nummer>{r.projectNumber}</Nummer>}
+            <AktenBelegZeile key={r.id} datum={r.invoiceDate} nummer={r.invoiceNumber} zusatz={<Angaben teile={[<Nummer>{r.projectNumber}</Nummer>, rechnungFuer(r, k.id)]} />}
               betrag={r.totalBrutto} einheit="brutto" onOeffnen={() => setOffeneRechnung(r.id)} offen={offeneRechnung === r.id}
               stand={<>
                 <StatusBadge status={zahlstandWort(r, todayStr())} />
@@ -723,7 +725,7 @@ export default function KundenakteView() {
         </Card>}
       </>} bereiche={[
         { id: 'uebersicht', titel: 'Übersicht', inhalt: <div className="akten-spalte">
-          <KundeOffen rechnungen={rechnungKarte && rechnungen} angebote={angebotKarte && angebote} wartungen={wartungAn ? wartungen : null}
+          <KundeOffen kundeId={k.id} rechnungen={rechnungKarte && rechnungen} angebote={angebotKarte && angebote} wartungen={wartungAn ? wartungen : null}
             eingaenge={eingangKarte && eingaenge} eingaengeWeg={`/eingaenge?suche=${encodeURIComponent(k.name)}`}
             onRechnung={setOffeneRechnung} offen={offeneRechnung} onErneut={() => setVersuch((v) => v + 1)} />
           <Card title="Aktive Baustellen" action={<AktenVerweis bereich="baustellen">Alle Baustellen</AktenVerweis>}>
@@ -734,7 +736,7 @@ export default function KundenakteView() {
           </Card>
           {terminKarte && <AktenTerminVorschau stand={terminStand} bereich="wartung" />}
           {(rechnungKarte || angebotKarte) && <Card title="Jüngste Belege" className="kunde-belege" action={<AktenVerweis bereich="belege">Alle Belege</AktenVerweis>}>
-            <BelegeVorschau rechnungen={rechnungenAn && darfRechnungen ? rechnungen : null} angebote={angeboteAn && darfAngebote ? angebote : null} onRechnung={setOffeneRechnung} offen={offeneRechnung} />
+            <BelegeVorschau kundeId={k.id} rechnungen={rechnungenAn && darfRechnungen ? rechnungen : null} angebote={angeboteAn && darfAngebote ? angebote : null} onRechnung={setOffeneRechnung} offen={offeneRechnung} />
           </Card>}
         </div> },
         { id: 'baustellen', titel: 'Baustellen', sprungziele: ['k-baustellen', ...(eingangKarte ? ['k-eingaenge'] : []), ...(liegenschaftKarte ? ['k-liegenschaften'] : [])],
@@ -776,7 +778,8 @@ function BaustellenZeilen({ daten, sichtbar }: { daten: WithId<Project>[]; sicht
 }
 
 /** Beide Vorschauen lesen die bereits geladenen Bestände; Netto und Brutto bleiben ausdrücklich getrennt. */
-function BelegeVorschau({ rechnungen, angebote, onRechnung, offen: imFenster }: {
+function BelegeVorschau({ kundeId, rechnungen, angebote, onRechnung, offen: imFenster }: {
+  kundeId: string;
   rechnungen: Teil<WithId<RechnungsKopf>[]> | null;
   angebote: Teil<WithId<Quote>[]> | null;
   /** Eine Rechnung öffnet sich im Fenster der Akte, ein Angebot in seiner eigenen Akte. */
@@ -785,11 +788,11 @@ function BelegeVorschau({ rechnungen, angebote, onRechnung, offen: imFenster }: 
   offen: string | null;
 }) {
   // Was noch offen ist, steht schon oben (`KundeOffen`) — zweimal dieselbe Zeile auf einer Seite sagt nichts dazu.
-  const { rechnungen: re, angebote: an } = offeneBelege(rechnungen, angebote);
+  const { rechnungen: re, angebote: an } = offeneBelege(kundeId, rechnungen, angebote);
   const offen = new Set([...re.map((r) => `r-${r.id}`), ...an.map((q) => `a-${q.id}`)]);
   const zeilen: { key: string; nummer: string; datum: string; art: string; betrag: number | null; einheit: 'brutto' | 'netto'; stand: React.ReactNode; to?: string; oeffnen?: () => void }[] = [
     ...(rechnungen?.zustand === 'bereit' ? rechnungen.daten.map((r) => ({ key: `r-${r.id}`, nummer: r.invoiceNumber, datum: r.invoiceDate ?? '',
-      art: 'Rechnung', betrag: r.totalBrutto, einheit: 'brutto' as const, stand: <StatusBadge status={zahlstandWort(r, todayStr())} />, oeffnen: () => onRechnung(r.id) })) : []),
+      art: ['Rechnung', rechnungFuer(r, kundeId)].filter(Boolean).join(' '), betrag: r.totalBrutto, einheit: 'brutto' as const, stand: <StatusBadge status={zahlstandWort(r, todayStr())} />, oeffnen: () => onRechnung(r.id) })) : []),
     ...(angebote?.zustand === 'bereit' ? angebote.daten.map((q) => ({ key: `a-${q.id}`, nummer: q.quoteNumber, datum: q.quoteDate ?? '',
       art: 'Angebot', betrag: nochLeer(q) ? null : q.totalNetto, einheit: 'netto' as const, stand: <Zustand stand={ANGEBOT_STAND[q.status]}>{q.status}</Zustand>, to: `/quotes/${q.id}` })) : []),
   ].filter((z) => !offen.has(z.key)).sort((a, b) => b.datum.localeCompare(a.datum)).slice(0, 3);
@@ -806,9 +809,13 @@ function BelegeVorschau({ rechnungen, angebote, onRechnung, offen: imFenster }: 
 
 /** Die Stammdaten für alle, die sie nicht ändern dürfen. */
 function StammdatenLesen({ k }: { k: Customer }) {
+  const [zustellung] = useKunde(k.companyId, k.zustellungAn ?? '');
   return <><AktenAngaben>
     <AktenAngabe wort="Kundenart">{k.kundenart === 'unternehmen' ? 'Unternehmen' : k.kundenart === 'privat' ? 'Privatperson' : <Warnung>Kundenart prüfen</Warnung>}</AktenAngabe>
     <AktenAngabe wort="UID-Nummer">{k.vatId}</AktenAngabe>
+    {k.zustellungAn && <AktenAngabe wort="Rechnungen gehen p. A. an" breit>
+      <Link to={`/customers/${k.zustellungAn}`} className="link inline-flex min-h-touch items-center">{zustellung?.name ?? 'einen anderen Kunden'}</Link>
+    </AktenAngabe>}
     {k.lieferantennummer && <AktenAngabe wort="Unsere Lieferantennummer">{k.lieferantennummer}</AktenAngabe>}
     {konditionenTexte(k).length > 0 && <AktenAngabe wort="Konditionen">{konditionenTexte(k).join(', ')}</AktenAngabe>}
   </AktenAngaben></>;
