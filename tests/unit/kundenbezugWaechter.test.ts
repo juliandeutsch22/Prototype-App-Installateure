@@ -57,8 +57,6 @@ function tabellenMitKundenbezug(migrationen: readonly string[]): Set<string> {
       mit.delete(m[1].toLowerCase());
     }
   }
-  // Der Kunde selbst ist kein Bezug auf ihn.
-  mit.delete('customers');
   return mit;
 }
 

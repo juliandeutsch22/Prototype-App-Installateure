@@ -12,6 +12,7 @@
  */
 export const KOPF_SPALTEN = [
   'id', 'company_id', 'invoice_number', 'project_number', 'project_id', 'customer_id', 'customer_name',
+  'zustellung_customer_id', 'zustellung_name', 'zustellung_anschrift',
   'invoice_date', 'due_date', 'subtotal_netto', 'discount_mode', 'discount_value', 'discount_label',
   'discount_amount', 'total_netto', 'total_vat', 'total_brutto', 'vat_rate', 'reverse_charge', 'customer_vat_id',
   'address', 'leistung_von', 'leistung_bis', 'payment_status', 'cancellation_note', 'cancelled_at', 'mahnstufe',

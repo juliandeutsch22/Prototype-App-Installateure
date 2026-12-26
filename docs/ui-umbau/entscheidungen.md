@@ -2118,7 +2118,7 @@ zahlt?“ beantwortete die App nicht.
 (Datenschutz: über den Namen allein träfe es Namensvettern; sie lassen sich
 löschen oder zum Kunden machen); keine abweichende Rechnungsanschrift je
 Rechnung (Befund 4: eine Rechnung geht an den Kunden der Baustelle;
-Sammelrechnung kommt mit M13); die Akte zeigt je Liste höchstens 100
+seit 26.12.2026 aufgehoben, E106; Sammelrechnung kommt mit M13); die Akte zeigt je Liste höchstens 100
 Baustellen bzw. Wartungen und sagt es, wenn die Grenze greift.
 
 **Prüfungen.** `liegenschaften.test.ts` (28, darunter das Angebot über alle
@@ -4658,3 +4658,17 @@ sperrig und springt nach dem Laden noch einmal nach“. Es gilt für jedes Fenst
   in der Textschrift. Unruhig machte sie nicht die Zahl der Größen, sondern die
   zweite, breitere Schrift an Menge und Artikelnummer (E103). In
   jeder Listenleiste sind Reiter, Auswahl und Suche 44 px hoch.
+
+## E106 · Zwei Fragen, zwei Felder: wer zahlt, und wohin die Post geht (26.12.2026)
+
+Auftrag „Rechnungsempfänger bauen“ (E-B9). Ein Feld „abweichende Rechnungsanschrift“ hätte zwei Dinge vermischt,
+die rechtlich verschieden sind: Der Vermieter **schuldet** die Rechnung, die Hausverwaltung **bekommt** sie nur.
+
+- **„Rechnung geht an“ steht an der Baustelle**, denn es hängt am Auftrag. **„Rechnungen zustellen an (p. A.)“ steht
+  beim Kunden**, denn seine Post geht immer denselben Weg. Auf der Rechnung stehen beide und lassen sich dort ändern.
+- **Leer ist der Normalfall und sieht so aus:** Es steht da, was gilt („den Kunden“), und ein Knopf „Ändern“; die
+  Suche kommt erst dann (`AndererKunde`). Ein leeres Suchfeld sähe aus wie eine fehlende Angabe.
+- **Die Erklärung steht einmal** (`KundenAuswahl.tsx`) und erscheint überall gleich.
+- **In den Akten der Beteiligten** steht die Rechnung mit „an …“; offen ist sie nur bei dem, der sie schuldet.
+
+E62 nannte „keine abweichende Rechnungsanschrift“ als Grenze; sie ist damit aufgehoben.

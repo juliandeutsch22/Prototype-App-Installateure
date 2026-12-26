@@ -3,6 +3,7 @@ import { cent, discountLabel, istPreiszeile, rabattAnteil } from './totals';
 import { mitAbzug } from './vorrechnungen';
 import { centBisher, skontoBisher } from './rundungBisher';
 import { aufStellen, euro, euroBetrag } from '@/lib/betrag';
+import { zustellungVon } from './empfaenger';
 import { RC_HINWEIS } from './reverseCharge';
 import { stornoBelegTag } from './stornoBelegTag';
 import { ruecklassGrundlageText } from './ruecklass';
@@ -802,8 +803,11 @@ export function ebInterfaceXml(roh: EbiOptionen): string {
     w.zu('PaymentConditions');
   }
 
+  const zustellung = zustellungVon(inv);
   const kommentar = [
     b.art === 'anzahlung' && !o.korrektur ? 'Anzahlung auf eine noch zu erbringende Leistung.' : '',
+    // Die Norm kennt keine eigene Zustellanschrift neben der des Empfängers (E-B9).
+    zustellung ? `Zustellung p. A. ${zustellung.name}, ${zustellung.anschrift}` : '',
     inv.reverseCharge ? RC_HINWEIS : '',
     !inv.reverseCharge && steuerDerRechnung(inv).code === 'E' ? (inv.steuerbefreiung ?? '').trim() : '',
     !erb && inv.bestellnummer?.trim() && ref !== inv.bestellnummer.trim() ? `Ihre Bestellnummer: ${inv.bestellnummer.trim()}` : '',

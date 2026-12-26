@@ -1929,3 +1929,18 @@ it('ohne geplantes Ende führt das Schriftfeld ins Bearbeiten (D2-T10)', async (
   await userEvent.click(kopf.getByRole('button', { name: /Ende geplant\s+festlegen/ }));
   expect(await screen.findByRole('dialog', { name: 'Baustelle bearbeiten' })).toBeInTheDocument();
 });
+
+/* E-B9 — Gegenprobe: vor dem Feld gibt es weder Anzeige noch Eingabe. */
+describe('Rechnung geht an', () => {
+  it('steht in den Stammdaten und lässt sich auf den Kunden zurückstellen — gespeichert als null', async () => {
+    const wer = KUNDEN.find((k) => k.id !== BAUSTELLE.customerId)!;
+    baustellen = [{ ...BAUSTELLE, rechnungAn: wer.id }];
+    zeige();
+    expect(await screen.findByText('Rechnung geht an')).toBeInTheDocument();
+    await waitFor(() => expect(angabe('Rechnung geht an')).toHaveTextContent(wer.name));
+    await bearbeite();
+    await userEvent.click(await screen.findByRole('button', { name: /^Rechnung geht an: (?!ändern)/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(updateProject).toHaveBeenCalledWith('b1', { rechnungAn: null }, STAND));
+  });
+});

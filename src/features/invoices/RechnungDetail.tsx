@@ -108,10 +108,11 @@ function useAktenZiele(inv: Invoice | null) {
   const { user, company } = useAuth();
   const { pathname } = useLocation();
   const [akten, setAkten] = useState<{ fuer: string; baustelle?: string; kunde?: string } | null>(null);
+  const kennung = inv?.customerId;
   const companyId = inv?.companyId;
   const nummer = inv?.projectNumber ?? '';
   const name = inv?.customerName ?? '';
-  const fuer = `${companyId}|${nummer}|${name}`;
+  const fuer = `${companyId}|${nummer}|${name}|${kennung ?? ''}`;
   const darfBaustelle = !!user && canAccess(user.role, '/admin-projects', company?.modules);
   const darfKunde = !!user && canAccess(user.role, '/customers', company?.modules);
   useEffect(() => {
@@ -119,21 +120,22 @@ function useAktenZiele(inv: Invoice | null) {
     let weg = false;
     void Promise.all([
       nummer ? listProjectsByNumbers(companyId, [nummer]).catch(() => []) : [],
-      darfKunde && name ? kundenNachNamen(companyId, [name]).catch(() => []) : [],
+      darfKunde && name && !kennung ? kundenNachNamen(companyId, [name]).catch(() => []) : [],
     ]).then(([baustellen, namensgleiche]) => {
       if (weg) return;
       const baustelle = baustellen[0];
-      // Der Name auf der Rechnung zählt; die Baustelle entscheidet bei Namensgleichen — und nach einer Umbenennung.
+      // Seit E-B9 trägt die Rechnung die Kennung ihres Empfängers. Davor zählt der Name auf ihr; die Baustelle entscheidet bei Namensgleichen — und nach einer Umbenennung.
       const gleich = namensgleiche.filter((k) => namensSchluessel(k.name) === namensSchluessel(name));
-      const kunde = gleich.length === 1 ? gleich[0].id : baustelle?.customerId;
+      const kunde = kennung ?? (gleich.length === 1 ? gleich[0].id : baustelle?.customerId);
       setAkten({ fuer, baustelle: baustelle?.id, kunde });
     });
     return () => { weg = true; };
-  }, [companyId, nummer, name, fuer, darfBaustelle, darfKunde]);
+  }, [companyId, nummer, name, kennung, fuer, darfBaustelle, darfKunde]);
   const ziel = (darf: boolean, pfad: string, id?: string) =>
     (darf && id && akten?.fuer === fuer && pathname !== `${pfad}/${id}` ? `${pfad}/${id}` : undefined);
   return {
     kundeZiel: ziel(darfKunde, '/customers', akten?.kunde),
+    zustellungZiel: ziel(darfKunde, '/customers', inv?.zustellungCustomerId),
     baustelleZiel: ziel(darfBaustelle, '/admin-projects', akten?.baustelle),
   };
 }
@@ -233,7 +235,7 @@ export default function RechnungDetail({
    */
   verlauf?: React.ReactNode;
 }) {
-  const { kundeZiel, baustelleZiel } = useAktenZiele(inv);
+  const { kundeZiel, baustelleZiel, zustellungZiel } = useAktenZiele(inv);
   const rueckgaben = useRueckgaben(inv?.id, inv?.korrekturNummern);
   const { korrekturen, erneut: korrekturenErneut } = useKorrekturen(inv);
   const { company } = useAuth();
@@ -324,6 +326,10 @@ export default function RechnungDetail({
             {zeile('Baustelle', inv.projectNumber && verweis(inv.projectNumber, baustelleZiel), true)}
             {zeile('Leistungszeitraum', inv.leistungVon && inv.leistungBis
               ? `${datumAT(inv.leistungVon)} – ${datumAT(inv.leistungBis)}` : null, true)}
+            {zeile('Zustellung p. A.', inv.zustellungName && <>
+              {verweis(inv.zustellungName, zustellungZiel)}
+              <span className="block text-meta text-ink-muted">{inv.zustellungAnschrift}</span>
+            </>)}
             {zeile('Leistungsort', inv.leistungsort)}
             {zeile('Bestellnummer des Kunden', inv.bestellnummer)}
           </dl>

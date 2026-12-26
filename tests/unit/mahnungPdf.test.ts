@@ -325,3 +325,26 @@ describe('Gespeicherter Inhalt (seit 10.10.2026)', () => {
     expect(istMahnungInhalt({ ...voll, stufe: 4 })).toBe(false);
   });
 });
+
+/* E-B9 — Gegenprobe: ohne `zustellung` steht im Fenster die Anschrift des Kunden. */
+describe('Mahnung über die Hausverwaltung', () => {
+  const zustellung = { name: 'Muster Hausverwaltung', anschrift: 'Ring 1, 1010 Wien' };
+
+  it('Kunde, p. A. und Zustellanschrift im Fenster; wer schuldet, steht mit seiner Anschrift darunter', async () => {
+    const s = await text({ zustellung });
+    expect(s).toContain('p. A. Muster Hausverwaltung');
+    expect(s).toContain('1010 Wien');
+    expect(s).toContain('Leistungsempfänger: Baumeister Gruber, Bergweg 3, 2700 Wiener Neustadt');
+  });
+
+  it('gespeichert wird sie mit — der Nachdruck geht an dieselbe Stelle', () => {
+    expect(mahnungInhalt({ company: firma, invoice: rechnung, stufe: 1, datum: '2026-09-20', frist: '2026-09-27', adresse: 'Bergweg 3', zustellung }).empfaenger.zustellung)
+      .toEqual(zustellung);
+  });
+
+  it('bleibt gleich: ohne Zustellung kein „p. A.“', async () => {
+    const s = await text();
+    expect(s).not.toContain('p. A.');
+    expect(s).not.toContain('Leistungsempfänger');
+  });
+});

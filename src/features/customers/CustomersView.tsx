@@ -64,6 +64,7 @@ const LEER: NewCustomer = {
   vatId: '',
   kundenart: 'privat',
   ...konditionenEntwurf(),
+  zustellungAn: null,
   notes: '',
   active: true,
 };
@@ -755,7 +756,7 @@ export default function CustomersView() {
       >
         {(abbrechen) => (
           <form onSubmit={speichern} className="flex flex-col gap-4">
-            <div><KundeFelder idPrefix="kneu" wert={form} setzen={setForm} neu /></div>
+            <div><KundeFelder companyId={user.companyId} idPrefix="kneu" wert={form} setzen={setForm} neu /></div>
             <Pflichthinweis />
             {error && <ErrorState message={error} />}
             <Fensteraktionen

@@ -63,6 +63,7 @@ describe('Speichern mit Namen nimmt jedes Feld der Maske mit', () => {
   it('Kundenakte/Kundenliste: alle Felder geändert, alle zurückgelesen — auch die Lieferantennummer', async () => {
     const id = await kundeAnlegen();
     const kundennummer = `K-NEU-${id.slice(0, 6)}`;
+    const zustellung = await kundeAnlegen();
     // Dieselben Schlüssel wie `alsEntwurf` (Kundenakte) und das „Bearbeiten“ der Kundenliste.
     const entwurf: NewCustomer = {
       name: `A2 Neu ${id.slice(0, 6)}`,
@@ -84,6 +85,8 @@ describe('Speichern mit Namen nimmt jedes Feld der Maske mit', () => {
       skontoTage: 10,
       nachlassProzent: 5,
       nachlassBezeichnung: 'Stammkunde',
+      // E-B9: seine Rechnungen gehen an die Hausverwaltung.
+      zustellungAn: zustellung,
       notes: 'Notiz A2',
       active: false,
     };
@@ -108,6 +111,7 @@ describe('Speichern mit Namen nimmt jedes Feld der Maske mit', () => {
       skonto_tage: 10,
       nachlass_prozent: 5,
       nachlass_bezeichnung: 'Stammkunde',
+      zustellung_an: zustellung,
       notes: 'Notiz A2',
       active: false,
     };

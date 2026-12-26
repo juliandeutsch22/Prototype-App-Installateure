@@ -403,7 +403,9 @@ export default function ZahlungFenster({
           const kunde = zahlungsStand.customerName.trim().toLowerCase();
           const ziele = [...new Map([...offeneRechnungen, ...invoices].map((r) => [r.id, r])).values()]
             .filter((r) => r.id !== zahlungsStand.id && r.paymentStatus !== 'Storniert'
-              && r.customerName.trim().toLowerCase() === kunde && zahlstand(r).rest > 0)
+              // Zwei Kunden heißen gleich, oder einer wurde umbenannt: die Kennung entscheidet, wo beide sie tragen (E-B9).
+              && (r.customerId && zahlungsStand.customerId ? r.customerId === zahlungsStand.customerId : r.customerName.trim().toLowerCase() === kunde)
+              && zahlstand(r).rest > 0)
             .sort((a, b) => b.invoiceNumber.localeCompare(a.invoiceNumber));
           return (
             // Ein eigener Vorgang mit eigenem Knopf: Enter hier trägt nicht die Zahlung darüber ein.

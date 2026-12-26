@@ -10,7 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   abziehbar, alsVorrechnung, abzugssumme, gueltigeSchlussrechnung, mitAbzug, nachSteuer, schlussNachStorno, stornoText,
-  teilrechnungenText,
+  teilrechnungenText, nachEmpfaenger,
 } from '@/features/invoices/vorrechnungen';
 import type { Invoice } from '@/types';
 
@@ -308,5 +308,30 @@ describe('Abzug nur mit demselben Steuersatz (G-14)', () => {
     expect(t.passend.map((r) => r.id)).toEqual(['r']);
     // Ohne Angabe des Satzes wie bisher nur nach Steuerbehandlung.
     expect(nachSteuer([zwanzig, null0], false).passend).toHaveLength(2);
+  });
+});
+
+/* E-B9 — Gegenprobe: ohne `nachEmpfaenger` stünde die Anzahlung des Mieters zum Abzug auf der Rechnung des Vermieters. */
+describe('Abzug nur beim selben Empfänger (E-B9)', () => {
+  const mieter = rechnung({ id: 'm', customerId: 'mieter' });
+  const vermieter = rechnung({ id: 'v', customerId: 'vermieter' });
+  const alt = rechnung({ id: 'alt', customerId: undefined });
+
+  it('trennt nach dem, der die Rechnung bekam; ohne Kennung war es der Kunde der Baustelle', () => {
+    const an = nachEmpfaenger([mieter, vermieter, alt], 'vermieter', 'mieter', 'Vera Vermieter');
+    expect(an.passend.map((r) => r.id)).toEqual(['v']);
+    expect(an.andere.map((r) => r.id)).toEqual(['m', 'alt']);
+    expect(nachEmpfaenger([mieter, vermieter, alt], 'mieter', 'mieter', 'Mia Mieter').passend.map((r) => r.id)).toEqual(['m', 'alt']);
+  });
+
+  it('bleibt gleich: ohne verknüpften Kunden gibt es nichts zu vergleichen', () => {
+    expect(nachEmpfaenger([alt], undefined, undefined, 'Mia Mieter').passend).toHaveLength(1);
+  });
+
+  // Fund der Gegenlesung: ohne Kennung auf beiden Seiten ging die Anzahlung des Mieters an den Vermieter.
+  it('ist die Baustelle mit keinem Kunden verknüpft, entscheidet der Name', () => {
+    const text = rechnung({ id: 't', customerId: undefined, customerName: 'Mia Mieter' });
+    expect(nachEmpfaenger([text], 'vermieter', undefined, 'Vera Vermieter').andere).toHaveLength(1);
+    expect(nachEmpfaenger([text], 'mieter', undefined, ' mia mieter ').passend).toHaveLength(1);
   });
 });

@@ -13,6 +13,7 @@ import { nochLeer } from '@/features/quotes/statusFrage';
 import { STAND as ANGEBOT_STAND } from '@/features/quotes/stand';
 import { anstehende, beurteile } from '@/features/maintenance/wartungsplan';
 import { cent, euro } from '@/lib/betrag';
+import { istEigene } from './rechnungFuer';
 import { todayStr } from '@/lib/time';
 import type { Auftragseingang, Quote, RechnungsKopf, Wartung } from '@/types';
 import type { WithId } from '@/lib/db/core';
@@ -41,17 +42,22 @@ const daten = <T,>(t: Teil<T[]> | null): T[] => (t?.zustand === 'bereit' ? t.dat
 
 export interface OffeneBelege { rechnungen: WithId<RechnungsKopf>[]; angebote: WithId<Quote>[] }
 
-/** Rechnungen nach Dringlichkeit, dann Angebote: was beim Kunden liegt, danach die eigenen Entwürfe — je das älteste zuerst. */
+/**
+ * Rechnungen nach Dringlichkeit, dann Angebote: was beim Kunden liegt, danach
+ * die eigenen Entwürfe — je das älteste zuerst. Nur, was ER schuldet: die
+ * Rechnung an den Vermieter steht auch in der Akte des Mieters (E-B9), ist
+ * dort aber nicht offen.
+ */
 // eslint-disable-next-line react-refresh/only-export-components
-export function offeneBelege(rechnungen: Teil<WithId<RechnungsKopf>[]> | null, angebote: Teil<WithId<Quote>[]> | null): OffeneBelege {
+export function offeneBelege(kundeId: string, rechnungen: Teil<WithId<RechnungsKopf>[]> | null, angebote: Teil<WithId<Quote>[]> | null): OffeneBelege {
   return {
-    rechnungen: rechnungsGruppen(daten(rechnungen).filter(imArbeitsstand), true, todayStr()).flatMap((g) => g.rechnungen),
+    rechnungen: rechnungsGruppen(daten(rechnungen).filter((r) => istEigene(r, kundeId) && imArbeitsstand(r)), true, todayStr()).flatMap((g) => g.rechnungen),
     angebote: daten(angebote).filter((q) => q.status === 'Versendet' || q.status === 'Entwurf')
       .sort((a, b) => Number(a.status === 'Entwurf') - Number(b.status === 'Entwurf') || (a.quoteDate ?? '').localeCompare(b.quoteDate ?? '')),
   };
 }
 
-export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge, eingaengeWeg, onRechnung, offen, onErneut }: {
+export default function KundeOffen({ kundeId, rechnungen, angebote, wartungen, eingaenge, eingaengeWeg, onRechnung, offen, onErneut }: {
   rechnungen: Teil<WithId<RechnungsKopf>[]> | null;
   angebote: Teil<WithId<Quote>[]> | null;
   wartungen: Teil<WithId<Wartung>[]> | null;
@@ -63,11 +69,12 @@ export default function KundeOffen({ rechnungen, angebote, wartungen, eingaenge,
   /** Die Rechnung, deren Fenster offen ist — ihre Zeile bleibt markiert. */
   offen: string | null;
   onErneut: () => void;
+  kundeId: string;
 }) {
   const teile = [rechnungen, angebote, wartungen, eingaenge];
   if (teile.every((t) => t === null)) return null;
   const heute = todayStr();
-  const { rechnungen: re, angebote: an } = offeneBelege(rechnungen, angebote);
+  const { rechnungen: re, angebote: an } = offeneBelege(kundeId, rechnungen, angebote);
   const faellig = anstehende(daten(wartungen), heute).map((w) => beurteile(w, heute).stand).filter((s) => s !== 'unklar');
   const neue = daten(eingaenge).filter((e) => e.stand === 'offen').length;
 

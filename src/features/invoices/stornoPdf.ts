@@ -2,6 +2,7 @@ import { stornoBelegTag } from './stornoBelegTag';
 import {
   belegFestlegen,
   briefkopf,
+  eigeneAnschrift,
   empfaenger,
   fusszeilen,
   GRAU,
@@ -15,6 +16,7 @@ import {
   TINTE,
   titel,
 } from '@/lib/belegLayout';
+import { zustellungVon } from './empfaenger';
 import { RC_HINWEIS } from './reverseCharge';
 import { zahlstand } from './zahlstand';
 import type { Company, Invoice, RechnungsArt, Rechnungskorrektur } from '@/types';
@@ -80,7 +82,8 @@ export async function buildStornoPdf(o: StornoOptionen): Promise<Blob> {
   const storniertAm = inv.cancelledAt != null ? stornoTag(inv.cancelledAt) : undefined;
 
   briefkopf(doc, o.company);
-  empfaenger(doc, o.company, { name: inv.customerName, adresse: inv.address, uid: inv.customerVatId });
+  const an = { name: inv.customerName, adresse: inv.address, uid: inv.customerVatId, zustellung: zustellungVon(inv) };
+  empfaenger(doc, o.company, an);
   const kopf: [string, string][] = [
     ['Stornorechnung', o.nummer],
     ['Datum', fmtDatum(datum)],
@@ -105,7 +108,8 @@ export async function buildStornoPdf(o: StornoOptionen): Promise<Blob> {
     return y + zeilen.length * zeilenhoehe;
   };
 
-  let y = TABELLE_AB + 4;
+  // Ohne Zustellung bleibt es bei der bisherigen Höhe.
+  let y = Math.max(TABELLE_AB + 4, eigeneAnschrift(doc, an) + 2);
   doc.setFontSize(10).setTextColor(...TINTE);
   y = absatz(
     `Hiermit stornieren wir die ${art} ${inv.invoiceNumber} vom ${fmtDatum(inv.invoiceDate)} in voller Höhe.`
@@ -213,7 +217,8 @@ export async function buildKorrekturPdf(o: KorrekturOptionen): Promise<Blob> {
   belegFestlegen(doc, { betrieb: o.company.id, art: 'korrektur', nummer: k.nummer, datum: k.datum });
 
   briefkopf(doc, o.company);
-  empfaenger(doc, o.company, { name: inv.customerName, adresse: inv.address, uid: inv.customerVatId });
+  const an = { name: inv.customerName, adresse: inv.address, uid: inv.customerVatId, zustellung: zustellungVon(inv) };
+  empfaenger(doc, o.company, an);
   const kopf: [string, string][] = [
     ['Rechnungskorrektur', k.nummer],
     ['Datum', fmtDatum(k.datum)],
@@ -238,7 +243,8 @@ export async function buildKorrekturPdf(o: KorrekturOptionen): Promise<Blob> {
     return y + zeilen.length * 5;
   };
 
-  let y = TABELLE_AB + 4;
+  // Ohne Zustellung bleibt es bei der bisherigen Höhe.
+  let y = Math.max(TABELLE_AB + 4, eigeneAnschrift(doc, an) + 2);
   doc.setFontSize(10).setTextColor(...TINTE);
   y = absatz(
     k.hebtAuf

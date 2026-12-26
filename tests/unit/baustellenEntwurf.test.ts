@@ -7,7 +7,7 @@
  * beim nächsten Neuladen — und zwar lautlos.
  */
 import { describe, it, expect } from 'vitest';
-import { alsEntwurf, gleich } from '@/features/projects/baustellenEntwurf';
+import { aenderungAus, alsEntwurf, gleich } from '@/features/projects/baustellenEntwurf';
 import type { Project } from '@/types';
 
 const BAUSTELLE: Project = {
@@ -113,5 +113,18 @@ describe('Ob sich etwas geändert hat', () => {
     ) as typeof a;
     expect(gleich(a, umsortiert)).toBe(true);
     expect(JSON.stringify(a)).not.toBe(JSON.stringify(umsortiert));
+  });
+});
+
+describe('Rechnung geht an (E-B9)', () => {
+  it('geleert heißt wieder „an den Kunden“ — als null, sonst bliebe der alte Empfänger stehen', () => {
+    const mit = alsEntwurf({ ...BAUSTELLE, rechnungAn: 'k7' });
+    expect(mit.rechnungAn).toBe('k7');
+    expect(aenderungAus({ ...mit, rechnungAn: '' }, mit, false)).toEqual({ rechnungAn: null });
+    expect(aenderungAus({ ...mit, rechnungAn: 'k8' }, mit, false)).toEqual({ rechnungAn: 'k8' });
+  });
+  it('bleibt gleich: unberührt geht er nicht mit', () => {
+    const ohne = alsEntwurf(BAUSTELLE);
+    expect(aenderungAus({ ...ohne, bezeichnung: 'Bad' }, ohne, false)).not.toHaveProperty('rechnungAn');
   });
 });

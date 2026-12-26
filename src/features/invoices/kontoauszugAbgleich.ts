@@ -41,7 +41,7 @@ import type { BankBuchung } from './kontoauszugLesen';
 
 /** Eine Rechnung mit dem, was der Abgleich zusätzlich wissen muss. */
 export type AbgleichRechnung = Pick<Invoice,
-  | 'invoiceNumber' | 'customerName' | 'invoiceDate' | 'totalBrutto' | 'bezahltBetrag'
+  | 'invoiceNumber' | 'customerName' | 'zustellungName' | 'invoiceDate' | 'totalBrutto' | 'bezahltBetrag'
   | 'paymentStatus' | 'skontoProzent' | 'skontoBis' | 'skontoBetrag' | 'ruecklassBetrag' | 'mahnkostenBetrag'
   | 'mahnstufe' | 'mahnspesen' | 'stornoNummer' | 'korrekturBrutto'> & {
   id: string;
@@ -299,6 +299,11 @@ export function namePasstZu(kunde: string, b: Pick<BankBuchung, 'name' | 'zweck'
   return teile.some((t) => bei.has(t));
 }
 
+/** Der Kunde der Rechnung — oder die Hausverwaltung, über die sie ihm zugestellt wurde: oft überweist sie (E-B9). */
+function zahlerPasstZu(r: Pick<AbgleichRechnung, 'customerName' | 'zustellungName'>, b: Pick<BankBuchung, 'name' | 'zweck'>): boolean {
+  return namePasstZu(r.customerName, b) || namePasstZu(r.zustellungName ?? '', b);
+}
+
 // ---------------------------------------------------------------------------
 // Der Vorschlag
 // ---------------------------------------------------------------------------
@@ -511,7 +516,7 @@ export function abgleichen(
         || cent(b.betrag) === cent(rest - offenerRuecklass(r))
         || (b.betrag < rest && skontoZumAusgleich(r, b.buchungstag, b.betrag) !== null);
     });
-    const mitName = passend.filter((r) => namePasstZu(r.customerName, b));
+    const mitName = passend.filter((r) => zahlerPasstZu(r, b));
     const einer = mitName.length === 1 ? mitName[0] : passend.length === 1 ? passend[0] : null;
 
     if (treffer.length === 1) {
@@ -706,7 +711,7 @@ function abbuchung(b: BankBuchung, alle: Stand[], erfasst: ErfassterEingang[]): 
 
   // Ohne Nummer: ein Guthaben über genau diesen Betrag, am besten beim Kunden dieses Namens.
   const passend = alle.filter((r) => zahlstand(r).guthaben > 0 && cent(zahlstand(r).guthaben) === cent(b.betrag));
-  const mitName = passend.filter((r) => namePasstZu(r.customerName, b));
+  const mitName = passend.filter((r) => zahlerPasstZu(r, b));
   const einer = mitName.length === 1 ? mitName[0] : passend.length === 1 ? passend[0] : null;
   if (einer) {
     return {
@@ -788,7 +793,7 @@ function rueckbuchung(
       woran = 'Die Rechnungsnummer passt, abgebucht ist mehr';
       passend = kleiner.slice(0, 1);
     } else if (mitNummer.length === 0) {
-      const mitName = genau(kandidaten).filter((k) => k.rechnungen.some((r) => namePasstZu(r.customerName, b)));
+      const mitName = genau(kandidaten).filter((k) => k.rechnungen.some((r) => zahlerPasstZu(r, b)));
       woran = mitName.length > 0 ? 'Betrag und Name passen' : 'Nur der Betrag passt';
       passend = mitName.length > 0 ? mitName : genau(kandidaten);
     }

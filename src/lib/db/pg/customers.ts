@@ -177,19 +177,23 @@ export async function updateCustomer(
 }
 
 /*
-  WAS AM KUNDEN HÄNGT UND DAS LÖSCHEN VERHINDERT. Diese fünf Tabellen zeigen
+  WAS AM KUNDEN HÄNGT UND DAS LÖSCHEN VERHINDERT. Diese Spalten zeigen
   ohne `on delete` auf den Kunden — die Datenbank lehnt ab, solange eine
   Zeile darauf zeigt. Was mitgeht (`on delete cascade`: Termine,
   UID-Prüfungen, Beteiligungen an Liegenschaften) oder nur den Verweis
   verliert (`set null`: Auftragseingänge), steht hier nicht: es hindert nicht.
-  Kommt eine Tabelle mit Verweis ohne `on delete` dazu, gehört sie hierher.
+  Kommt eine Spalte mit Verweis ohne `on delete` dazu, gehört sie hierher.
 */
-const HAENGT: { tabelle: string; eins: string; mehr: string }[] = [
-  { tabelle: BAUSTELLEN, eins: 'Baustelle', mehr: 'Baustellen' },
-  { tabelle: 'quotes', eins: 'Angebot', mehr: 'Angebote' },
-  { tabelle: 'wartungen', eins: 'Wartung', mehr: 'Wartungen' },
-  { tabelle: 'work_sheets', eins: 'Handwerksschein', mehr: 'Handwerksscheine' },
-  { tabelle: 'invoices', eins: 'Rechnung', mehr: 'Rechnungen' },
+const HAENGT: { tabelle: string; feld: string; spalte: string; eins: string; mehr: string }[] = [
+  { tabelle: BAUSTELLEN, feld: 'customerId', spalte: 'customer_id', eins: 'Baustelle', mehr: 'Baustellen' },
+  { tabelle: 'quotes', feld: 'customerId', spalte: 'customer_id', eins: 'Angebot', mehr: 'Angebote' },
+  { tabelle: 'wartungen', feld: 'customerId', spalte: 'customer_id', eins: 'Wartung', mehr: 'Wartungen' },
+  { tabelle: 'work_sheets', feld: 'customerId', spalte: 'customer_id', eins: 'Handwerksschein', mehr: 'Handwerksscheine' },
+  { tabelle: 'invoices', feld: 'customerId', spalte: 'customer_id', eins: 'Rechnung', mehr: 'Rechnungen' },
+  // E-B9: er ist nicht der Kunde, aber jemand verlässt sich auf seine Anschrift.
+  { tabelle: BAUSTELLEN, feld: 'rechnungAn', spalte: 'rechnung_an', eins: 'Baustelle mit ihm als Rechnungsempfänger', mehr: 'Baustellen mit ihm als Rechnungsempfänger' },
+  { tabelle: KUNDEN, feld: 'zustellungAn', spalte: 'zustellung_an', eins: 'Kunde mit Zustellung über ihn', mehr: 'Kunden mit Zustellung über ihn' },
+  { tabelle: 'invoices', feld: 'zustellungCustomerId', spalte: 'zustellung_customer_id', eins: 'Rechnung mit Zustellung über ihn', mehr: 'Rechnungen mit Zustellung über ihn' },
 ];
 
 function aufzaehlen(teile: string[]): string {
@@ -217,7 +221,7 @@ function aufzaehlen(teile: string[]): string {
 export async function deleteCustomer(companyId: string, id: string) {
   const kunde: Bedingung = { art: 'gleich', feld: 'customerId', wert: id };
   const [anzahlen, verworfen] = await Promise.all([
-    Promise.all(HAENGT.map((h) => zaehlen(h.tabelle, companyId, { wo: [kunde] }))),
+    Promise.all(HAENGT.map((h) => zaehlen(h.tabelle, companyId, { wo: [{ art: 'gleich', feld: h.feld, wert: id }] }))),
     zaehlen('quotes', companyId, { wo: [kunde, { art: 'gleich', feld: 'status', wert: 'Verworfen' }] }),
   ]);
   const teile = HAENGT.flatMap((h, i) => {
@@ -233,8 +237,8 @@ export async function deleteCustomer(companyId: string, id: string) {
   try {
     await loeschen(KUNDEN, id);
   } catch (e) {
-    const tabelle = /violates foreign key constraint "(\w+?)_customer_id_fkey"/.exec((e as Error).message)?.[1];
-    const art = HAENGT.find((h) => h.tabelle === tabelle);
+    const schluessel = /violates foreign key constraint "(\w+)"/.exec((e as Error).message)?.[1];
+    const art = HAENGT.find((h) => `${h.tabelle}_${h.spalte}_fkey` === schluessel);
     if (art) throw new Error(`Der Kunde lässt sich nicht löschen: an ihm hängen noch ${art.mehr}.`);
     throw e;
   }
@@ -411,6 +415,10 @@ export interface KundenZahlen {
   eingaenge: number;
   beteiligungen: number;
   uidPruefungen: number;
+  /** Baustellen anderer Kunden, deren Rechnung an ihn geht (E-B9). */
+  rechnungAn: number;
+  /** Kunden und Rechnungen mit Zustellung über ihn (E-B9). */
+  zustellungen: number;
   verlauf: number;
   /** Beteiligungen, die der bleibende Kunde schon genauso hat — sie werden zusammengelegt. */
   beteiligungenDoppelt: number;
@@ -425,9 +433,12 @@ export interface KundenUeberNamen {
   wartungen: number;
 }
 
+/** Der Kunde der Vorschau — mit dem Namen seiner Zustellung, zur Wahl steht nicht die Kennung (E-B9). */
+export type KundeDerVorschau = WithId<Customer> & { zustellungName?: string };
+
 export interface ZusammenfuehrenVorschau {
-  bleibt: WithId<Customer>;
-  geht: WithId<Customer>;
+  bleibt: KundeDerVorschau;
+  geht: KundeDerVorschau;
   zahlen: KundenZahlen;
   ueberNamen: KundenUeberNamen;
   /** Trägt kein dritter Kunde den Namen der Dublette? Sonst bleiben ihre Altbelege, wie sie sind. */
@@ -439,7 +450,7 @@ export interface ZusammenfuehrenVorschau {
 /** Die Stammfelder, die das Zusammenführen kennt — und ob sie von der Dublette kommen. */
 export type Stammfeld =
   | 'name' | 'anschrift' | 'contact_name' | 'contact_phone' | 'email' | 'vat_id'
-  | 'kundennummer' | 'kundenart' | 'lieferantennummer' | 'zahlungsziel' | 'skonto' | 'nachlass' | 'notes';
+  | 'kundennummer' | 'kundenart' | 'lieferantennummer' | 'zahlungsziel' | 'skonto' | 'nachlass' | 'zustellung' | 'notes';
 export type StammfeldHerkunft = 'bleibt' | 'geht' | 'beide';
 
 export type ZusammenfuehrenErgebnis =
@@ -452,7 +463,7 @@ function alsVorschau(d: Record<string, unknown>): ZusammenfuehrenVorschau {
   const z = (d.zahlen ?? {}) as Record<string, unknown>;
   const n = (d.ueber_namen ?? {}) as Record<string, unknown>;
   const kunde = (r: unknown) => {
-    const k = zeileAlsObjekt<WithId<Customer>>(KUNDEN, r as Record<string, unknown>);
+    const k = zeileAlsObjekt<KundeDerVorschau>(KUNDEN, r as Record<string, unknown>);
     return { ...k, id: String(k.id) };
   };
   return {
@@ -463,6 +474,7 @@ function alsVorschau(d: Record<string, unknown>): ZusammenfuehrenVorschau {
       scheine: zahl(z.scheine), wartungen: zahl(z.wartungen), termine: zahl(z.termine),
       eingaenge: zahl(z.eingaenge), beteiligungen: zahl(z.beteiligungen),
       uidPruefungen: zahl(z.uid_pruefungen), verlauf: zahl(z.verlauf),
+      rechnungAn: zahl(z.rechnung_an), zustellungen: zahl(z.zustellungen),
       beteiligungenDoppelt: zahl(z.beteiligungen_doppelt),
     },
     ueberNamen: {

@@ -7,6 +7,7 @@ import AktenBearbeiten from '@/components/AktenBearbeiten';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { FormGrid, InputField, TextareaField } from '@/components/Field';
 import { AdresseLink, MailLink, TelefonLink } from '@/components/Kontakt';
+import { AndererKunde } from '@/components/KundenAuswahl';
 import KundenartUidFelder from '@/components/KundenartUidFelder';
 import { WeitereAngaben } from '@/components/LotBausteine';
 import { Hinweislinie } from '@/components/Planlinie';
@@ -38,7 +39,10 @@ function Gruppe({ name, children }: { name: string; children: ReactNode }) {
   return <section className="akten-editor-gruppe"><h3>{name}</h3>{children}</section>;
 }
 
-export function KundeFelder({ idPrefix, wert, setzen, neu = false }: {
+export function KundeFelder({ companyId, kundeId, idPrefix, wert, setzen, neu = false }: {
+  companyId: string;
+  /** Der Kunde selbst — er kommt als seine eigene Zustelladresse nicht in Frage. */
+  kundeId?: string;
   idPrefix: string;
   wert: NewCustomer;
   setzen: (aendern: (alt: NewCustomer) => NewCustomer) => void;
@@ -62,6 +66,11 @@ export function KundeFelder({ idPrefix, wert, setzen, neu = false }: {
           titel="Rechnungsanschrift"
           wert={wert}
           onChange={(teile) => setzen((alt) => ({ ...alt, ...teile, land: teile.land ?? 'AT', address: adresseZeile({ ...alt, ...teile }) }))}
+        />
+        <AndererKunde art="zustellung"
+          companyId={companyId} id={`${idPrefix}-zustellung`} label="Rechnungen zustellen an (p. A.)" leer="an seine eigene Anschrift"
+          zurueck="An ihn selbst" nicht={kundeId} value={wert.zustellungAn ?? ''}
+          onChange={(id) => setze({ zustellungAn: id || null })}
         />
         <InputField
           id={`${idPrefix}-nummer`} label="Kundennummer (freiwillig)" placeholder="z. B. 10001" value={wert.kundennummer ?? ''}
@@ -269,7 +278,7 @@ export default function KundeBearbeiten({ companyId, kunde, offen, onSchliessen,
           <TelefonLink nummer={entwurf.contactPhone} name={entwurf.contactName} variante="knopf" />
           <MailLink adresse={entwurf.email} variante="knopf" />
         </div>
-        <KundeFelder idPrefix="k" wert={entwurf} setzen={setEntwurf} />
+        <KundeFelder companyId={companyId} kundeId={kunde.id} idPrefix="k" wert={entwurf} setzen={setEntwurf} />
         {uidPruefung?.(uidNormalisieren(entwurf.vatId) !== uidNormalisieren(kunde.vatId))}
         {fehler && <p role="alert" className="mt-4 text-meta text-danger">{fehler}</p>}
         <StandRueckfrage frage={standFrage} namen={KUNDE_NAMEN} onEntscheiden={(ja) => {

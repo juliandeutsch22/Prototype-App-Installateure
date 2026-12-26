@@ -390,3 +390,14 @@ describe('Hilfen', () => {
     expect((await gueltig(xml)).length).toBeGreaterThan(0);
   });
 });
+
+/* E-B9: die Norm kennt nur eine Empfängeranschrift — dort steht die des Leistungsempfängers. */
+describe('Rechnung mit Zustellung über die Hausverwaltung', () => {
+  it('Empfänger bleibt der Kunde, die Zustellung steht im Kommentar, das Schema bleibt erfüllt', async () => {
+    const xml = ebInterfaceXml(allgemein(rechnung({ zustellungName: 'Muster Verwaltung', zustellungAnschrift: 'Ring 1, 1010 Wien' })));
+    expect(await gueltig(xml)).toEqual([]);
+    expect(werte(xml, 'Street')).toEqual(['Hauptstraße 12', 'Hauptplatz 1']);
+    expect(xml).toContain('Zustellung p. A. Muster Verwaltung, Ring 1, 1010 Wien');
+    expect(ebInterfaceXml(allgemein(rechnung()))).not.toContain('Zustellung');
+  });
+});

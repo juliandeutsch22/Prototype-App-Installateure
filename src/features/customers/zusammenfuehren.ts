@@ -18,7 +18,7 @@ type Kunde = Pick<
   Customer,
   'name' | 'address' | 'contactName' | 'contactPhone' | 'email' | 'vatId' | 'kundennummer' | 'kundenart'
   | 'lieferantennummer' | 'notes' | 'active'
-> & KundenKonditionen;
+> & KundenKonditionen & { zustellungName?: string };
 
 const KUNDENART: Record<string, string> = { privat: 'Privatperson', unternehmen: 'Unternehmen' };
 
@@ -44,6 +44,8 @@ export const STAMMFELDER: readonly { feld: Stammfeld; name: string; wert: (k: Ku
     feld: 'nachlass', name: 'Nachlass',
     wert: (k) => konditionenTexte({ nachlassProzent: k.nachlassProzent, nachlassBezeichnung: k.nachlassBezeichnung }).join(''),
   },
+  // Steht zur Wahl der Name, nicht die Kennung (E-B9).
+  { feld: 'zustellung', name: 'Rechnungen gehen p. A. an', wert: (k) => k.zustellungName ?? '' },
   { feld: 'notes', name: 'Notiz', wert: (k) => k.notes ?? '' },
 ];
 
@@ -103,6 +105,8 @@ const MEHRZAHL: Record<keyof KundenZahlen | keyof KundenUeberNamen, [string, str
   eingaenge: ['Auftragseingang', 'Auftragseingänge'],
   beteiligungen: ['Beteiligung an einer Liegenschaft', 'Beteiligungen an Liegenschaften'],
   uidPruefungen: ['UID-Prüfung', 'UID-Prüfungen'],
+  rechnungAn: ['Baustelle mit ihm als Rechnungsempfänger', 'Baustellen mit ihm als Rechnungsempfänger'],
+  zustellungen: ['Zustellung über ihn', 'Zustellungen über ihn'],
   verlauf: ['Eintrag im Verlauf', 'Einträge im Verlauf'],
   beteiligungenDoppelt: ['doppelte Beteiligung', 'doppelte Beteiligungen'],
 };
@@ -114,7 +118,7 @@ const anzahl = (n: number, schluessel: keyof typeof MEHRZAHL) =>
 export function wandertZeilen(zahlen: KundenZahlen): string[] {
   const reihe: (keyof KundenZahlen)[] = [
     'baustellen', 'angebote', 'rechnungen', 'scheine', 'wartungen', 'termine', 'eingaenge', 'beteiligungen',
-    'uidPruefungen', 'verlauf',
+    'rechnungAn', 'zustellungen', 'uidPruefungen', 'verlauf',
   ];
   return reihe.filter((k) => zahlen[k] > 0).map((k) => anzahl(zahlen[k], k));
 }

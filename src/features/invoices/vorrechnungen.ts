@@ -136,6 +136,27 @@ export function nachSteuer<T extends Pick<Invoice, 'reverseCharge' | 'vatRate'>>
   return { passend, andere, andererSatz };
 }
 
+/**
+ * UND AN DENSELBEN EMPFÄNGER (E-B9): die Anzahlung des Mieters von der
+ * Schlussrechnung an den Vermieter abgezogen hieße, dem einen die Zahlung des
+ * anderen gutzuschreiben. Ohne Kennung ging eine Rechnung an den Kunden der
+ * Baustelle; ist auch der nicht verknüpft, entscheidet der Name — wie in
+ * `app.vorrechnungen_pruefen`.
+ */
+export function nachEmpfaenger<T extends Pick<Invoice, 'customerId' | 'customerName'>>(
+  kandidaten: T[],
+  empfaenger: string | undefined,
+  kundeDerBaustelle: string | undefined,
+  name: string | undefined,
+): { passend: T[]; andere: T[] } {
+  const passt = (r: T) => {
+    const ging = r.customerId ?? kundeDerBaustelle;
+    if (!empfaenger) return true;
+    return ging ? ging === empfaenger : (r.customerName ?? '').trim().toLowerCase() === (name ?? '').trim().toLowerCase();
+  };
+  return { passend: kandidaten.filter(passt), andere: kandidaten.filter((r) => !passt(r)) };
+}
+
 /*
   DERSELBE STEUERSATZ (Durchsicht 23.11.2026, G-14). Eine Anzahlung mit 0 %
   (Kleinunternehmer) von einer Schlussrechnung mit 20 % abgezogen: 0 €

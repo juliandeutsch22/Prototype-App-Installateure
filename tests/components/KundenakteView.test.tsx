@@ -86,7 +86,7 @@ vi.mock('@/lib/db/termine', () => ({
   terminLoeschen: vi.fn(async () => undefined),
 }));
 vi.mock('@/lib/db/customers', () => ({
-  listCustomersByIds: () => listCustomersByIds(),
+  listCustomersByIds: async (_c: string, ids: string[]) => (await listCustomersByIds()).filter((k) => ids.includes(k.id)),
   listProjectsForCustomer: (_b: string, _k: string, max: number) => listProjectsForCustomer(max),
   // A12: gezählt in der Datenbank — sonst die Zahl der geladenen.
   zaehleProjekteDesKunden: async () => baustellenZahl ?? zugeordnet.length,
@@ -1533,5 +1533,36 @@ describe('Kunden zusammenführen aus der Akte (F9)', () => {
       await nutzerEvent.click(mehr);
       expect(screen.queryByRole('menuitem', { name: 'Mit anderem Kunden zusammenführen …' })).toBeNull();
     }
+  });
+});
+
+/* E-B9 — Gegenprobe: ohne den Abgleich zählte die Schuld des Vermieters beim Mieter. */
+describe('Rechnungen mit anderem Empfänger', () => {
+  it('stehen in der Akte mit „an …“, zählen aber nicht als offen', async () => {
+    rechnungen = [
+      { id: 'r1', invoiceNumber: 'RE-fremd', invoiceDate: '2026-05-12', dueDate: '2099-12-31', projectNumber: '2026-001', customerId: 'v', customerName: 'Vermieter Maier', totalBrutto: 1200, paymentStatus: 'Offen' },
+      { id: 'r2', invoiceNumber: 'RE-eigen', invoiceDate: '2026-05-11', dueDate: '2099-12-31', projectNumber: '2026-001', customerId: 'k1', customerName: 'Hausverwaltung Nord', totalBrutto: 50, paymentStatus: 'Offen' },
+    ];
+    angebote = [];
+    zeige();
+    const offen = (await screen.findByRole('heading', { name: /^Offen \(1\)/ })).closest('section')!;
+    expect(offen).toHaveTextContent('RE-eigen');
+    expect(offen).not.toHaveTextContent('RE-fremd');
+    await userEvent.click(screen.getByRole('tab', { name: 'Belege' }));
+    expect(screen.getByRole('button', { name: /RE-fremd/ })).toHaveTextContent('an Vermieter Maier');
+    expect(screen.getByRole('button', { name: /RE-eigen/ })).not.toHaveTextContent('an Hausverwaltung');
+  });
+
+  it('die Zustellung steht in den Stammdaten und lässt sich entfernen', async () => {
+    kunden = [{ ...KUNDE, zustellungAn: 'hv' }, { ...KUNDE, id: 'hv', name: 'Kanzlei Recht' }];
+    try {
+      const nutzer = userEvent.setup();
+      zeige();
+      expect(await screen.findByRole('link', { name: 'Kanzlei Recht', hidden: true })).toHaveAttribute('href', '/customers/hv');
+      await bearbeite();
+      await nutzer.click(await screen.findByRole('button', { name: 'Rechnungen zustellen an (p. A.): An ihn selbst' }));
+      await nutzer.click(screen.getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(updateCustomer).toHaveBeenCalledWith('perl', 'k1', { name: 'Hausverwaltung Nord', zustellungAn: null }, STAND));
+    } finally { kunden = [KUNDE]; }
   });
 });

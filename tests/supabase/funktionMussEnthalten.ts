@@ -62,8 +62,23 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
   },
   {
     funktion: 'public.rechnung_anlegen(jsonb,jsonb,jsonb)',
-    merkmale: ['ruest_position', 'material_je_ausgabe'],
-    warum: 'Rüstlistenpositionen und Material je Ausgabe (Textersatz 20261116060000) — der Verlust, vor dem Paket 3 warnt',
+    merkmale: ['ruest_position', 'material_je_ausgabe', 'app.ruecklass_teile(', 'neu.ruecklass_grundlage, neu.ruecklass_basis', 'neu.zustellung_customer_id'],
+    warum: 'Rüstlistenpositionen und Material je Ausgabe (Textersatz 20261116060000) — der Verlust, vor dem Paket 3 warnt; Rücklass von der ganzen Leistung (20261227110000); Zustellanschrift (E-B9, 20270302010000)',
+  },
+  {
+    funktion: 'app.rechnung_eingefroren()',
+    merkmale: ['new.ruecklass_grundlage is distinct', 'new.ruecklass_basis is distinct', 'new.ruecklass_faellig_gestellt is distinct', 'new.zustellung_name is distinct'],
+    warum: 'Rücklass von der ganzen Leistung (Textersatz 20261227110000); Zustellanschrift (E-B9, 20270302010000)',
+  },
+  {
+    funktion: 'public.kunde_umbenennen(uuid,text,jsonb)',
+    merkmale: ['zahlungsziel_tage', 'skonto_prozent', 'nachlass_bezeichnung', 'zustellung_an'],
+    warum: 'Konditionen je Kunde (Textersatz 20261227050000); Zustellung (E-B9, 20270302010000)',
+  },
+  {
+    funktion: 'public.kunden_zusammenfuehren(uuid,uuid,jsonb,text)',
+    merkmale: ['geht.zahlungsziel_tage', 'geht.skonto_tage', 'geht.nachlass_bezeichnung', 'zustellung_an'],
+    warum: 'Konditionen je Kunde als eine Wahl (Textersatz 20261227050000); Zustellung (E-B9, 20270302010000)',
   },
   {
     funktion: 'public.person_auskunft(text,uuid,integer)',
@@ -78,6 +93,8 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
       'nachweis_gespeichert',     // 20261224009000 Nachweis an offenen Anträgen
       'zeitkonto_buchungen',      // 20261228052000 Auszahlungen am Zeitkonto (Z-3)
       'urlaub_hinweise',          // 20261228054000 Hinweise vor der Verjährung (Z-12)
+      'bestellungen_ausgeloest',  // 20261230070000 Bestellungen (M-9)
+      'zustellanschrift_auf_mahnungen', // 20270302010000 Zustellung über jemand anderen (E-B9)
     ],
     warum: 'Datenauskunft: die Tabellen der jüngsten Textersätze',
   },
@@ -97,6 +114,9 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
       'Vermerke als Bearbeiter an anderen Einträgen', // 20261225060000 vollständiger Bericht (S-12)
       'Buchungen am Zeitkonto',        // 20261228052000 Auszahlungen am Zeitkonto (Z-3)
       'Hinweise vor der Verjährung',   // 20261228054000 Hinweise vor der Verjährung (Z-12)
+      'public.bestellungen',           // 20261230070000 Bestellungen (M-9)
+      'nachlass_bezeichnung = null',   // 20261227050000 Konditionen je Kunde
+      'zustellung_an = null',          // 20270302010000 Zustellung über jemand anderen (E-B9)
     ],
     warum: 'Löschung einer Person: die Tabellen der jüngsten Textersätze',
   },

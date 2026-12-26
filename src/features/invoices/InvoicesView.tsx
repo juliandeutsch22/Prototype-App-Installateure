@@ -43,12 +43,12 @@ import {
 } from './ruecklass';
 import type { RuecklassFaellig } from './RuecklassFaelligDialog';
 import { skontoZumAusgleich } from './skonto';
-import { betriebsKonditionen, konditionenAbweichungen, kundenVorgabe, zahlungsbedingungen } from './konditionen';
+import { betriebsKonditionen, konditionenAbweichungen, konditionenWechseln, kundenVorgabe, zahlungsbedingungen } from './konditionen';
 import { gleicherRabatt, nachlassDesKunden } from '@/lib/kundenKonditionen';
 import { listProjectsByNumbers } from '@/lib/db/projects';
 import { kundenNachNamen, updateCustomer } from '@/lib/db/customers';
 import { useBaustellenNachNummer } from '@/features/projects/useBaustellenNachNummer';
-import { kundenDazu, ohneDoppelte, useKundenFuer } from '@/features/customers/useKundenFuer';
+import { kundenDazu, ohneDoppelte, useKunde, useKundenFuer } from '@/features/customers/useKundenFuer';
 import type { Abgezogene } from './bmdExport';
 import { buchungskonten, type Buchungskonto } from '@/lib/db/konten';
 import { listEntriesForProjects, unverrechneteStunden, type OffeneStunden } from '@/lib/db/timeEntries';
@@ -57,10 +57,7 @@ import { katalogNachIds, katalogNachNamen } from '@/lib/db/materials';
 import { belegFirma } from '@/lib/db/aussteller';
 import { leistungszeitraum, verrechneteScheine } from './materialPositionen';
 import { alsPosition, ausgabenVerknuepfung, materialAbgleich, type Ausgabe, type MaterialVorschlag } from './ausgegebenesMaterial';
-import {
-  nachgetrageneScheine, offeneEntwuerfe, schonOhneScheinVerrechnet,
-  type NachgetragenerSchein, type OffenerEntwurf, type SchonOhneSchein,
-} from './scheinHinweise';
+import type { NachgetragenerSchein, OffenerEntwurf, SchonOhneSchein } from './scheinHinweise';
 import { satzName } from '@/lib/einstufung';
 import { ausgegebenesMaterial } from '@/lib/db/materialOrders';
 import {
@@ -90,11 +87,10 @@ import {
   type AssembledInvoice,
 } from './assemble';
 import {
-  abziehbar, alsVorrechnung, gueltigeSchlussrechnung, leistungAusVorrechnungen, mitAbzug, nachSchlussrechnungText, nachSteuer, pflichtAbzug,
+  abziehbar, alsVorrechnung, gueltigeSchlussrechnung, leistungAusVorrechnungen, mitAbzug, nachEmpfaenger, nachSchlussrechnungText, nachSteuer, pflichtAbzug,
   schlussNachStorno, teilrechnungenText, gueltigeTeile, hatBelege,
 } from './vorrechnungen';
 import { scheinAbgleich } from './scheinAbgleich';
-import { einheitspreisVorschau, leistungNachAngebot, pauschalAngebot, pauschaleVerrechnetMit, pauschalVorschau } from './pauschale';
 import {
   ohneWartungskennung, wartungAlsVorschauzeile, wartungenDerPositionen, wartungsKennung, wartungsVorschlaege,
   type WartungVorschlag,
@@ -108,7 +104,7 @@ import { discountLabel, istPreiszeile, positionsRabattText, type InvoicePosition
 import { exportVorwahl, exportZeitraum } from './exportZeitraum';
 import { todayStr, localDateStr, fmtDauer, tageWort, tageWortDativ } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
-import type { Invoice, LeistungsnachweisZeile, Mahnung, RechnungsArt, RechnungsKopf, Rechnungskorrektur, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
+import type { Customer, Invoice, LeistungsnachweisZeile, Mahnung, RechnungsArt, RechnungsKopf, Rechnungskorrektur, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Metric, { MetricRow } from '@/components/Metric';
@@ -134,6 +130,7 @@ import { mitBeleg } from './mitBeleg';
   holte beim Öffnen 131,2 KB — gespart wäre nichts (gemessen).
 */
 import EbInterfaceDialog from './EbInterfaceDialog';
+import { AndererKunde } from '@/components/KundenAuswahl';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
 import { mahnungPdfBlob, mahnungPdfLaden, rechnungPdfBlob, rechnungPdfLaden } from './belegeLaden';
@@ -185,7 +182,7 @@ import { cent, euro } from '@/lib/betrag';
 import { menge, prozent } from '@/lib/menge';
 import { ibanFehler } from '@shared/iban';
 import { stornoBelegTag } from './stornoBelegTag';
-import { empfaengerFehler, kundenartFehlt } from './empfaenger';
+import { empfaengerFehler, kundenartFehlt, zustellungFehler, zustellungHeute, zustellungKennung } from './empfaenger';
 import { firmenbuchFehlt } from '@/lib/firmenbuch';
 import { firmaSperrtRechnung } from './firmaSperre';
 import Adressfilter from '@/components/Adressfilter';
@@ -709,6 +706,15 @@ export default function InvoicesView() {
   const [mahnFrist, setMahnFrist] = useState('');
   const [reverseCharge, setReverseCharge] = useState(false);
   const [kundenUid, setKundenUid] = useState('');
+  /*
+    WEM UND WOHIN (E-B9). `undefined` heißt „unberührt“: es gilt, was an der
+    Baustelle („Rechnung geht an“) und beim Empfänger („Rechnungen zustellen
+    an“) steht. '' ist der Kunde der Baustelle, `null` keine Zustellung.
+  */
+  const [empfaengerWahl, setEmpfaengerWahl] = useState<string | undefined>(undefined);
+  /** Wer an der Liegenschaft als Rechnungsempfänger steht, wenn es nicht der Kunde der Baustelle ist. */
+  const [empfaengerVorschlag, setEmpfaengerVorschlag] = useState<WithId<Customer> | null>(null);
+  const [zustellungWahl, setZustellungWahl] = useState<string | null | undefined>(undefined);
   /** Die Bestellnummer des Kunden (seit 05.10.2026) — optional, gedruckt. */
   const [bestellnummer, setBestellnummer] = useState('');
   /** Haft- oder Deckungsrücklass (seit 05.10.2026) — die Art folgt der Rechnungsart. */
@@ -823,6 +829,8 @@ export default function InvoicesView() {
     setDiscount({ mode: 'percent', value: '', label: '' });
     setReverseCharge(false);
     setKundenUid('');
+    setEmpfaengerWahl(undefined);
+    setZustellungWahl(undefined);
     setUidInKunden(false);
     setBestellnummer('');
     setRuecklassAn(false);
@@ -911,7 +919,7 @@ export default function InvoicesView() {
   */
   const [kunden, setKunden] = useKundenFuer(
     user?.companyId,
-    [...projects.map((p) => p.customerId), ...invoices.map((i) => i.customerId), ...offeneRechnungen.map((i) => i.customerId), detailFuer?.customerId],
+    [...projects.flatMap((p) => [p.customerId, p.rechnungAn]), empfaengerWahl, ...invoices.map((i) => i.customerId), ...offeneRechnungen.map((i) => i.customerId), detailFuer?.customerId],
     [
       ...projects.filter((p) => !p.customerId).map((p) => p.customerName),
       // Verknüpfte kommen über die Kennung; über den Namen nur, wer sonst keine hat.
@@ -1656,10 +1664,43 @@ export default function InvoicesView() {
    */
   const rcPruefung = pruefeReverseCharge(reverseCharge, kundenUid, company?.vatId);
   const uidFormFehler = uidFehler(kundenUid);
-  const kundeDerVorschau = (() => {
-    const p = projects.find((x) => x.projectNumber === projectNumber);
-    return p ? kundeZu(p.customerId, p.customerName) : undefined;
-  })();
+  const baustelleDerVorschau = projects.find((x) => x.projectNumber === projectNumber);
+  /** Wem die Rechnung gilt — die Kennung im Stamm, sofern es eine gibt. */
+  const empfaengerId = (empfaengerWahl === undefined ? baustelleDerVorschau?.rechnungAn : empfaengerWahl) || baustelleDerVorschau?.customerId;
+  const andererEmpfaenger = !!baustelleDerVorschau && !!empfaengerId && empfaengerId !== baustelleDerVorschau.customerId;
+  /*
+    EIN ABWEICHENDER EMPFÄNGER NUR ÜBER SEINE KENNUNG: der Rückfall auf den
+    Namen der Baustelle fände den Mieter statt des Vermieters.
+  */
+  function empfaengerAus(liste: WithId<Customer>[]) {
+    if (!baustelleDerVorschau) return undefined;
+    return andererEmpfaenger
+      ? liste.find((k) => k.id === empfaengerId)
+      : kundeZu(baustelleDerVorschau.customerId, baustelleDerVorschau.customerName, liste);
+  }
+  const kundeDerVorschau = empfaengerAus(kunden);
+  /** Was die Rechnung trägt. Den über den Namen gefundenen Kunden nur, wo ohne Kennung nichts entsteht. */
+  const empfaengerKennung = empfaengerId || (baustelleDerVorschau?.rechnungAn ? kundeDerVorschau?.id : undefined);
+  const zustellungId = (zustellungWahl === undefined ? kundeDerVorschau?.zustellungAn : zustellungWahl) || '';
+  const [zustellungPerson, setZustellungPerson] = useKunde(user?.companyId, zustellungId);
+  /** Ein anderer Empfänger bringt seine UID, seine Konditionen und seine Zustellung mit. */
+  function empfaengerWaehlen(id: string, k: WithId<Customer> | null) {
+    if (k) setKunden((alt) => ohneDoppelte([...alt, k]));
+    const neu = k ?? (baustelleDerVorschau ? kundeZu(baustelleDerVorschau.customerId, baustelleDerVorschau.customerName) : undefined);
+    setEmpfaengerWahl(id);
+    setZustellungWahl(undefined);
+    setKundenUid(neu?.vatId?.trim() ?? '');
+    setUidInKunden(true);
+    // Der Nachlass wechselt nur, wo er unberührt ist: vorbelegt vom bisherigen Empfänger, oder es gab keinen (G-11).
+    const nachAufwand = art !== 'anzahlung' && (baustelleDerVorschau?.billingMode ?? 'Regie') === 'Regie';
+    const vomNeuen = nachlassDesKunden(neu);
+    if (nachAufwand && gleicherRabatt(rabatt, nachlassDesKunden(kundeDerVorschau))) {
+      nachlassFuer.current = vomNeuen ? projectNumber : '';
+      setDiscount({ mode: 'percent', value: vomNeuen ? zahlAlsText(vomNeuen.value) : '', label: vomNeuen?.label ?? '' });
+    }
+    // Die unberührte Vorgabe folgt dem Kunden im Effekt darunter; beim Ersatz und nach eigenen Eingaben hier.
+    setRates((r) => (r === vorgabe.current ? r : konditionenWechseln(r, betriebSaetze, kundeDerVorschau, neu)));
+  }
   const { zahlungszielTage, skontoProzent, skontoTage } = kundeDerVorschau ?? {};
   useEffect(() => {
     const vorher = vorgabe.current;
@@ -1676,10 +1717,15 @@ export default function InvoicesView() {
     hier stehen sie vor dem Klick, mit dem Weg in die Kundenakte.
   */
   const empfaengerBefund = (() => {
-    const p = projects.find((x) => x.projectNumber === projectNumber);
+    const p = baustelleDerVorschau;
     if (!p) return null;
+    // Nie auf Name oder Anschrift der Baustelle zurückfallen: dort wohnt der, der sie nicht bekommen soll.
+    if (andererEmpfaenger && !kundeDerVorschau) return { text: 'Der Rechnungsempfänger wird geladen. Bleibt es dabei, bitte die Positionen neu zusammenstellen.' };
+    // Eine Rechnung braucht hier eine Kennung (`app.rechnung_empfaenger_pruefen`): „App neu laden“ hülfe nicht.
+    if (p.rechnungAn && !empfaengerKennung) return { text: 'Diese Baustelle ist mit keinem Kunden verknüpft. Bitte ihn in der Baustellenakte wählen — oder die Rechnung an jemand anderen stellen.' };
+    if (zustellungId && !zustellungPerson) return { text: 'Die Zustellanschrift wird geladen. Bleibt es dabei, bitte die Positionen neu zusammenstellen.' };
     const anschrift = kundeDerVorschau?.address?.trim() || p.address || '';
-    return empfaengerFehler(kundeDerVorschau, anschrift, kundenUid);
+    return empfaengerFehler(kundeDerVorschau, anschrift, kundenUid) ?? (zustellungPerson && zustellungFehler(zustellungPerson));
   })();
   /*
     OHNE STEUER UND OHNE ÜBERGANG: der Grund gehört auf den Beleg (§ 11 Abs 1
@@ -1833,6 +1879,10 @@ export default function InvoicesView() {
     setSpaeterGetragen([]);
     setSchonOhneSchein([]);
     try {
+      const {
+        nachgetrageneScheine, offeneEntwuerfe, schonOhneScheinVerrechnet,
+        einheitspreisVorschau, leistungNachAngebot, pauschalAngebot, pauschaleVerrechnetMit, pauschalVorschau,
+      } = await import('./zusammenstellen');
       /*
         EINE ANZAHLUNG KOMMT NICHT AUS DEN ZEITEINTRÄGEN — es gibt noch keine.
 
@@ -2193,23 +2243,33 @@ export default function InvoicesView() {
       Angebot), steht er ab jetzt auch im Rabattfeld. Vorher ging er bei der
       ersten Änderung einer Position verloren (P2-09).
     */
-    const baustelle = projects.find((x) => x.projectNumber === projectNumber);
+    const baustelle = baustelleDerVorschau;
     /*
       NOCH NICHT GELADEN IST NICHT DASSELBE WIE „OHNE VORGABE“ (G-11,
       Nachtrag): Wer bei langsamem Netz gleich zusammenstellte, bekam eine
       Rechnung ohne den Nachlass des Kunden und ohne seine UID, ohne Hinweis.
       Fehlt der Kunde hier, wird er geholt; geht das nicht, steht es da.
     */
-    let treffer = kundeZu(baustelle?.customerId, baustelle?.customerName);
+    let treffer = kundeDerVorschau;
     let nichtGeladen = false;
     if (!treffer && user && baustelle) {
       try {
-        const geholt = await kundenDazu(user.companyId, [baustelle.customerId], [baustelle.customerName]);
-        treffer = kundeZu(baustelle.customerId, baustelle.customerName, geholt);
+        const geholt = await kundenDazu(user.companyId, [empfaengerId], [andererEmpfaenger ? null : baustelle.customerName]);
+        treffer = empfaengerAus(geholt);
         setKunden((alt) => ohneDoppelte([...alt, ...geholt]));
       } catch {
         nichtGeladen = true;
       }
+    }
+    setEmpfaengerVorschlag(
+      user && baustelle?.liegenschaftId && !baustelle.rechnungAn && istAn(company?.modules, 'kunden.liegenschaften')
+        ? await import('./zusammenstellen').then((m) => m.empfaengerDerLiegenschaft(user.companyId, baustelle, todayStr()))
+        : null,
+    );
+    const ueber = zustellungWahl === undefined ? treffer?.zustellungAn : zustellungWahl;
+    if (user && ueber && zustellungPerson?.id !== ueber) {
+      // Scheitert es, sperrt der Befund den Knopf und nennt dieses Neu-Zusammenstellen als Weg.
+      await kundenDazu(user.companyId, [ueber], []).then(([k]) => k && setZustellungPerson(k)).catch(() => undefined);
     }
     setKundeFehler(nichtGeladen);
     let gilt = assembled.discount ?? rabatt;
@@ -2334,6 +2394,10 @@ export default function InvoicesView() {
       ? { mode: alt.discount.mode, value: zahlAlsText(alt.discount.value), label: alt.discount.label ?? '' }
       : { mode: 'percent', value: '', label: '' });
     setKundenUid(alt.customerVatId ?? '');
+    // Auch „an den Kunden der Baustelle“ und „ohne Zustellung“ sind Angaben der alten Rechnung.
+    setEmpfaengerWahl(alt.customerId ?? '');
+    // Nach dem Zusammenführen kann er sein eigener Zustellempfänger sein — das heißt: ohne.
+    setZustellungWahl((alt.zustellungCustomerId !== alt.customerId && alt.zustellungCustomerId) || null);
     setUidInKunden(false);
     setBestellnummer(alt.bestellnummer ?? '');
     setRuecklassAn(!!alt.ruecklassArt);
@@ -2500,6 +2564,10 @@ export default function InvoicesView() {
       setError(empfaengerBefund.text);
       return;
     }
+    if (abzugAnAndere.length > 0) {
+      setError('Eine Anzahlung dieser Baustelle ging an einen anderen Empfänger — die Schritte stehen bei den Abzügen.');
+      return;
+    }
     const iban = ibanFehler(company.iban);
     if (iban) {
       setError(`Die IBAN in den Firmendaten ist ungültig: ${iban}`);
@@ -2591,7 +2659,9 @@ export default function InvoicesView() {
         Kundenstamm, wie beim Angebot, und die Baustelle als „Ort der
         Leistung" daneben. Ohne Kunden im Stamm bleibt es, wie es war.
       */
-      const kunde = kundeZu(project?.customerId, project?.customerName);
+      const kunde = kundeDerVorschau;
+      const empfaengerName = nameDesEmpfaengers ?? '–';
+      const zustellung = zustellungPerson && { name: zustellungPerson.name, anschrift: zustellungPerson.address?.trim() ?? '' };
       const uidNeu = uidNormalisieren(kundenUid);
       const uidUebernehmen =
         uidInKunden && !!kunde && !!uidNeu && uidNeu !== uidNormalisieren(kunde.vatId);
@@ -2616,8 +2686,10 @@ export default function InvoicesView() {
       const leistungsnachweis = nachweis.length > 0 ? nachweis : null;
       const neueRechnung = {
         projectNumber,
-        customerName: project?.customerName ?? '–',
+        customerId: empfaengerKennung,
+        customerName: empfaengerName,
         address: anschrift,
+        ...(zustellung ? { zustellungCustomerId: zustellungPerson!.id, zustellungName: zustellung.name, zustellungAnschrift: zustellung.anschrift } : {}),
         leistungsort,
         ...(tagVomGeraet ? { invoiceDate: heute } : {}),
         zahlungszielTage: rates.dueDays,
@@ -2716,10 +2788,11 @@ export default function InvoicesView() {
         downloadInvoicePdf({
           company,
           project: {
-            customerName: project?.customerName ?? '–',
+            customerName: empfaengerName,
             address: anschrift,
             projectNumber,
           },
+          zustellung,
           leistungsort,
           invoiceNumber: reserved,
           invoiceDate: ausgestellt.invoiceDate ?? '',
@@ -2844,6 +2917,9 @@ export default function InvoicesView() {
     return kundeZu(inv.customerId ?? projects.find((p) => p.projectNumber === inv.projectNumber)?.customerId, inv.customerName);
   }
 
+  /** Über wen die Mahnung im offenen Dialog geht (E-B9). */
+  const [mahnPerson] = useKunde(user?.companyId, (mahnFuer && zustellungKennung(mahnFuer, kundeDerRechnung(mahnFuer))) || '');
+
   /**
    * Die Verzugszinsen einer Mahnung — einmal gerechnet für Dialog und Beleg,
    * damit beide dieselbe Zahl tragen. Unternehmer ist, wer eine UID hat: auf
@@ -2939,6 +3015,8 @@ export default function InvoicesView() {
         im Stamm bleibt die Anschrift der Rechnung.
       */
       const kunde = kundeDerRechnung(inv);
+      const ueber = zustellungKennung(inv, kunde);
+      const [person] = ueber ? await kundenDazu(user.companyId, [ueber], []) : [];
       /*
         DER INHALT WIRD EINMAL GERECHNET und so gedruckt wie gespeichert —
         Archiv und erneutes Laden zeigen danach genau dieses Schreiben.
@@ -2950,6 +3028,7 @@ export default function InvoicesView() {
         datum: heute,
         frist,
         adresse: kunde?.address?.trim() || inv.address,
+        zustellung: zustellungHeute(inv, kunde, person),
         kundenUid: inv.customerVatId,
         zinsen: zinsenFuer(inv, stufe, heute, zahlungenDerRechnung),
         unternehmer,
@@ -2987,7 +3066,7 @@ export default function InvoicesView() {
       };
       toast.success(`${TEXTE[stufe].titel} erzeugt`, einblick ? undefined : {
         label: 'Per Mail senden',
-        onClick: () => void kundeFuerMail(inv).then((da) => { if (da) setMahnMail({ inv, m: erzeugt }); }),
+        onClick: () => void kundeFuerMail(inv, true).then((da) => { if (da) setMahnMail({ inv, m: erzeugt }); }),
       });
       setMahnFuer(null);
     } catch (err) {
@@ -3035,16 +3114,35 @@ export default function InvoicesView() {
    * Adresse nur einmal vor und sagt sonst „keine Adresse hinterlegt“, obwohl sie
    * bloß noch kommt. Geht es nicht, steht der Grund da und nichts öffnet sich.
    */
-  async function kundeFuerMail(inv: WithId<Invoice>): Promise<boolean> {
-    if (!user || kundeZu(inv.customerId, inv.customerName)) return true;
+  async function kundeFuerMail(inv: WithId<Invoice>, mahnung = false): Promise<boolean> {
+    const zustellungZu = (liste: WithId<Customer>[]) => (mahnung ? zustellungKennung(inv, kundeZu(inv.customerId, inv.customerName, liste)) : inv.zustellungCustomerId);
+    const da = (liste: WithId<Customer>[]) => {
+      const z = zustellungZu(liste);
+      return !!kundeZu(inv.customerId, inv.customerName, liste) && (!z || liste.some((k) => k.id === z));
+    };
+    if (!user || da(kunden)) return true;
     try {
-      const geholt = await kundenDazu(user.companyId, [inv.customerId], [inv.customerName]);
-      setKunden((alt) => ohneDoppelte([...alt, ...geholt]));
+      let alle = ohneDoppelte([...kunden, ...await kundenDazu(user.companyId, [inv.customerId, inv.zustellungCustomerId], [inv.customerName])]);
+      // Wer die Post heute bekommt, steht erst beim geholten Kunden.
+      if (!da(alle)) alle = ohneDoppelte([...alle, ...await kundenDazu(user.companyId, [zustellungZu(alle)], [])]);
+      setKunden((alt) => ohneDoppelte([...alt, ...alle]));
       return true;
     } catch (err) {
       toast.error(grundAus(err, 'Der Kunde der Rechnung ließ sich nicht laden.'));
       return false;
     }
+  }
+  /**
+   * Die Adresse, die das Mailfenster vorschlägt: wer den Beleg „p. A.“
+   * bekommt (E-B9) — die Rechnung, wie sie ausgestellt ist, die Mahnung nach
+   * dem Stamm von heute —, sonst der Kunde. Hat die Stelle keine Adresse,
+   * bleibt das Feld leer: still an den Kunden ginge sie am Vertreter vorbei.
+   */
+  function mailAn(inv: Invoice, mahnung = false): { kundenEmail?: string; zustellung?: string } {
+    const kunde = kundeZu(inv.customerId, inv.customerName);
+    const z = mahnung ? zustellungKennung(inv, kunde) : inv.zustellungCustomerId;
+    const person = z ? kunden.find((k) => k.id === z) : undefined;
+    return { kundenEmail: (person ?? kunde)?.email || undefined, zustellung: person?.name };
   }
   async function mailOeffnen(inv: WithId<Invoice>) {
     if (await kundeFuerMail(inv)) setMailFuer(inv);
@@ -3064,7 +3162,7 @@ export default function InvoicesView() {
         toast.error(`Zu ${inv.invoiceNumber} ist keine Mahnung gespeichert.`);
         return;
       }
-      if (await kundeFuerMail(inv)) setMahnMail({ inv, m: juengste });
+      if (await kundeFuerMail(inv, true)) setMahnMail({ inv, m: juengste });
     } catch (err) {
       toast.error(grundAus(err, 'Die Mahnungen der Rechnung ließen sich nicht laden.'));
     }
@@ -3277,10 +3375,22 @@ export default function InvoicesView() {
     angeboten. Ein schon gesetzter Haken fällt mit heraus, wenn jemand
     „Bauleistung" danach umstellt.
   */
-  const steuer = useMemo(
-    () => nachSteuer(abzugsfaehig, reverseCharge, { dieser: satz, ohneAngabe: betriebSaetze.vatRate }),
-    [abzugsfaehig, reverseCharge, satz, betriebSaetze],
+  const kundeDerBaustelleId = baustelleDerVorschau?.customerId;
+  const nameDesEmpfaengers = andererEmpfaenger ? kundeDerVorschau?.name : baustelleDerVorschau?.customerName;
+  const jeEmpfaenger = useMemo(
+    () => nachEmpfaenger(abzugsfaehig, empfaengerKennung, kundeDerBaustelleId, nameDesEmpfaengers),
+    [abzugsfaehig, empfaengerKennung, kundeDerBaustelleId, nameDesEmpfaengers],
   );
+  const steuer = useMemo(
+    () => nachSteuer(jeEmpfaenger.passend, reverseCharge, { dieser: satz, ohneAngabe: betriebSaetze.vatRate }),
+    [jeEmpfaenger, reverseCharge, satz, betriebSaetze],
+  );
+  /*
+    Ihre Anzahlung ging an jemand anderen: so entsteht keine Schlussrechnung —
+    die Umsatzsteuer der Anzahlung stünde zweimal da (die Datenbank sperrt es
+    ebenso).
+  */
+  const abzugAnAndere = art === 'schluss' ? jeEmpfaenger.andere.filter(pflichtAbzug) : [];
   /*
     BEI DER SCHLUSSRECHNUNG KEIN HÄKCHEN, SONDERN PFLICHT (Testbericht
     30.09.2026, K2). Anzahlungen und Teilrechnungen werden abgezogen, ohne
@@ -3392,8 +3502,7 @@ export default function InvoicesView() {
   */
   const eRechnungAnschrift = (() => {
     if (!preview || empfaengerBefund) return null;
-    const p = projects.find((x) => x.projectNumber === projectNumber);
-    const anschrift = kundeDerVorschau?.address?.trim() || p?.address || '';
+    const anschrift = kundeDerVorschau?.address?.trim() || baustelleDerVorschau?.address || '';
     return anschrift && !anschriftZerlegen(anschrift) ? anschrift : null;
   })();
 
@@ -5346,7 +5455,7 @@ export default function InvoicesView() {
                   Schlussrechnung ohne ihre Anzahlungen wäre steuerlich falsch — bitte noch einmal
                   zusammenstellen.
                 </p>
-              ) : steuer.passend.length === 0 ? (
+              ) : steuer.passend.length === 0 && jeEmpfaenger.andere.length > 0 ? null : steuer.passend.length === 0 ? (
                 <p className="text-meta text-ink-muted">
                   Auf dieser Baustelle gibt es nichts abzuziehen: keine Anzahlung, die nicht schon
                   abgezogen wäre.
@@ -5375,6 +5484,13 @@ export default function InvoicesView() {
                   ausgestellt: {steuer.andere.map((r) => r.invoiceNumber).join(', ')}. Anzahlung und
                   Schlussrechnung brauchen dieselbe Steuerbehandlung — sonst stimmt die abgezogene
                   Umsatzsteuer nicht. Das gehört mit der Kanzlei berichtigt.
+                </p>
+              )}
+              {!abzugFehler && jeEmpfaenger.andere.length > 0 && (
+                <p className={`mt-3 text-meta ${abzugAnAndere.length > 0 ? 'text-danger' : 'text-warning'}`} role={abzugAnAndere.length > 0 ? 'alert' : 'status'}>
+                  Nicht abziehbar, weil an einen anderen Empfänger ausgestellt:{' '}
+                  {jeEmpfaenger.andere.map((r) => `${r.invoiceNumber} (${r.customerName})`).join(', ')}.
+                  Denselben Empfänger wählen oder sie stornieren und neu ausstellen.
                 </p>
               )}
               {!abzugFehler && steuer.andererSatz.length > 0 && (
@@ -5501,6 +5617,38 @@ export default function InvoicesView() {
                 </p>
               )}
             </div>
+
+            {/*
+              WER SIE BEKOMMT UND WOHIN SIE GEHT (E-B9) — vor der UID, denn die
+              gehört zum Empfänger. Meist steht hier nur, was ohnehin gilt.
+            */}
+            {user && baustelleDerVorschau && (
+              <>
+                <AndererKunde
+                  companyId={user.companyId} art="rechnung" id="rechnung-an" label="Rechnung geht an"
+                  leer={baustelleDerVorschau.customerName || 'den Kunden der Baustelle'} zurueck="An den Kunden"
+                  nicht={baustelleDerVorschau.customerId}
+                  value={andererEmpfaenger ? empfaengerId! : ''} kunde={kundeDerVorschau}
+                  hinweis={andererEmpfaenger ? `Leistung für ${baustelleDerVorschau.customerName}` : undefined}
+                  onChange={empfaengerWaehlen}
+                />
+                {empfaengerVorschlag && empfaengerWahl === undefined && (
+                  <p className="rechnungen-hinweis">
+                    An der Liegenschaft steht {empfaengerVorschlag.name} als Rechnungsempfänger.{' '}
+                    <button type="button" className="link-hinweis-weiter" onClick={() => empfaengerWaehlen(empfaengerVorschlag.id, empfaengerVorschlag)}>
+                      Rechnung an {empfaengerVorschlag.name}
+                    </button>
+                  </p>
+                )}
+                <AndererKunde
+                  companyId={user.companyId} art="zustellung" id="rechnung-zustellung" label="Zustellen an (p. A.)"
+                  leer="an die Anschrift des Empfängers" zurueck="An den Empfänger"
+                  nicht={empfaengerId}
+                  value={zustellungId} kunde={zustellungPerson}
+                  onChange={(id, k) => { setZustellungPerson(k); setZustellungWahl(id || null); }}
+                />
+              </>
+            )}
 
             {/*
               DIE UID DES KUNDEN STEHT AUSSERHALB DES REVERSE-CHARGE-BLOCKS,
@@ -5865,6 +6013,7 @@ export default function InvoicesView() {
                   || zeitraumVerdreht
                   || firmaSperrtRechnung(company).length > 0
                   || !!empfaengerBefund
+                  || abzugAnAndere.length > 0
                 }
               >
                 Rechnung erstellen &amp; PDF
@@ -6188,7 +6337,7 @@ export default function InvoicesView() {
           open
           art="rechnung"
           belegId={mailFuer.id}
-          kundenEmail={kundeZu(mailFuer.customerId, mailFuer.customerName)?.email || undefined}
+          {...mailAn(mailFuer)}
           werte={{
             nummer: mailFuer.invoiceNumber,
             kunde: mailFuer.customerName,
@@ -6208,7 +6357,7 @@ export default function InvoicesView() {
           open
           art="mahnung"
           belegId={mahnMail.m.id}
-          kundenEmail={kundeZu(mahnMail.inv.customerId, mahnMail.inv.customerName)?.email || undefined}
+          {...mailAn(mahnMail.inv, true)}
           werte={{
             nummer: mahnMail.inv.invoiceNumber,
             kunde: mahnMail.inv.customerName,
@@ -6277,6 +6426,7 @@ export default function InvoicesView() {
         mahnGrundlage={mahnGrundlage}
         mahnen={mahnen}
         kundeDerRechnung={kundeDerRechnung}
+        zustellung={mahnFuer && zustellungHeute(mahnFuer, kundeDerRechnung(mahnFuer), mahnPerson ?? undefined)}
         istUnternehmer={istUnternehmer}
         zinsenFuer={zinsenFuer}
         company={company}

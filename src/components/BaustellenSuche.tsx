@@ -104,7 +104,7 @@ export default function BaustellenSuche({
     return (
       <div className="flex flex-col gap-1.5" role="group" aria-labelledby={`${id}-beschriftung`}>
         <span className="flex items-baseline gap-1">
-          <span id={`${id}-beschriftung`} className="text-meta font-semibold text-ink-deep">{label}</span>
+          <span id={`${id}-beschriftung`} className="text-meta font-normal text-ink-muted">{label}</span>
           {pflicht && <span aria-hidden="true" className="leading-none text-danger">*</span>}
         </span>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

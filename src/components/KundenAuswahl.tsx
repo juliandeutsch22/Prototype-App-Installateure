@@ -5,6 +5,7 @@ import type { WithId } from '@/lib/db/core';
 import { listCustomersByIds, searchCustomers } from '@/lib/db/customers';
 import { InputField } from './Field';
 import { List, ListRow } from './ListRow';
+import InfoHint from './InfoHint';
 import Button from './Button';
 
 /** So viele Treffer zeigt die Auswahl — wer mehr braucht, tippt weiter. */
@@ -36,6 +37,7 @@ export default function KundenAuswahl({
   pflicht,
   required,
   nurAktive,
+  nicht,
   disabled,
 }: {
   companyId: string;
@@ -53,6 +55,8 @@ export default function KundenAuswahl({
   required?: boolean;
   /** Inaktive Kunden nicht anbieten (der gewählte bleibt stehen). */
   nurAktive?: boolean;
+  /** Diesen Kunden nicht anbieten — er steht schon an der anderen Stelle des Formulars. */
+  nicht?: string;
   disabled?: boolean;
 }) {
   const [geladen, setGeladen] = useState<WithId<Customer> | null>(null);
@@ -113,7 +117,7 @@ export default function KundenAuswahl({
   }, [id, required, value, suchen]);
 
   const treffer = (antwort && antwort.fuer === q ? antwort.treffer : [])
-    .filter((k) => !nurAktive || k.active !== false)
+    .filter((k) => (!nurAktive || k.active !== false) && k.id !== nicht)
     .slice(0, KUNDEN_TREFFER);
   const laeuft = !!q && (!antwort || antwort.fuer !== q) && fehler !== q;
 
@@ -122,7 +126,7 @@ export default function KundenAuswahl({
       <div className="flex flex-col gap-1.5" role="group" aria-labelledby={`${id}-beschriftung`}>
         {/* Wie die Beschriftung eines Feldes (`Field.tsx`) — hier gibt es nichts zu beschriften als die Gruppe. */}
         <span className="flex items-baseline gap-1">
-          <span id={`${id}-beschriftung`} className="text-meta font-semibold text-ink-deep">{label}</span>
+          <span id={`${id}-beschriftung`} className="text-meta font-normal text-ink-muted">{label}</span>
           {pflicht && <span aria-hidden="true" className="leading-none text-danger">*</span>}
         </span>
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
@@ -195,6 +199,95 @@ export default function KundenAuswahl({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/*
+  DER UNTERSCHIED IST DIE HÄUFIGSTE FRAGE und an jeder Stelle derselbe: wer
+  schuldet, und wer nur die Post bekommt. Deshalb steht er hier einmal.
+*/
+const HILFE = {
+  rechnung: {
+    about: 'Rechnung geht an',
+    text: 'Wer die Rechnung bekommt und bezahlt, wenn das nicht der Kunde der Baustelle ist — etwa der Vermieter, wenn der Mieter bestellt hat. Anschrift, UID, Zahlungsziel, Skonto und Nachlass kommen dann von dort; gemahnt wird auch dort. Der Ort der Leistung bleibt die Baustelle. Zahlt eine Versicherung, bleibt der Kunde der Empfänger: er reicht die Rechnung ein.',
+  },
+  zustellung: {
+    about: 'Zustellen an (p. A.)',
+    text: 'Wohin Brief und E-Mail gehen, wenn jemand die Post für den Kunden übernimmt — etwa Hausverwaltung, Kanzlei oder Erwachsenenvertretung. Empfänger und Schuldner bleibt der Kunde: sein Name steht oben, darunter „p. A.“ mit der Zustellanschrift; seine eigene Anschrift steht im Beleg.',
+  },
+};
+
+/**
+ * EIN ZWEITER KUNDE, DEN ES MEISTENS NICHT GIBT (E-B9) — der abweichende
+ * Rechnungsempfänger, die Zustellung über die Hausverwaltung. Leer steht nur
+ * da, was dann gilt; die Suche kommt erst auf Klick. Als offenes Suchfeld
+ * sähe jedes Formular aus, als fehle dort noch etwas.
+ */
+export function AndererKunde({
+  companyId, art, id, label, leer, value, kunde, onChange, nicht, zurueck = 'Entfernen', hinweis,
+}: {
+  art: keyof typeof HILFE;
+  companyId: string;
+  id: string;
+  label: string;
+  /** Was ohne Angabe gilt, z. B. „an den Kunden der Baustelle“. */
+  leer: string;
+  value: string;
+  kunde?: WithId<Customer> | null;
+  onChange: (id: string, kunde: WithId<Customer> | null) => void;
+  nicht?: string;
+  /** Das Wort für „es gilt wieder, was ohne Angabe gilt“. */
+  zurueck?: string;
+  /** Unter dem Namen — etwa, woher die Vorgabe kommt. */
+  hinweis?: string;
+}) {
+  const [sucht, setSucht] = useState(false);
+  const [geladen, setGeladen] = useState<WithId<Customer> | null>(null);
+  const gewaehlt = kunde && kunde.id === value ? kunde : geladen && geladen.id === value ? geladen : null;
+  useEffect(() => {
+    if (!value || gewaehlt) return;
+    let weg = false;
+    listCustomersByIds(companyId, [value])
+      .then((rows) => { if (!weg) setGeladen(rows.find((k) => k.id === value) ?? null); })
+      .catch(() => undefined);
+    return () => { weg = true; };
+  }, [companyId, value, gewaehlt]);
+
+  if (sucht) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <KundenAuswahl companyId={companyId} id={id} label={label} value="" nurAktive nicht={nicht}
+          onChange={(neu, k) => { setGeladen(k); setSucht(false); onChange(neu, k); }} />
+        <div>
+          <Button type="button" variant="ghost" groesse="klein" onClick={() => setSucht(false)}>Doch nicht ändern</Button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1.5" role="group" aria-labelledby={`${id}-beschriftung`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span id={`${id}-beschriftung`} className="text-meta font-normal text-ink-muted">{label}</span>
+        <InfoHint about={HILFE[art].about}>{HILFE[art].text}</InfoHint>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <div className="min-w-[9rem]">
+          <p className={value ? undefined : 'text-ink-muted'}>{value ? gewaehlt?.name ?? 'Wird geladen …' : leer}</p>
+          {value && gewaehlt?.address && <p className="text-meta text-ink-muted">{gewaehlt.address}</p>}
+          {hinweis && <p className="text-meta text-ink-muted">{hinweis}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {value && (
+            <Button type="button" variant="ghost" groesse="klein" aria-label={`${label}: ${zurueck}`} onClick={() => onChange('', null)}>
+              {zurueck}
+            </Button>
+          )}
+          <Button type="button" variant="secondary" groesse="klein" aria-label={`${label}: ändern`} onClick={() => setSucht(true)}>
+            Ändern
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

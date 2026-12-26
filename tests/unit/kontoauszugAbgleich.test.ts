@@ -576,3 +576,13 @@ describe('Die Bank holt eine Zahlung zurück', () => {
     expect(zuordnungFehler({ betrag: 200, ausgang: true }, teil(117.6), [r])).toMatch(/Guthaben/);
   });
 });
+
+/* E-B9 — Gegenprobe: ohne den Namen der Zustellung heißt es nur „der Betrag passt“. */
+describe('Die Hausverwaltung überweist für den Eigentümer', () => {
+  it('ihr Name zählt wie der des Kunden, wenn die Rechnung über sie zugestellt wurde', () => {
+    const zahlt = buchung(120, 'Danke', { name: 'Muster Hausverwaltung' });
+    const lesen = (r: AbgleichRechnung) => JSON.stringify(abgleichen([zahlt], [r]));
+    expect(lesen(rechnung(1, { zustellungName: 'Muster Hausverwaltung' }))).toContain('Betrag und Name passen');
+    expect(lesen(rechnung(1))).not.toContain('Betrag und Name passen');
+  });
+});

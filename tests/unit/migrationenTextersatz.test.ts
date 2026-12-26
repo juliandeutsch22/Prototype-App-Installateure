@@ -96,6 +96,42 @@ const BEWUSSTE_NEUFASSUNGEN: readonly Neufassung[] = [
       'Z-9: der Rumpf zieht vom Endstand (prosrc) nach app.freistellung_anlegen um, damit Antrag und Eintrag des Büros dieselben '
       + 'Prüfungen haben; hier bleibt der Aufruf für die eigene Person. funktionMussEnthalten.ts hält die Textersätze dort fest.',
   },
+  {
+    funktion: 'public.rechnung_anlegen',
+    migration: '20270302010000_rechnungsempfaenger.sql',
+    grund:
+      'Empfänger und Zustellanschrift (E-B9), Neufassung vom Endstand (pg_get_functiondef). funktionMussEnthalten.ts hält Grundlage und Basis des Rücklasses (20261227110000) neben den älteren Merkmalen fest.',
+  },
+  {
+    funktion: 'app.rechnung_eingefroren',
+    migration: '20270302010000_rechnungsempfaenger.sql',
+    grund:
+      'Die Zustellanschrift friert mit ein (E-B9), Neufassung vom Endstand. funktionMussEnthalten.ts hält die Spalten des Rücklasses aus 20261227110000 fest.',
+  },
+  {
+    funktion: 'public.kunde_umbenennen',
+    migration: '20270302010000_rechnungsempfaenger.sql',
+    grund:
+      'Die Vorgabe „Rechnungen zustellen an“ (E-B9), Neufassung vom Endstand. funktionMussEnthalten.ts hält die Konditionen aus 20261227050000 fest.',
+  },
+  {
+    funktion: 'public.kunden_zusammenfuehren',
+    migration: '20270302010000_rechnungsempfaenger.sql',
+    grund:
+      'Empfänger und Zustellung wandern mit (E-B9), Neufassung vom Endstand. funktionMussEnthalten.ts hält die Konditionen aus 20261227050000 fest.',
+  },
+  {
+    funktion: 'public.person_auskunft',
+    migration: '20270302010000_rechnungsempfaenger.sql',
+    grund:
+      'Empfänger, Zustellung, Mails und Mahnungen in der Auskunft (E-B9), Neufassung vom Endstand. funktionMussEnthalten.ts hält alle früheren Ersätze samt Bestellungen (20261230070000) fest.',
+  },
+  {
+    funktion: 'public.person_loeschen',
+    migration: '20270302010000_rechnungsempfaenger.sql',
+    grund:
+      'Die Vorgabe der Zustellung wird geleert (E-B9), Neufassung vom Endstand. funktionMussEnthalten.ts hält alle früheren Ersätze samt Bestellungen (20261230070000) fest.',
+  },
 ];
 
 interface Ereignis {

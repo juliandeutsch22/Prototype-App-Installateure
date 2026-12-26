@@ -1,5 +1,6 @@
 import type { Company, Invoice } from '@/types';
 import type { generateInvoicePdf } from './pdf';
+import { zustellungVon } from './empfaenger';
 import { ruecklassGrundlageText } from './ruecklass';
 import { skontoBisher } from './rundungBisher';
 
@@ -77,6 +78,7 @@ export function druckAngaben(company: Company, inv: Invoice): DruckAngaben {
     steuerbefreiung: inv.steuerbefreiung,
     // Aus dem Dokument — Altbestand hat ihn nicht und bleibt, wie er war.
     leistungsort: inv.leistungsort,
+    zustellung: zustellungVon(inv),
     bestellnummer: inv.bestellnummer ?? undefined,
     ruecklass: inv.ruecklassArt && inv.ruecklassProzent && inv.ruecklassBetrag != null && inv.ruecklassBis
       ? { art: inv.ruecklassArt, prozent: inv.ruecklassProzent, betrag: inv.ruecklassBetrag, bis: inv.ruecklassBis, grundlage: ruecklassGrundlageText(inv) }

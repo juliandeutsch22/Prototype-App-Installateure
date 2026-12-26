@@ -169,3 +169,24 @@ describe('Erhaltung: ohne die Unterfähigkeit', () => {
     expect(daten).toMatchObject({ customerId: 'k1', customerName: 'Familie Huber' });
   });
 });
+
+describe('Rechnungsempfänger der Liegenschaft (E-B9)', () => {
+  it('ist er nicht der Kunde, steht er als Vorschlag da und geht auf Klick mit', async () => {
+    BETEILIGTE.push({ id: 'b3', companyId: 'perl', liegenschaftId: LID, rolle: 'rechnungsempfaenger', customerId: 'hv' } as LiegenschaftBeteiligter);
+    try {
+      const ev = userEvent.setup();
+      zeige();
+      await ev.click(await screen.findByRole('button', { name: 'Neue Baustelle' }));
+      await liegenschaftWaehlen(ev);
+      await kundeWaehlen(ev, 'Familie Huber');
+      const v = await screen.findByRole('region', { name: 'Vorschläge aus der Liegenschaft' });
+      expect(v).toHaveTextContent('Rechnung geht an: Muster Hausverwaltung');
+      await ev.click(within(v).getByRole('button', { name: /Muster Hausverwaltung.*(Rechnung|empfänger)/i }));
+      expect(screen.getByRole('group', { name: 'Rechnung geht an' })).toHaveTextContent('Muster Hausverwaltung');
+      await ev.click(screen.getByRole('button', { name: 'Anschrift der Liegenschaft als Baustellenadresse übernehmen' }));
+      await ev.click(screen.getByRole('button', { name: 'Baustelle anlegen' }));
+      await waitFor(() => expect(lege).toHaveBeenCalled());
+      expect(lege.mock.calls[0][1]).toMatchObject({ customerId: 'k1', rechnungAn: 'hv' });
+    } finally { BETEILIGTE.pop(); }
+  });
+});

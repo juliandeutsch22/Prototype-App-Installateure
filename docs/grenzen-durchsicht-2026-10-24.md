@@ -110,7 +110,7 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Zeitfelder: Aufteilen und Einfügen kopieren keine Werte, der abgetrennte Teil zeigt „Nachpflege“ | Fachlich: kopierte Kilometer oder Mengen stünden doppelt da |
 | Zeitfelder: Freitext in einem Feld wird bei der Löschung eines Kunden nicht gefunden | Datenschutz: über den Namen allein träfe es Namensvettern — wie beim Kommentar der Buchung |
 | Liegenschaften (Stand 59, E62): freie Beteiligte (ohne Kundenstamm) haben keine eigene Datenauskunft | Datenschutz: über den Namen allein träfe es Namensvettern; sie lassen sich entfernen (echte Löschung, Journal geleert) oder zum Kunden machen |
-| Liegenschaften: keine abweichende Rechnungsanschrift je Rechnung, keine Sammelrechnung über mehrere Baustellen | **Offen, kein gültiger Grund** (E-B9): „kommt mit M13“ ist entfallen, der Auftraggeber entscheidet. Seit Paket 22 wird der Beteiligte „Rechnungsempfänger“ beim Anlegen von Eingang, Angebot und Baustelle zuerst als Kunde vorgeschlagen |
+| Liegenschaften: keine Sammelrechnung über mehrere Baustellen | **In Arbeit** (E-B9, Auftrag 26.12.2026). Die abweichende Rechnungsanschrift ist gebaut (Stand §142) |
 | Nachrichten (Stand 61, E64): keine Ende-zu-Ende-Verschlüsselung | Sicherheit/Technik: Schlüssel über mehrere Geräte, Vormerkung ohne Netz, Push-Vorschau, Meldeweg und Löschfristen schlössen sie aus; vertraulich ist das Gespräch gegenüber Betrieb, Kollegen, Support und Plattform, die App behauptet nirgends mehr |
 | Nachrichten: ein Rücklauf aus der Sicherung bringt keine privaten Gespräche zurück | Datenschutz: die Führung lädt Sicherung und Auszug herunter; private Gespräche gehören den Teilnehmern. Die Sicherung der Datenbank durch den Betreiber bleibt unberührt |
 | Nachrichten: ob eine Betriebsvereinbarung nötig ist | Liegt beim Betrieb (Betriebsrat, Kanzlei; ArbVG §§ 96, 96a); die App weist beim Einschalten darauf hin und verzichtet auf Lesebestätigung, Online-Status und Auswertung |
@@ -1542,3 +1542,14 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   das Telefon träge. Wo eine Grenze greift, sagt es die Ansicht; die Suche geht immer über den ganzen Bestand.
 - *Behoben statt benannt* (Nr. 45): Die Großhändler (200) und die offenen eigenen Bestellposten (500) schnitten still
   ab und kommen jetzt vollständig; mehr als 500 Bestellvorschläge auf einmal gehen in mehreren Schritten.
+
+### Neu mit dem Rechnungsempfänger (26.12.2026)
+
+- **Eine Versicherung wird nicht Rechnungsempfänger, auch wenn sie zahlt.** Grund: rechtlich — auf die Rechnung gehört
+  der Empfänger der Leistung (§ 11 Abs 1 Z 3 lit b UStG), und der Schaden wird mit dessen Rechnung eingereicht.
+- **Angebote gehen weiter an den Kunden der Baustelle, nicht an den Rechnungsempfänger.** Grund: fachlich — der Kunde
+  gibt den Auftrag und unterschreibt.
+- **Eine Schlussrechnung zieht nur ab, was an denselben Empfänger ging.** Grund: rechtlich — die Umsatzsteuer der
+  Anzahlung steht auf der Rechnung eines anderen (§ 11 Abs 12 UStG). Der Weg: Anzahlung stornieren und neu ausstellen.
+- **ebInterface nennt die Zustellung nur im Kommentar.** Grund: liegt bei jemand anderem — die Norm sieht
+  beim Rechnungsempfänger nur eine Anschrift vor.

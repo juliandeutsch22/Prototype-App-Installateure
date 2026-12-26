@@ -19,7 +19,7 @@ const DOPPELT = { id: 'k2', companyId: 'b', name: 'Meier GmbH', address: 'Haupts
 
 const ZAHLEN = {
   baustellen: 3, angebote: 1, rechnungen: 2, scheine: 0, wartungen: 0, termine: 0, eingaenge: 0,
-  beteiligungen: 0, uidPruefungen: 0, verlauf: 5, beteiligungenDoppelt: 0,
+  beteiligungen: 0, rechnungAn: 0, zustellungen: 0, uidPruefungen: 0, verlauf: 5, beteiligungenDoppelt: 0,
 };
 const NAMEN = { baustellen: 0, angebote: 0, rechnungen: 0, scheine: 0, wartungen: 0 };
 

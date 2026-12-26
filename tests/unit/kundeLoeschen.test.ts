@@ -15,13 +15,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Abfrage } from '@/lib/db/pg/kern';
 
 type Wo = NonNullable<Abfrage['wo']>;
-/** Wie viele Zeilen je Tabelle auf den Kunden zeigen — und davon verworfen. */
+/** Wie viele Zeilen je Tabelle auf den Kunden zeigen (über eine andere Spalte als den Kunden: `tabelle.feld`) — und davon verworfen. */
 let bestand: Record<string, number> = {};
 let verworfen = 0;
 const zaehlen = vi.fn(async (tabelle: string, _c: string, a: Pick<Abfrage, 'wo'>) => {
   const wo = (a.wo ?? []) as Wo;
   if (tabelle === 'quotes' && wo.some((b) => b.art === 'gleich' && b.feld === 'status' && b.wert === 'Verworfen')) return verworfen;
-  return bestand[tabelle] ?? 0;
+  const feld = wo.find((b) => b.art === 'gleich')?.feld;
+  return bestand[feld === 'customerId' ? tabelle : `${tabelle}.${feld}`] ?? 0;
 });
 const abfragen = vi.fn(async (tabelle: string) =>
   Array.from({ length: bestand[tabelle] ?? 0 }, (_, i) => ({ id: `${tabelle}-${i}` })));
@@ -86,6 +87,26 @@ describe('Was hängt, verhindert das Löschen — und wird genannt', () => {
     expect(grundAus(fehler, 'Der Kunde konnte nicht gelöscht werden.')).toBe(
       'Der Kunde lässt sich nicht löschen: an ihm hängen noch 1 Angebot und 2 Rechnungen.',
     );
+  });
+});
+
+/* Gegenprobe: ohne die drei Einträge in `HAENGT` läuft die Prüfung durch, und die Datenbank lehnt auf Englisch ab. */
+describe('Rechnungsempfänger und Zustellung (E-B9)', () => {
+  it('auch wer nur Rechnungen bekommt oder weiterreicht, lässt sich nicht löschen — und es steht da, warum', async () => {
+    bestand = { 'projects.rechnungAn': 1, 'customers.zustellungAn': 2, 'invoices.zustellungCustomerId': 3 };
+    await expect(deleteCustomer('perl', 'k1')).rejects.toThrow(
+      'an ihm hängen noch 1 Baustelle mit ihm als Rechnungsempfänger, 2 Kunden mit Zustellung über ihn und 3 Rechnungen mit Zustellung über ihn.',
+    );
+    expect(loeschen).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['projects_rechnung_an_fkey', 'Baustellen mit ihm als Rechnungsempfänger'],
+    ['customers_zustellung_an_fkey', 'Kunden mit Zustellung über ihn'],
+    ['invoices_zustellung_customer_id_fkey', 'Rechnungen mit Zustellung über ihn'],
+  ])('die Ablehnung der Datenbank auf Deutsch: %s', async (schluessel, art) => {
+    loeschen.mockRejectedValueOnce(new Error(`update or delete on table "customers" violates foreign key constraint "${schluessel}" on table "x"`));
+    await expect(deleteCustomer('perl', 'k1')).rejects.toThrow(`Der Kunde lässt sich nicht löschen: an ihm hängen noch ${art}.`);
   });
 });
 

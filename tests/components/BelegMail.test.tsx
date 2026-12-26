@@ -40,7 +40,7 @@ const onClose = vi.fn();
 const pdfLaden = vi.fn();
 const PDF = new Blob(['%PDF-1.4 Probe'], { type: 'application/pdf' });
 
-function zeige(o: { kundenEmail?: string; link?: string; art?: 'rechnung' | 'angebot' } = {}) {
+function zeige(o: { kundenEmail?: string; zustellung?: string; link?: string; art?: 'rechnung' | 'angebot' } = {}) {
   return render(
     <MemoryRouter>
       <ToastProvider>
@@ -49,6 +49,7 @@ function zeige(o: { kundenEmail?: string; link?: string; art?: 'rechnung' | 'ang
           art={o.art ?? 'rechnung'}
           belegId="r1"
           kundenEmail={'kundenEmail' in o ? o.kundenEmail : 'kunde@huber.at'}
+          zustellung={o.zustellung}
           werte={{ nummer: 'RE-2026-1001', kunde: 'Maria Huber', betrag: '€ 120,00', faellig: '30.11.2026', baustelle: 'B-1', gueltig_bis: '01.12.2026', link: o.link }}
           pdfErzeugen={async () => PDF}
           pdfLaden={pdfLaden}
@@ -118,6 +119,14 @@ describe('Beleg per Mail', () => {
     const fenster = await screen.findByRole('dialog', { name: 'Rechnung per Mail' });
     expect(within(fenster).getByRole('link', { name: 'In den Rechnungsvorgaben eintragen' })).toHaveAttribute('href', '/settings/rechnung');
     await waitFor(() => expect(within(fenster).getByRole('button', { name: 'Senden' })).toBeDisabled());
+  });
+
+  it('geht der Beleg „p. A.“, steht da, wessen Adresse es ist — oder fehlt (E-B9)', async () => {
+    const { unmount } = zeige({ zustellung: 'Muster Hausverwaltung' });
+    expect(await screen.findByText(/Zustellung über Muster Hausverwaltung\./)).toBeInTheDocument();
+    unmount();
+    zeige({ kundenEmail: undefined, zustellung: 'Muster Hausverwaltung' });
+    expect(await screen.findByText(/Bei Muster Hausverwaltung ist keine Adresse hinterlegt/)).toBeInTheDocument();
   });
 
   it('Gegenprobe: eine ungültige oder fehlende Adresse lässt nicht senden', async () => {
