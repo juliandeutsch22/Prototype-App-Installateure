@@ -143,6 +143,16 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 }
 
 /**
+ * „Die Baustellen konnten“, aber „Die Belegschaft konnte“. Viele Ansichten
+ * merken sich nur den Text; an der Aufrufstelle wurde die Mehrzahl dann
+ * vergessen („Die Abwesenheiten konnte nicht …“). Die weiblichen Einzahlen sind
+ * wenige und stehen hier; `teilFehlerTexte.test.ts` kennt jeden Text der App.
+ */
+export function inMehrzahl(was: string): boolean {
+  return /^(die|deine|weitere|offene) /i.test(was) && !/^die (belegschaft|liste|anschrift|materialbereitschaft)\b/i.test(was);
+}
+
+/**
  * Ein NEBENSCHAUPLATZ ist ausgefallen — die Ansicht selbst steht noch.
  *
  * WOFÜR DAS DA IST. Viele Ansichten laden neben ihrem Hauptinhalt noch eine
@@ -158,11 +168,11 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
  * Kundenliste fehlt, ist die Rechnungsliste deswegen nicht weg — sie
  * unsichtbar zu machen wäre eine größere Störung als die, die gemeldet wird.
  */
-export function TeilFehler({ was, mehrzahl = false, onRetry }: { was: string; /** „Die Tops konnten …“ */ mehrzahl?: boolean; onRetry?: () => void }) {
+export function TeilFehler({ was, onRetry }: { was: string; onRetry?: () => void }) {
   return (
     <Hinweiszeile stufe="warn" role="alert">
       <p>
-        {was[0].toUpperCase() + was.slice(1)} {mehrzahl ? 'konnten' : 'konnte'} nicht geladen werden.{' '}
+        {was[0].toUpperCase() + was.slice(1)} {inMehrzahl(was) ? 'konnten' : 'konnte'} nicht geladen werden.{' '}
         {onRetry && (
           /*
             Das Ziel bleibt 44 px hoch, nimmt der Zeile aber keine Höhe: als

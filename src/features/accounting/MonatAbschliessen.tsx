@@ -191,7 +191,7 @@ export default function MonatAbschliessen({
         <div className="mt-4 flex flex-col gap-3">
           <Schalter id="ma-auszahlen" label="Überstunden des Monats als ausbezahlt buchen" an={auszahlen} onChange={setAuszahlen} />
           {auszahlen && (vorschlag === 'laedt' ? <SkeletonList rows={1} />
-            : vorschlag === 'fehler' ? <TeilFehler was="Was schon ausbezahlt ist" onRetry={() => setVersuch((v) => v + 1)} />
+            : vorschlag === 'fehler' ? <TeilFehler was="Was schon ausbezahlt ist," onRetry={() => setVersuch((v) => v + 1)} />
               : vorschlag.length === 0 ? <p className="text-meta text-ink-muted" role="status">Alles schon gebucht.</p>
                 : (
                   <>

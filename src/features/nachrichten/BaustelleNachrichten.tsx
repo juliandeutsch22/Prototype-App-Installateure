@@ -50,7 +50,7 @@ export default function BaustelleNachrichten({ projektId }: { projektId: string 
           {stand?.anzahl ? 'Thread öffnen' : 'Nachricht schreiben'}
         </Button>
       )}>
-      {fehler ? <TeilFehler was="die Nachrichten" mehrzahl /> : (
+      {fehler ? <TeilFehler was="die Nachrichten" /> : (
           <p className="text-fliess text-ink-muted">
             {stand === null ? 'Wird geladen …'
               : stand.anzahl === 0 ? 'Noch keine Nachricht zu dieser Baustelle.'

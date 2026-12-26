@@ -666,7 +666,7 @@ describe('Startseite — Geschäftsführung', () => {
     vi.mocked(listAbwesendInRange).mockRejectedValueOnce(new Error('Failed to fetch'));
     abwesend.wert = [{ userId: 'm1', von: HEUTE, bis: HEUTE, grund: 'Krank', zeiten: null }];
     zeichne();
-    const karte = (await screen.findByText('Die Abwesenheiten konnte nicht geladen werden.', { exact: false })).closest('section')!;
+    const karte = (await screen.findByText('Die Abwesenheiten konnten nicht geladen werden.', { exact: false })).closest('section')!;
     expect(karte).toHaveTextContent('Wer ist wo');
     expect(screen.queryByRole('link', { name: /Einsätze unbesetzt/ })).toBeNull();
     await userEvent.click(within(karte).getByRole('button', { name: 'Erneut versuchen' }));

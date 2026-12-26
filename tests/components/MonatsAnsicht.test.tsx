@@ -626,8 +626,8 @@ describe('Monat — Vorschau und Seitenfenster sagen dasselbe', () => {
       LEUTE.filter((u) => namen.some((t) => t.includes(u.name))).map((u) => u.name),
     );
     expect(vorschauDaten.aufgabe).toBe((fenster.getByLabelText('Kommentar / Aufgabe') as HTMLInputElement).value);
-    const von = (fenster.getByLabelText('Beginn (optional)') as HTMLInputElement).value;
-    const bis = (fenster.getByLabelText('Ende (optional)') as HTMLInputElement).value;
+    const von = (fenster.getByLabelText('Beginn (freiwillig)') as HTMLInputElement).value;
+    const bis = (fenster.getByLabelText('Ende (freiwillig)') as HTMLInputElement).value;
     expect(vorschauDaten.zeit).toBe(`${von}–${bis}`);
     // Der Termin derselben Baustelle steht in beiden.
     expect(fenster.getByText(/Am selben Tag auf dieser Baustelle:/).parentElement?.textContent).toContain('08:00–10:00');

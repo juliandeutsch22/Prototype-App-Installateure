@@ -132,8 +132,6 @@ const REGELN: Record<string, Wortregel> = {
     sagt: '„(freiwillig)“',
     trifft: muster(/\(optional\)|, optional\)|^optional$/i),
     heute: {
-      'src/features/assignments/EinsatzFormular.tsx': 2,
-      'src/features/settings/ZeitfelderView.tsx': 3,
     },
     falsch: ['Notiz (optional)', 'optional', 'Pause (Minuten, optional)'],
     richtig: ['Notiz (freiwillig)'],

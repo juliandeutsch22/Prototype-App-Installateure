@@ -54,7 +54,7 @@ export default function KundenLiegenschaften({ companyId, customerId }: { compan
 
   return (
     <Card id="k-liegenschaften" title="Liegenschaften" anzahl={zeilen && zeilen.length > 0 && zeilen.length < BETEILIGUNGEN_HOECHSTENS ? zeilen.length : undefined}>
-      {fehler ? <TeilFehler was="die Liegenschaften" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />
+      {fehler ? <TeilFehler was="die Liegenschaften" onRetry={() => setVersuch((v) => v + 1)} />
         : zeilen === null ? <SkeletonList rows={1} />
           : zeilen.length === 0 ? <EmptyState>An keiner Liegenschaft beteiligt.</EmptyState>
             : (

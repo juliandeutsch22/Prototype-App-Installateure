@@ -70,7 +70,7 @@ const STIFT = <Icon name="pencil" size={16} className="zeile-pfeil" />;
 function Rest({ liste, einheit }: { liste: Nachladbar<unknown>; einheit: string }) {
   return (
     <div className="blatt-einzug px-4 empty:hidden">
-      {liste.mehrFehler && <TeilFehler was={`Weitere ${einheit}`} mehrzahl />}
+      {liste.mehrFehler && <TeilFehler was={`Weitere ${einheit}`} />}
       <Nachladen geladen={liste.daten.length} grenze={liste.grenze} gesamt={liste.gesamt} laeuft={liste.laedtMehr}
         einheit={einheit} onMehr={liste.mehr} sucheImBrowser={false} />
     </div>
@@ -292,7 +292,7 @@ export default function LiegenschaftView() {
       action={pflegen ? <NeuKnopf label="Top anlegen" onClick={() => setFenster({ art: 'top' })} /> : undefined}
       buendig>
       {tops.zustand === 'laedt' ? <SkeletonList rows={2} />
-        : tops.zustand === 'fehler' ? <TeilFehler was="die Tops" mehrzahl onRetry={neuLaden} />
+        : tops.zustand === 'fehler' ? <TeilFehler was="die Tops" onRetry={neuLaden} />
           : tops.daten.length === 0 ? <EmptyState>Noch kein Top — eine Liegenschaft ohne Wohnungen braucht keine.</EmptyState>
             : (
               <List>
@@ -324,7 +324,7 @@ export default function LiegenschaftView() {
       }
       buendig>
       {beteiligte.zustand === 'laedt' ? <SkeletonList rows={2} />
-        : beteiligte.zustand === 'fehler' ? <TeilFehler was="die Beteiligten" mehrzahl onRetry={neuLaden} />
+        : beteiligte.zustand === 'fehler' ? <TeilFehler was="die Beteiligten" onRetry={neuLaden} />
           : alleBeteiligten.length === 0 ? <EmptyState>Noch niemand eingetragen.</EmptyState>
             : (
               <>
@@ -357,7 +357,7 @@ export default function LiegenschaftView() {
     <Card id="l-baustellen" title="Baustellen" anzahl={baustellen.gesamt || undefined} buendig>
       {filterFeld}
       {baustellen.zustand === 'laedt' ? <SkeletonList rows={2} />
-        : baustellen.zustand === 'fehler' ? <TeilFehler was="die Baustellen" mehrzahl onRetry={neuLaden} />
+        : baustellen.zustand === 'fehler' ? <TeilFehler was="die Baustellen" onRetry={neuLaden} />
           : baustellen.daten.length === 0 ? <EmptyState>{topFilter ? 'Für dieses Top noch keine Baustelle.' : 'Noch keine Baustelle in dieser Liegenschaft.'}</EmptyState>
             : (
               <>
@@ -379,7 +379,7 @@ export default function LiegenschaftView() {
   const wartungenKarte = wartungAn ? (
     <Card id="l-wartungen" title="Wartungen" anzahl={wartungen.gesamt || undefined} buendig>
       {wartungen.zustand === 'laedt' ? <SkeletonList rows={1} />
-        : wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" mehrzahl onRetry={neuLaden} />
+        : wartungen.zustand === 'fehler' ? <TeilFehler was="die Wartungen" onRetry={neuLaden} />
           : wartungen.daten.length === 0 ? <LeerMitSchritt schritte={rest} schritt="Neue Wartung">{topFilter ? 'Für dieses Top keine Wartung.' : 'Keine Wartung in dieser Liegenschaft.'}</LeerMitSchritt>
             : (
               <>

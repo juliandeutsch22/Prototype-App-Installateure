@@ -112,7 +112,7 @@ export default function BaustellenUebersicht({
     return <p className="text-fliess text-ink-muted">Stunden werden geladen …</p>;
   }
   if (stand.art === 'fehler') {
-    const fehler = <TeilFehler was="die Stunden dieser Baustelle" mehrzahl onRetry={() => setVersuch((v) => v + 1)} />;
+    const fehler = <TeilFehler was="die Stunden dieser Baustelle" onRetry={() => setVersuch((v) => v + 1)} />;
     // Kompakt steht das Budget nur hier (E99) — es bleibt lesbar, auch wenn die Stunden fehlen.
     return kompakt && projekt.estimatedHours
       ? <div className="akten-stunden"><p className="baustelle-summe">Stundenbudget <span className="akten-stunden-zahl">{fmtStunden(projekt.estimatedHours)} h</span></p>{fehler}</div>

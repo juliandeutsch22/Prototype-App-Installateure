@@ -178,7 +178,7 @@ async function eingeben() {
   await userEvent.click(erna());
   await userEvent.clear(kommentar());
   await userEvent.type(kommentar(), 'Vorwand setzen');
-  await userEvent.type(screen.getByLabelText('Beginn (optional)'), '07:30');
+  await userEvent.type(screen.getByLabelText('Beginn (freiwillig)'), '07:30');
   const menge = await screen.findByRole('textbox', { name: 'Menge' });
   await userEvent.clear(menge);
   await userEvent.type(menge, '6');
@@ -188,7 +188,7 @@ async function eingabeSteht() {
   expect(erna()).toBeChecked();
   expect(max()).toBeChecked();
   expect(kommentar().value).toBe('Vorwand setzen');
-  expect((screen.getByLabelText('Beginn (optional)') as HTMLInputElement).value).toBe('07:30');
+  expect((screen.getByLabelText('Beginn (freiwillig)') as HTMLInputElement).value).toBe('07:30');
   expect(screen.getByRole('textbox', { name: 'Menge' })).toHaveValue('6');
 }
 
@@ -265,7 +265,7 @@ describe('Einsatzformular — fremde Änderung an DIESEM Tag und DIESER Baustell
     expect(kommentar().value).toBe('Silikon');
     expect(erna()).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: /^Paul Neu/ })).toBeChecked();
-    expect((screen.getByLabelText('Beginn (optional)') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Beginn (freiwillig)') as HTMLInputElement).value).toBe('');
     expect(screen.getByText('Mischbatterie')).toBeInTheDocument();
     expect(screen.getAllByRole('textbox', { name: 'Menge' }).map((f) => (f as HTMLInputElement).value)).toEqual(['2', '1']);
     expect(hinweis()).toBeNull();
@@ -325,7 +325,7 @@ describe('Einsatzformular — was gleich bleiben muss', () => {
     expect(screen.getByRole('checkbox', { name: /^Paul Neu/ })).toBeChecked();
     expect(max()).not.toBeChecked();
     expect(erna()).not.toBeChecked();
-    expect((screen.getByLabelText('Beginn (optional)') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Beginn (freiwillig)') as HTMLInputElement).value).toBe('');
     expect(screen.getByRole('textbox', { name: 'Menge' })).toHaveValue('3');
     expect(hinweis()).toBeNull();
   });

@@ -1361,9 +1361,9 @@ export default function EinsatzFormular({
         vor der rechten Kante des Formulars (E72, R5).
       */}
       <div className="mt-4 grid grid-cols-2 gap-4">
-        <InputField id="azeitvon" label="Beginn (optional)" type="time" value={zeitVon}
+        <InputField id="azeitvon" label="Beginn (freiwillig)" type="time" value={zeitVon}
           onChange={(e) => { einteilungGetippt(); setZeitVon(e.target.value); }} />
-        <InputField id="azeitbis" label="Ende (optional)" type="time" value={zeitBis}
+        <InputField id="azeitbis" label="Ende (freiwillig)" type="time" value={zeitBis}
           onChange={(e) => { einteilungGetippt(); setZeitBis(e.target.value); }} />
       </div>
       {/*

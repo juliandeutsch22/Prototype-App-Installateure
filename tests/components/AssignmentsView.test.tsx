@@ -310,8 +310,8 @@ describe('Einsatzplanung — speichern', () => {
     zeige();
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
-    await userEvent.type(screen.getByLabelText('Beginn (optional)'), '07:30');
-    await userEvent.type(screen.getByLabelText('Ende (optional)'), '12:00');
+    await userEvent.type(screen.getByLabelText('Beginn (freiwillig)'), '07:30');
+    await userEvent.type(screen.getByLabelText('Ende (freiwillig)'), '12:00');
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
 
     await waitFor(() => expect(speichere).toHaveBeenCalled());
@@ -332,11 +332,11 @@ describe('Einsatzplanung — speichern', () => {
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
     expect(screen.queryByRole('button', { name: 'Uhrzeit entfernen' })).toBeNull();
-    await userEvent.type(screen.getByLabelText('Beginn (optional)'), '07:30');
-    await userEvent.type(screen.getByLabelText('Ende (optional)'), '12:00');
+    await userEvent.type(screen.getByLabelText('Beginn (freiwillig)'), '07:30');
+    await userEvent.type(screen.getByLabelText('Ende (freiwillig)'), '12:00');
     await userEvent.click(screen.getByRole('button', { name: 'Uhrzeit entfernen' }));
-    expect(screen.getByLabelText('Beginn (optional)')).toHaveValue('');
-    expect(screen.getByLabelText('Ende (optional)')).toHaveValue('');
+    expect(screen.getByLabelText('Beginn (freiwillig)')).toHaveValue('');
+    expect(screen.getByLabelText('Ende (freiwillig)')).toHaveValue('');
     expect(screen.queryByRole('button', { name: 'Uhrzeit entfernen' })).toBeNull();
     expect(speichere).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
@@ -348,12 +348,12 @@ describe('Einsatzplanung — speichern', () => {
     zeige();
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
     const satz = /Das Ende liegt nicht nach dem Beginn/;
-    await userEvent.type(screen.getByLabelText('Beginn (optional)'), '12:01');
-    await userEvent.type(screen.getByLabelText('Ende (optional)'), '12:00');
+    await userEvent.type(screen.getByLabelText('Beginn (freiwillig)'), '12:01');
+    await userEvent.type(screen.getByLabelText('Ende (freiwillig)'), '12:00');
     expect(screen.getByText(satz)).toBeInTheDocument();
     // Gegenprobe: in der richtigen Folge steht nichts da.
-    await userEvent.clear(screen.getByLabelText('Ende (optional)'));
-    await userEvent.type(screen.getByLabelText('Ende (optional)'), '16:00');
+    await userEvent.clear(screen.getByLabelText('Ende (freiwillig)'));
+    await userEvent.type(screen.getByLabelText('Ende (freiwillig)'), '16:00');
     expect(screen.queryByText(satz)).not.toBeInTheDocument();
   });
 
@@ -361,8 +361,8 @@ describe('Einsatzplanung — speichern', () => {
     zeige();
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
     await userEvent.click(screen.getByRole('checkbox', { name: /^Max Mustermann/ }));
-    await userEvent.type(screen.getByLabelText('Beginn (optional)'), '12:00');
-    await userEvent.type(screen.getByLabelText('Ende (optional)'), '07:30');
+    await userEvent.type(screen.getByLabelText('Beginn (freiwillig)'), '12:00');
+    await userEvent.type(screen.getByLabelText('Ende (freiwillig)'), '07:30');
     await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText(/Ende des Einsatzes liegt vor dem Beginn/)).toBeInTheDocument();
     expect(speichere).not.toHaveBeenCalled();
@@ -522,7 +522,7 @@ describe('Einsatzplanung — wenn etwas nicht lädt', () => {
     einsaetze = [{ id: 'a1', companyId: 'perl', date: HEUTE, projectNumber: '2026-042', userId: 'u1', userName: 'Max Mustermann' } as Assignment & { id: string }];
     zeige();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Die Baustellen konnte nicht geladen werden.',
+      'Die Baustellen konnten nicht geladen werden.',
     );
   });
 });
@@ -1006,11 +1006,11 @@ describe('Abwesenheiten nicht geladen (P-5)', () => {
     ];
     const nutzer = userEvent.setup();
     zeige();
-    expect(await screen.findByText(/Die Abwesenheiten konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(await screen.findByText(/Die Abwesenheiten konnten nicht geladen werden/)).toBeInTheDocument();
     const zeile = await screen.findByText(/Noch nicht eingeteilt/);
     expect(zeile.parentElement).toHaveTextContent('Abwesenheiten nicht geladen, wer frei hat, steht mit darin');
     await nutzer.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
-    await waitFor(() => expect(screen.queryByText(/Die Abwesenheiten konnte nicht geladen werden/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Die Abwesenheiten konnten nicht geladen werden/)).toBeNull());
     // Jetzt ist bekannt, dass Erna frei hat — sie steht nicht mehr in der Zeile.
     await waitFor(() => expect(screen.queryByText(/Noch nicht eingeteilt/)).toBeNull());
   });

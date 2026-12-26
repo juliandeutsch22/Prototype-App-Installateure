@@ -14,7 +14,7 @@ import { TeilFehler } from '@/components/States';
 
 describe('Teilfehler-Hinweis', () => {
   it('sagt, WAS fehlt — nicht nur, dass etwas fehlt', () => {
-    render(<TeilFehler was="die Baustellen" mehrzahl />);
+    render(<TeilFehler was="die Baustellen" />);
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Die Baustellen konnten nicht geladen werden.',
     );

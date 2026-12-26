@@ -61,7 +61,7 @@ test('Zeitfelder: anlegen, buchen, im Büro sehen und exportieren, ändern im Ve
   await page.getByLabel(/^Name/).fill('Kilometer');
   await page.getByLabel('Typ').selectOption('zahl');
   await page.getByLabel('Nachkommastellen').selectOption('1');
-  await page.getByLabel('Einheit (optional)').fill('km');
+  await page.getByLabel('Einheit (freiwillig)').fill('km');
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByText('„Kilometer“ gespeichert — Fassung 2')).toBeVisible({ timeout: 20_000 });
   // Vier Angaben, je Zeile ein Punkt (Punktregel, Paket 20).

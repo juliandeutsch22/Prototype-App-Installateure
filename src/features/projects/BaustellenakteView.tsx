@@ -255,7 +255,7 @@ export default function BaustellenakteView() {
       } catch {
         // Ohne Hinweis bliebe das Team einfach leer, und es sähe aus, als
         // hätte der Betrieb keine Monteure.
-        if (!weg) setNebenFehler('Belegschaft');
+        if (!weg) setNebenFehler('Die Belegschaft');
       } finally {
         if (!weg) setNamenDa(true);
       }
@@ -819,7 +819,7 @@ export default function BaustellenakteView() {
             {/* Am Handy zuletzt (D2-I10): Material und Rechnungen stehen dort nur, wenn es welche gibt. */}
             {amHandy && nachrichtenAn && <BaustelleNachrichten projektId={b.id} />}
             {!amHandy && scheineSichtbar && <Card title="Jüngste Handwerksscheine" action={<AktenVerweis bereich="dokumente">Alle Scheine</AktenVerweis>}>
-              {scheinStand.fehler ? <TeilFehler was="die Handwerksscheine" mehrzahl /> : scheinStand.scheine === null ? <SkeletonList rows={2} />
+              {scheinStand.fehler ? <TeilFehler was="die Handwerksscheine" /> : scheinStand.scheine === null ? <SkeletonList rows={2} />
                 : scheinStand.scheine.length === 0 ? <EmptyState>Zu dieser Baustelle gibt es noch keinen Handwerksschein.</EmptyState>
                 : <List><ScheinZeilen scheine={scheinStand.scheine.slice(0, 3)} verrechnet={user && canInvoice(user.role) ? scheinStand.verrechnet : new Set()} offen={offenerSchein} onOeffnen={setOffenerSchein} /></List>}
             </Card>}
