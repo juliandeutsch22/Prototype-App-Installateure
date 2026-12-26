@@ -18,9 +18,8 @@ import { TeilmengeFeld } from './Teilmenge';
 import AbholFrageFeld from './AbholFrageFeld';
 import { useAbholFrage } from './useAbholFrage';
 import { abholTeil, teilwahl } from './teilmengeWahl';
-import { listActiveProjects } from '@/lib/db/projects';
 import type { WithId } from '@/lib/db/core';
-import type { Material, MaterialOrder, Project } from '@/types';
+import type { Material, MaterialOrder } from '@/types';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import { Listenleiste, MehrAnzeigen } from '@/components/LotBausteine';
@@ -36,6 +35,7 @@ import Angaben, { Nummer } from '@/components/Angaben';
 import { InputField } from '@/components/Field';
 import BaustellenSelect from '@/components/BaustellenSelect';
 import { useBaustelleVorbelegung } from '@/features/projects/useBaustelleVorbelegung';
+import { useBaustellenNachNummer } from '@/features/projects/useBaustellenNachNummer';
 import { VORBELEG_TEXT, zuletztMerken, type VorbelegGrund } from '@/lib/baustelleVorbelegen';
 import InfoHint from '@/components/InfoHint';
 import { useToast } from '@/components/Toast';
@@ -50,7 +50,7 @@ import { menge as mengeAnzeige } from '@/lib/menge';
 import { abschlussText, herkunftFragen } from './abschlussText';
 import EinheitFeld from '@/components/EinheitFeld';
 import AnforderungFenster from './AnforderungFenster';
-import { zuletztAngefordert, ZULETZT_TAGE } from './zuletztAngefordert';
+import { useZuletztAngefordert, ZULETZT_TAGE } from './zuletztAngefordert';
 import { beschaffungStand, wienerTag } from './anforderungStand';
 import RetoureFenster, { type RetoureVorbelegt } from './RetoureFenster';
 import MeinFahrzeug from './MeinFahrzeug';
@@ -136,7 +136,6 @@ export default function OrderView() {
       .finally(() => { if (!weg && materials.length > 0) setFreiFertig(true); });
     return () => { weg = true; };
   }, [user, materials]);
-  const [projects, setProjects] = useState<Project[]>([]);
   const [myOrders, setMyOrders] = useState<WithId<MaterialOrder>[]>([]);
   /*
     Kamen die eigenen Anforderungen schon? Vorher stand bis dahin „Meine
@@ -210,11 +209,6 @@ export default function OrderView() {
 
   useEffect(() => {
     if (!user) return;
-    // Ohne Hinweis waere das Baustellenfeld leer, und der Monteur haelt seine
-    // Baustelle fuer nicht angelegt.
-    listActiveProjects(user.companyId)
-      .then(setProjects)
-      .catch(() => setNebenFehler('Die Baustellen'));
     // Siehe StockView: ein stumm gescheitertes Abo sieht aus wie „nichts da".
     const unsubO = subscribeOwnOrders(
       user.companyId,
@@ -233,11 +227,20 @@ export default function OrderView() {
     return unsubO;
   }, [user, neuLaden]);
 
-  const vorbelegung = useBaustelleVorbelegung({
-    aktiv: !baustelleBeruehrt,
-    // Nur, was die Auswahl auch anbietet: eine abgeschlossene Baustelle wird nicht vorbelegt.
-    waehlbar: (nr) => projects.some((p) => p.projectNumber === nr),
-  });
+  /*
+    DIE BAUSTELLEN, DIE HIER GENANNT WERDEN (L-6): die gewählte, die des Korbs
+    und die der Eilfrage — für den Kundennamen und ob eine Projektleitung
+    zugeteilt ist. Die Auswahl selbst holt ihre Liste (`BaustellenSelect`).
+  */
+  const genannt = useMemo(
+    () => [projectNumber, ...cart.map((l) => l.projectNumber), eilFrage?.projectNumber ?? ''],
+    [projectNumber, cart, eilFrage],
+  );
+  const { projects, fehler: baustellenFehler, dazu: baustelleDazu } = useBaustellenNachNummer(user?.companyId, genannt);
+  useEffect(() => { if (baustellenFehler) setNebenFehler('Die Baustellen'); }, [baustellenFehler]);
+
+  // Nur, was die Auswahl auch anbietet: eine abgeschlossene Baustelle wird nicht vorbelegt.
+  const vorbelegung = useBaustelleVorbelegung({ aktiv: !baustelleBeruehrt, nurLaufende: true });
   useEffect(() => {
     if (baustelleBeruehrt || !vorbelegung) return;
     setBaustelleBeruehrt(true);
@@ -301,11 +304,19 @@ export default function OrderView() {
    * erreicht? Wenn nicht, sagt die Oberflaeche das VOR dem Absenden — sonst
    * wartet der Monteur auf jemanden, der nie verstaendigt wurde.
    */
-  const leitungDa = useMemo(() => {
-    if (!projectNumber) return false;
-    const p = projects.find((x) => x.projectNumber === projectNumber);
-    return (p?.projectManagers ?? []).length > 0;
-  }, [projects, projectNumber]);
+  /** Hat die Baustelle eine Projektleitung? `null`, solange ihr Datensatz fehlt — das ist nicht „keine“. */
+  const leitungVon = (nummer: string): boolean | null => {
+    const p = projects.find((x) => x.projectNumber === nummer);
+    return p ? (p.projectManagers ?? []).length > 0 : null;
+  };
+  /** Wen „Eilig“ erreicht — dieselbe Auskunft wie beim Anlegen („Eilzustellung“): ohne Projektleitung niemanden. */
+  const eilFolge = (nummer = ''): string => {
+    const leitung = leitungVon(nummer);
+    if (leitung === null) return '. Ist der Baustelle eine Projektleitung zugeteilt, wird sie verständigt.';
+    return leitung
+      ? ', und die Projektleitung der Baustelle wird verständigt — sie kann es auf dem Weg mitnehmen.'
+      : '. Dieser Baustelle ist keine Projektleitung zugeteilt — eine Eilmeldung erreicht dort niemanden.';
+  };
 
 
   /*
@@ -313,7 +324,7 @@ export default function OrderView() {
     Baustelle, sonst der letzten vier Wochen. Die Artikel kommen aus dem
     Katalog — was nicht auf der geladenen Seite steht, wird nachgeholt.
   */
-  const zuletzt = useMemo(() => zuletztAngefordert(myOrders, projectNumber, Date.now()), [myOrders, projectNumber]);
+  const zuletzt = useZuletztAngefordert(projectNumber, meineGeladen ? myOrders : null);
   const [zuletztDazu, setZuletztDazu] = useState<Map<string, WithId<Material> | null>>(new Map());
   const zuletztFehlen = zuletzt.artikel
     .map((a) => a.materialId)
@@ -567,7 +578,7 @@ export default function OrderView() {
                 // Prüfung auf eine zuständige Projektleitung schlagen hier
                 // nach. Ohne ihn stünde bei einer abgeschlossenen
                 // Baustelle die nackte Nummer statt des Kundennamens.
-                if (p) setProjects((alt) => (alt.some((x) => x.projectNumber === p.projectNumber) ? alt : [...alt, p]));
+                if (p) baustelleDazu(p);
               }}
             />
             {vorbelegt && projectNumber && (
@@ -600,7 +611,7 @@ export default function OrderView() {
             </p>
           )}
         </div>
-        {projectNumber && urgent && !leitungDa && (
+        {projectNumber && urgent && leitungVon(projectNumber) === false && (
           <Hinweiszeile stufe="warn">
             <p>
               Dieser Baustelle ist keine Projektleitung zugeteilt — die Eilmeldung erreicht
@@ -1193,10 +1204,7 @@ export default function OrderView() {
         message={
           !eilFrage
             ? ''
-            : // Dieselbe Auskunft wie beim Anlegen („Eilzustellung“): ohne Projektleitung erreicht die Meldung niemanden.
-              (projects.find((p) => p.projectNumber === eilFrage.projectNumber)?.projectManagers ?? []).length > 0
-              ? `${eilFrage.materialName} für ${eilFrage.projectNumber}: das Lager zieht sie vor, und die Projektleitung der Baustelle wird verständigt — sie kann es auf dem Weg mitnehmen.`
-              : `${eilFrage.materialName} für ${eilFrage.projectNumber}: das Lager zieht sie vor. Dieser Baustelle ist keine Projektleitung zugeteilt — eine Eilmeldung erreicht dort niemanden.`
+            : `${eilFrage.materialName} für ${eilFrage.projectNumber}: das Lager zieht sie vor${eilFolge(eilFrage.projectNumber)}`
         }
         onCancel={() => setEilFrage(null)}
         onConfirm={async () => {

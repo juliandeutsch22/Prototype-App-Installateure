@@ -117,6 +117,25 @@ describe('Mahnungen einzeln festhalten', () => {
     expect(data).toEqual({ payment_status: 'Teilbezahlt', mahnstufe: 1 });
   });
 
+  it('viele Rechnungen in einer Abfrage: je Rechnung dasselbe wie einzeln, ohne Mahnung kein Eintrag', async () => {
+    const eine = await rechnung('RE-M-0101');
+    const andere = await rechnung('RE-M-0102');
+    const ohne = await rechnung('RE-M-0103');
+    clientEinreichen(buch.client);
+    const mahnen = (id: string, stufe: 1 | 2, am: string, bis: string) => rechnungen.mahnungFesthalten(id, {
+      datumAusdruecklich: true, stufe, gemahntAm: am, frist: bis, spesen: 0, inhalt: mahnInhalt(stufe, am, bis),
+    });
+    await mahnen(eine, 1, '2026-02-01', '2026-02-08');
+    await mahnen(andere, 1, '2026-02-03', '2026-02-10');
+    await mahnen(eine, 2, '2026-02-15', '2026-02-22');
+
+    const je = await rechnungen.listMahnungenZuRechnungen(BETRIEB, [andere, eine, ohne]);
+    expect([...je.keys()].sort()).toEqual([eine, andere].sort());
+    for (const id of [eine, andere]) expect(je.get(id)).toEqual(await rechnungen.listMahnungenZurRechnung(BETRIEB, id));
+    expect(je.get(eine)!.map((m) => m.stufe)).toEqual([1, 2]);
+    expect(await rechnungen.listMahnungenZuRechnungen(BETRIEB, [])).toEqual(new Map());
+  });
+
   it('Gegenprobe: ohne Kundenart weder Mahnstand noch Mahnung — ein Zug', async () => {
     // Eine Altrechnung: ausgestellt mit Kundenart, die dem Kunden seither fehlt.
     const id = await rechnung('RE-M-0003', kundeOhne);

@@ -73,7 +73,7 @@ src/lib/db/prefs.ts#savePrefs: (companyId: string, uid: string, prefs: NotifyPre
 src/lib/db/prefs.ts#subscribePrefs: (uid: string, cb: (p: UserPrefs | null) => void, onError?: (e: Error) => void) => () => void
 src/lib/db/projects.ts#createProject: (companyId: string, p: NewProject, kennung?: string) => Promise<string>
 src/lib/db/projects.ts#deleteProject: (id: string) => Promise<void>
-src/lib/db/projects.ts#listActiveProjects: (companyId: string, max?: number) => Promise<WithId<Project>[]>
+src/lib/db/projects.ts#listActiveProjects: (companyId: string, max?: number, fuer?: string) => Promise<WithId<Project>[]>
 src/lib/db/projects.ts#listProjectsByIds: (companyId: string, ids: string[]) => Promise<WithId<Project>[]>
 src/lib/db/projects.ts#listProjectsByNumbers: (companyId: string, numbers: string[]) => Promise<WithId<Project>[]>
 src/lib/db/projects.ts#listProjectsForEmployee: (companyId: string, uid: string) => Promise<WithId<Project>[]>
@@ -117,8 +117,9 @@ src/lib/db/vacations.ts#createVacation: (companyId: string, v: NewVacation, kenn
 src/lib/db/vacations.ts#deleteVacation: (id: string) => Promise<void>
 src/lib/db/vacations.ts#entscheiden: (daten: { vacationId: string; entscheidung: "Genehmigt" | "Abgelehnt" | "Storniert"; grund?: string; entscheiderName?: string; }) => Promise<UrlaubsEntscheidung>
 src/lib/db/vacations.ts#listApprovedVacationsInRange: (companyId: string, vonIso: string, bisIso: string, max?: number) => Promise<WithId<Vacation>[]>
-src/lib/db/vacations.ts#listOpenVacations: (companyId: string, max?: number) => Promise<WithId<Vacation>[]>
+src/lib/db/vacations.ts#listOpenVacations: (companyId: string) => Promise<WithId<Vacation>[]>
 src/lib/db/vacations.ts#listOwnVacations: (companyId: string, uid: string, max?: number) => Promise<WithId<Vacation>[]>
+src/lib/db/vacations.ts#listZaehlendeVacations: (companyId: string, uid: string, max?: number) => Promise<WithId<Vacation>[]>
 src/lib/db/wartungen.ts#createWartung: (companyId: string, w: NewWartung, kennung?: string) => Promise<string>
 src/lib/db/wartungen.ts#deleteWartung: (id: string) => Promise<void>
 src/lib/db/wartungen.ts#listAusfuehrungen: (companyId: string, wartungId: string) => Promise<WithId<WartungAusfuehrung>[]>

@@ -22,7 +22,7 @@ import { prozent } from '@/lib/menge';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
 import { grundAus } from '@/lib/fehlerGrund';
 import { praefixeVon } from '@/lib/praefixe';
-import { listMahnungenZurRechnung, listUnpaidInvoiceKoepfe } from '@/lib/db/invoices';
+import { listMahnungenZuRechnungen, listUnpaidInvoiceKoepfe } from '@/lib/db/invoices';
 import { listZahlungenImZeitraum } from '@/lib/db/zahlungen';
 import {
   kontoauszugFruehere, kontoauszugSchonVerbucht, kontoauszugVerbuchen, rechnungsKoepfeMitGuthaben, rechnungsKoepfeNachNummer,
@@ -162,10 +162,9 @@ export default function KontoauszugView() {
       const fehlen = fruehere.filter((z) => !alle.has(z.rechnungId)).map((z) => z.nummer);
       if (fehlen.length > 0) for (const r of await rechnungsKoepfeNachNummer(user.companyId, fehlen)) alle.set(r.id, r);
       // Was die letzte Mahnung an Spesen und Zinsen fordert — nur, wo gemahnt wurde.
-      await Promise.all([...alle.values()].filter((r) => (r.mahnstufe ?? 0) > 0).map(async (r) => {
-        const mahnungen = await listMahnungenZurRechnung(user.companyId, r.id);
-        alle.set(r.id, { ...r, mahnforderung: letzteMahnforderung(mahnungen, r) });
-      }));
+      const gemahnt = [...alle.values()].filter((r) => (r.mahnstufe ?? 0) > 0);
+      const mahnungen = await listMahnungenZuRechnungen(user.companyId, gemahnt.map((r) => r.id));
+      for (const r of gemahnt) alle.set(r.id, { ...r, mahnforderung: letzteMahnforderung(mahnungen.get(r.id) ?? [], r) });
       const rechnungen = [...alle.values()];
       const vorschlaege = abgleichen(
         bewegungen.map((buchung, i) => ({ buchung, kennung: kennungen[i] })),

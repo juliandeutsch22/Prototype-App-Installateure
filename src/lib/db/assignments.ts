@@ -111,6 +111,12 @@ export function baustellenOhneEinsatz(heute: string) {
   return pg.baustellenOhneEinsatz(heute);
 }
 
+export type { OhneEinsatzStand } from './pg/assignments';
+/** Dieselben für die Startseite: Zahl über alle und die ersten `je`. */
+export function baustellenOhneEinsatzStand(heute: string, je: number) {
+  return pg.baustellenOhneEinsatzStand(heute, je);
+}
+
 /** Nur Person, Tag und Baustelle — siehe `pg.listEinsatztageInRange`. */
 export function listEinsatztageInRange(companyId: string, from: string, to: string, max = 3000) {
   return pg.listEinsatztageInRange(companyId, from, to, max);

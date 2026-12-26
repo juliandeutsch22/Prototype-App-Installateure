@@ -206,6 +206,31 @@ export function verrechnungssatz(k: Satzklasse, rates: Pick<InvoiceRates, 'fach'
   return ausStufe(k, rates);
 }
 
+/** Spätere Kostensätze mit ihrem ersten Tag (G-15). */
+export interface KostenAenderung extends Omit<MitStufen, 'stufen'> {
+  ab: string;
+  stufen?: Stufensaetze;
+}
+
+/**
+ * DIE KOSTENSÄTZE, DIE AN EINEM TAG GELTEN (G-15). Ohne Änderung bis dahin
+ * die von Anfang an — so rechnet ein Betrieb mit einem einzigen Satz wie
+ * immer. Dieselbe Regel wie bei der Arbeitszeit (`arbeitszeitAm`).
+ */
+export function kostensaetzeAm<K extends MitStufen & { aenderungen?: readonly KostenAenderung[] }>(
+  kosten: K, tag: string,
+): K | KostenAenderung {
+  let gilt: K | KostenAenderung = kosten;
+  let seit = '';
+  for (const a of kosten.aenderungen ?? []) {
+    if (a.ab <= tag && a.ab > seit) {
+      gilt = a;
+      seit = a.ab;
+    }
+  }
+  return gilt;
+}
+
 /** Kostensatz (€/h) für den Betrieb — NICHT der Verrechnungssatz. */
 export function kostensatz(k: Satzklasse, kosten: MitStufen): number {
   return ausStufe(k, kosten);

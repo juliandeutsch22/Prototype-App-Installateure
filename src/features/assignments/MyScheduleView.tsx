@@ -11,7 +11,7 @@ import { listTermineImZeitraum } from '@/lib/db/termine';
 import { listUsers } from '@/lib/db/users';
 import TerminListe from '@/features/termine/TerminListe';
 import { betrifftMich } from '@/features/termine/terminText';
-import { meineAbwesenheit, listOwnVacations, type Abwesenheit } from '@/lib/db/vacations';
+import { meineAbwesenheit, listZaehlendeVacations, type Abwesenheit } from '@/lib/db/vacations';
 import { useModul } from '@/lib/useModule';
 import { liegenschaftZeile } from '@/features/liegenschaften/liegenschaftText';
 import { listEinsatzMaterialForDate } from '@/lib/db/einsatzMaterial';
@@ -262,7 +262,8 @@ export default function MyScheduleView() {
       })
       .catch(() => setNebenFehler('Die kommenden Einsätze'))
       .finally(() => setNaechsteGeladen(true));
-    listOwnVacations(user.companyId, user.uid)
+    // Nur, was hier zählt: abgelehnte und zurückgezogene Anträge zeigt diese Seite nicht.
+    listZaehlendeVacations(user.companyId, user.uid, 50)
       .then((u) => { setUrlaube(u); merken({ urlaube: u }); })
       .catch(() => setUrlaube([]))
       .finally(() => setUrlaubeGeladen(true));

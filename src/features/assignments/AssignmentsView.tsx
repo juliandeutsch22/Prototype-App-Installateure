@@ -3,7 +3,6 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import Adressfilter from '@/components/Adressfilter';
 import { useAuth } from '@/app/AuthContext';
 import { darfTermineSchreiben, einplanbar } from '@/lib/permissions';
-import { listActiveProjects } from '@/lib/db/projects';
 import { listUsers } from '@/lib/db/users';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { listAbwesendInRange, type Abwesenheit } from '@/lib/db/vacations';
@@ -15,13 +14,13 @@ import { entferntText, RuestlisteFrage } from '@/lib/db/ruestlisteFrage';
 import RuestlisteWahl from './RuestlisteWahl';
 import { ABGESCHLOSSEN_KURZ, istAbgeschlossen, entferntBericht, folgeBericht, folgetageGueltig, naechsterWerktag, tagDanach, type FolgetageStand } from './folgetage';
 import { grundAus } from '@/lib/fehlerGrund';
-import { useFehlendeBaustellen, useLaufendeUebernehmen } from './fehlendeBaustellen';
+import { useBaustellenNachNummer } from '@/features/projects/useBaustellenNachNummer';
 import { usePlanRunde } from './planRunde';
 import TermineKarte from '@/features/termine/TermineKarte';
 import { terminKopf } from '@/features/termine/terminText';
 import { todayStr } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
-import type { Project, AppUser, Assignment, Betriebsurlaub, Termin } from '@/types';
+import type { AppUser, Assignment, Betriebsurlaub, Termin } from '@/types';
 import Button from '@/components/Button';
 import Card from '@/components/Card';
 import { Marke } from '@/components/Badge';
@@ -95,7 +94,6 @@ export default function AssignmentsView() {
       setKopiert(null);
     }
   }
-  const [projects, setProjects] = useState<Project[]>([]);
   /*
     DIE BELEGSCHAFT, gemerkt für den zweiten Besuch (Stufe 3) — derselbe
     Schlüssel wie Baustellenliste und -akte. Bis sie da ist, steht in der
@@ -208,8 +206,6 @@ export default function AssignmentsView() {
     Nachsehen, bleibt der Stand stehen und es kommt kein Hinweis.
   */
   const { runde, nachsehen } = usePlanRunde();
-  const [projekteDa, setProjekteDa] = useState(false);
-  const laufendeUebernehmen = useLaufendeUebernehmen();
   const gut = useRef(new Map<string, string>());
 
   /**
@@ -222,14 +218,6 @@ export default function AssignmentsView() {
    */
   useEffect(() => {
     if (!user) return;
-    listActiveProjects(user.companyId)
-      .then((aktiv) => {
-        setProjects(laufendeUebernehmen(aktiv));
-        gut.current.set('Die Baustellen', 'da');
-        setNebenFehler((f) => (f === 'Die Baustellen' ? null : f));
-      })
-      .catch(() => { if (!gut.current.has('Die Baustellen')) setNebenFehler('Die Baustellen'); })
-      .finally(() => setProjekteDa(true));
     listUsers(user.companyId)
       .then((u) => {
         setUsers(u);
@@ -239,7 +227,7 @@ export default function AssignmentsView() {
       })
       .catch(() => { if (!gut.current.has('Die Belegschaft')) setNebenFehler('Die Belegschaft'); })
       .finally(() => setBelegschaftDa(true));
-  }, [user, belegschaftMerken, runde, laufendeUebernehmen]);
+  }, [user, belegschaftMerken, runde]);
 
   /**
    * Wer im angezeigten Monat fehlt — genehmigter Urlaub und Zeitausgleich,
@@ -341,8 +329,7 @@ export default function AssignmentsView() {
     [wochenEinsaetze, date],
   );
   const einsatzNummern = useMemo(() => wochenEinsaetze.map((a) => a.projectNumber), [wochenEinsaetze]);
-  useFehlendeBaustellen(user?.companyId, projekteDa, einsatzNummern, projects, (gefunden) =>
-    setProjects((alt) => [...alt, ...gefunden.filter((p) => !alt.some((x) => x.projectNumber === p.projectNumber))]));
+  const { projects, fehler: baustellenFehler, dazu: projektDazu } = useBaustellenNachNummer(user?.companyId, einsatzNummern, runde);
 
   /**
    * Belegte Tage des Monats: gezählt wird die Zahl der BAUSTELLEN, nicht der
@@ -423,8 +410,7 @@ export default function AssignmentsView() {
     // Ohne die Einsätze des Tages stünde die Auswahl leer da, als wäre niemand eingeteilt.
     staffGeladen: belegschaftDa && einsaetzeDa,
     projects,
-    onProjekt: (p: WithId<Project>) =>
-      setProjects((alt) => (alt.some((x) => x.projectNumber === p.projectNumber) ? alt : [...alt, p])),
+    onProjekt: projektDazu,
     tagesEinsaetze: dayAssignments,
     urlaube,
     betriebsurlaube,
@@ -471,7 +457,7 @@ export default function AssignmentsView() {
       </div>
 
       {abwesenheitFehler && <TeilFehler was={abwesenheitFehler} onRetry={() => setAbwesendVersuch((n) => n + 1)} />}
-      {nebenFehler && <TeilFehler was={nebenFehler} />}
+      {(nebenFehler || baustellenFehler) && <TeilFehler was={nebenFehler ?? 'Die Baustellen'} />}
       {error && <ErrorState message={error} />}
 
       {/*

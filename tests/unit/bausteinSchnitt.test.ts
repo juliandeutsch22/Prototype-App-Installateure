@@ -102,6 +102,8 @@ describe('Der Schnitt in Bausteine', () => {
     const gruppen = {
       belegregeln: ['features/invoices/reverseCharge.ts', 'features/invoices/skonto.ts', 'features/invoices/stornoBelegTag.ts', 'features/invoices/zahlstand.ts'],
       neuformular: ['components/NeuFormular.tsx', 'lib/formularEntwurf.ts'],
+      // Paket 29: einzeln drei Dateien von 190 bis 940 Byte, 259 statt 257 Bausteine.
+      listenteile: ['components/Adressfilter.tsx', 'lib/useAdressSuche.ts', 'features/projects/useBaustellenNachNummer.ts'],
     };
     for (const [name, dateien] of Object.entries(gruppen)) {
       for (const d of dateien) {

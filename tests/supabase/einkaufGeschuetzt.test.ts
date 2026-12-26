@@ -172,6 +172,40 @@ describe('Wer liest', () => {
     }
   });
 
+  /*
+    KOSTENSÄTZE „GÜLTIG AB“ (G-15) — `20270301030000_kostensaetze_gueltig_ab.sql`.
+    Gegenprobe: vor der Migration gibt es die Spalte nicht, und der Schlüssel
+    fiel still weg.
+  */
+  it('spätere Kostensätze gehen durch denselben Einlass; fehlt der Schlüssel, bleiben sie stehen', async () => {
+    const lies = async () => (await chef.client.from('betrieb_kostensaetze').select('fach, helper, stufen, aenderungen').eq('company_id', BETRIEB).single()).data;
+    const vorher = await lies() as { fach: number; helper: number; stufen: unknown };
+    const schreibe = (cost_rates: unknown) => chef.client.from('companies').update({ cost_rates }).eq('id', BETRIEB);
+    const basis = { fach: vorher.fach, helper: vorher.helper, stufen: vorher.stufen ?? {} };
+    const spaeter = [{ ab: '2027-01-01', fach: 47.5, helper: 36, stufen: { lj1: 18 } }];
+    try {
+      expect((await schreibe({ ...basis, aenderungen: spaeter })).error).toBeNull();
+      expect(await lies()).toMatchObject({ fach: vorher.fach, helper: vorher.helper, aenderungen: spaeter });
+      // Eine ältere Fassung der App kennt den Schlüssel nicht und darf nichts löschen.
+      expect((await schreibe({ fach: 41, helper: vorher.helper })).error).toBeNull();
+      expect(await lies()).toMatchObject({ fach: 41, aenderungen: spaeter });
+      // Am Betrieb selbst steht nach wie vor nichts, was andere läsen.
+      expect((await admin.from('companies').select('cost_rates').eq('id', BETRIEB).single()).data).toEqual({ cost_rates: null });
+      // Unsinniges wird abgewiesen: derselbe Tag zweimal, kein Datum, negativer Satz.
+      for (const falsch of [[...spaeter, ...spaeter], [{ ab: 'bald', fach: 1, helper: 1 }], [{ ab: '2027-02-30', fach: 1, helper: 1 }], [{ ab: '2027-01-01', fach: -1, helper: 1 }], {}]) {
+        expect((await schreibe({ ...basis, aenderungen: falsch })).error).not.toBeNull();
+      }
+      expect(await lies()).toMatchObject({ fach: 41, aenderungen: spaeter });
+      // Und weiter nur für die Spitze.
+      for (const k of [monteur, verwaltung, leitung]) {
+        expect((await k.client.from('betrieb_kostensaetze').select('aenderungen')).data ?? []).toEqual([]);
+      }
+    } finally {
+      await schreibe({ ...basis, aenderungen: [] });
+    }
+    expect(await lies()).toMatchObject({ fach: vorher.fach, helper: vorher.helper, aenderungen: [] });
+  });
+
   it('den Grosshändler als Vorschlag für die Einkaufsliste bekommt die Verwaltung trotzdem — ohne Preis', async () => {
     for (const k of [verwaltung, leitung, chef]) {
       const { data, error } = await k.client.rpc('lieferant_vorschlag', { p_material: artikel });

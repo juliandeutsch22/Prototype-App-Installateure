@@ -507,6 +507,23 @@ export async function listInvoicesForProject(
   return zusammensetzen(koepfe, companyId);
 }
 
+/**
+ * Dieselben Rechnungen EINER BAUSTELLE, nur die Köpfe — für ihre Akte (L-3,
+ * 25.12.2026). Vorschau, Weg und „bereit zum Abschluss“ lesen Art, Beträge
+ * und Stand; die Positionen holt das Fenster beim Öffnen. ALLE Köpfe, ohne
+ * Grenze: `abschlussReif` urteilt über jede Rechnung der Baustelle.
+ */
+export async function listInvoiceKoepfeForProject(
+  companyId: string,
+  projectNumber: string,
+): Promise<WithId<RechnungsKopf>[]> {
+  const formen = formenAller([projectNumber]);
+  if (formen.length === 0) return [];
+  return (await abfragen<KopfZeile>(RECHNUNGEN, companyId, {
+    wo: [{ art: 'in', feld: 'projectNumber', werte: formen }],
+    spalten: KOPF_SPALTEN,
+  })).map(kopfAlsRechnung);
+}
 
 /**
  * Alle Schreibweisen mehrerer Baustellennummern (mit und ohne „PR-“ aus
@@ -702,7 +719,10 @@ export async function rechnungenNachNummer(
 const KENNUNG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Die Rechnungen EINES KUNDEN — für die Kundenakte.
+ * Die Rechnungen EINES KUNDEN, nur die Köpfe — für die Kundenakte (L-3,
+ * 25.12.2026). Bis dahin kam jede Rechnung ganz, mit Positionen, Abdeckung
+ * und Leistungsnachweis, um Nummer, Betrag und Stand zu zeigen; die ganze
+ * holt das Fenster beim Öffnen (`listInvoicesByIds`).
  *
  * NICHT NUR ÜBER DIE KUNDENKENNUNG: die App schreibt auf eine Rechnung den
  * Namen, nicht die Kennung — ihr Kunde ergibt sich aus der Baustelle. Gesucht
@@ -711,10 +731,10 @@ const KENNUNG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * seinen alten Rechnungen den alten Namen, und zwei Kunden gleichen Namens
  * sähen die Rechnungen des anderen.
  */
-export async function listInvoicesForCustomer(
+export async function listInvoiceKoepfeForCustomer(
   companyId: string,
   customerId: string,
-): Promise<WithId<Invoice>[]> {
+): Promise<WithId<RechnungsKopf>[]> {
   /*
     IN DER DATENBANK, NICHT ÜBER EINE LISTE IN DER ADRESSE (A10). Vorher
     standen die Kennungen aller Baustellen des Kunden in einer
@@ -724,9 +744,10 @@ export async function listInvoicesForCustomer(
     Zeilenschutz wie bisher.
   */
   if (!KENNUNG.test(customerId)) return [];
-  const { data, error } = await derClient().rpc('rechnungen_des_kunden', { p_kunde: customerId, p_grenze: RECHNUNGEN_JE_KUNDE });
+  const { data, error } = await derClient().rpc('rechnungen_des_kunden', { p_kunde: customerId, p_grenze: RECHNUNGEN_JE_KUNDE })
+    .select(KOPF_SPALTEN);
   if (error) throw new Error(error.message);
-  const zeilen = (data ?? []) as Record<string, unknown>[];
+  const zeilen = (data ?? []) as unknown as Record<string, unknown>[];
   /*
     AN DER GRENZE KOMMEN ALLE OFFENEN DAZU (D2-C4): sonst fehlte eine
     unbezahlte Rechnung aus dem Vorjahr still in „Offen“ und in der Summe.
@@ -734,12 +755,21 @@ export async function listInvoicesForCustomer(
   */
   if (zeilen.length >= RECHNUNGEN_JE_KUNDE) {
     const da = new Set(zeilen.map((z) => z.id));
-    zeilen.push(...(await rpcAlle<Record<string, unknown>>('rechnungen_des_kunden_offen', { p_kunde: customerId })).filter((z) => !da.has(z.id)));
+    zeilen.push(...(await rpcAlle<Record<string, unknown>>('rechnungen_des_kunden_offen', { p_kunde: customerId }, undefined, KOPF_SPALTEN)).filter((z) => !da.has(z.id)));
   }
-  const koepfe = zeilen
+  return zeilen
     .filter((z) => z.company_id === companyId)
-    .map((z) => zeileAlsObjekt<KopfZeile>(RECHNUNGEN, z));
-  return zusammensetzen(koepfe, companyId);
+    .map((z) => kopfAlsRechnung(zeileAlsObjekt<KopfZeile>(RECHNUNGEN, z)));
+}
+
+/**
+ * Wie viele Rechnungen der Kunde insgesamt hat — nur an der Grenze gefragt.
+ * Aus der Liste geht es nicht: ihr `limit` deckelt auch eine Zählung.
+ */
+export async function zaehleRechnungenDesKunden(customerId: string): Promise<number> {
+  const { data, error } = await derClient().rpc('rechnungen_des_kunden_zahl', { p_kunde: customerId });
+  if (error) throw new Error(error.message);
+  return Number(data);
 }
 
 export type NewInvoice = Omit<Invoice, 'id' | 'companyId' | 'createdAt'>;
@@ -1275,9 +1305,24 @@ export function listMahnungenInRange(companyId: string, von: string, bis: string
 
 /** ALLE Mahnungen einer Rechnung, älteste zuerst, auch zurückgenommene — gerechnet wird nur mit `gueltigeMahnungen`. */
 export async function listMahnungenZurRechnung(companyId: string, invoiceId: string) {
+  return (await listMahnungenZuRechnungen(companyId, [invoiceId])).get(invoiceId) ?? [];
+}
+
+/**
+ * Dasselbe für viele Rechnungen in EINER Abfrage, je Rechnung geordnet: der
+ * Kontoauszug braucht es für jede gemahnte offene, und eine Abfrage je
+ * Rechnung waren im Messbestand 66 auf einmal (Verdacht G-3, Paket 29).
+ */
+export async function listMahnungenZuRechnungen(companyId: string, invoiceIds: string[]) {
+  const je = new Map<string, WithId<Mahnung>[]>();
+  if (invoiceIds.length === 0) return je;
   const alle = await abfragen<Mahnung>(MAHNUNGEN, companyId, {
-    wo: [{ art: 'gleich', feld: 'invoiceId', wert: invoiceId }],
+    wo: [{ art: 'in', feld: 'invoiceId', werte: invoiceIds }],
     sortiere: { feld: 'datum' },
   });
-  return alle.sort((x, y) => x.datum.localeCompare(y.datum) || (x.angelegtAm ?? 0) - (y.angelegtAm ?? 0));
+  for (const m of alle.sort((x, y) => x.datum.localeCompare(y.datum) || (x.angelegtAm ?? 0) - (y.angelegtAm ?? 0))) {
+    const liste = je.get(m.invoiceId);
+    if (liste) liste.push(m); else je.set(m.invoiceId, [m]);
+  }
+  return je;
 }

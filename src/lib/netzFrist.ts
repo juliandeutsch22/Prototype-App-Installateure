@@ -108,10 +108,14 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'baustelle_materialstand',
   'baustelle_ruecktrittsfrist',
   'baustelle_verwendung',
+  // Paket 29: das Auswahlfeld (zugeteilte und zuletzt gebuchte zuerst).
+  'baustellen_auswahl',
   'baustellen_budget_lage',
   'baustellen_einsatzlage',
   'baustellen_liste',
   'baustellen_ohne_einsatz',
+  // Paket 29: „Noch einzuplanen“ der Woche.
+  'baustellen_ohne_einsatz_zeitraum',
   'baustellen_stunden',
   'befehl_stand',
   // M-9 (Paket 25): die Bestellungen beim Großhändler.
@@ -176,6 +180,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'preisverlauf',
   'rechnungen_des_kunden',
   'rechnungen_des_kunden_offen',
+  'rechnungen_des_kunden_zahl',
   'rechtstexte_aktuell',
   'retoure_rahmen',
   // G-10 (Paket 24): Rückgaben auf schon verrechnete Ware.
@@ -194,6 +199,9 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'scheine_unverrechnet_stand',
   'scheine_verrechnet',
   'schlussrechnungen_ohne_abzug',
+  // Paket 29: Zahlen der Startseite über alle Baustellen; eigene letzte Artikel.
+  'startseite_baustellen',
+  'startseite_budget',
   'suche_auftragseingaenge',
   'suche_customers',
   'suche_invoices',
@@ -218,6 +226,7 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   'zeitkonto_monate',
   'zeitkonto_monatsende',
   'zeitkonto_salden',
+  'zuletzt_angefordert',
   'zwei_faktor_ohne_faktor',
   'zweiter_faktor_von',
 ]);

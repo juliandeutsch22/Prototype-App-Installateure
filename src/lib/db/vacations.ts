@@ -31,6 +31,11 @@ export function listOwnVacations(
   return pg.listOwnVacations(companyId, uid, max);
 }
 
+/** Alle genehmigten und offenen Anträge einer Person — woraus Resturlaub und Überschneidung entstehen, siehe `pg.listZaehlendeVacations`. */
+export function listZaehlendeVacations(companyId: string, uid: string, max?: number): Promise<WithId<Vacation>[]> {
+  return pg.listZaehlendeVacations(companyId, uid, max);
+}
+
 /** Mit den gebuchten Tagen je Abschnitt, wo ein Urlaub über den Jahreswechsel reicht — siehe `pg.mitGebuchtenTeilen`. */
 export function mitGebuchtenTeilen(
   urlaube: WithId<Vacation>[], uid: string, regel: UebertragRegel,
@@ -42,10 +47,8 @@ export function getVacation(companyId: string, id: string): Promise<WithId<Vacat
   return pg.getVacation(companyId, id);
 }
 
-export function listOpenVacations(
-  companyId: string, max = 100,
-): Promise<WithId<Vacation>[]> {
-  return pg.listOpenVacations(companyId, max);
+export function listOpenVacations(companyId: string): Promise<WithId<Vacation>[]> {
+  return pg.listOpenVacations(companyId);
 }
 
 export function listApprovedVacationsInRange(

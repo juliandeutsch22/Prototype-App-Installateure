@@ -204,3 +204,10 @@ export function anforderungenLaufend(f: Parameters<typeof pg.anforderungenLaufen
 export function anforderungenBeobachten(companyId: string, beiAenderung: () => void): () => void {
   return pg.anforderungenBeobachten(companyId, beiAenderung);
 }
+
+export type { ZuletztAngefordert, ZuletztArtikel } from './pg/materialOrders';
+
+/** Zuletzt selbst angeforderte Artikel (Grenze 44) — siehe `pg.zuletztAngefordert`. */
+export function zuletztAngefordert(projectNumber: string, tage: number, anzahl: number): Promise<pg.ZuletztAngefordert> {
+  return pg.zuletztAngefordert(projectNumber, tage, anzahl);
+}

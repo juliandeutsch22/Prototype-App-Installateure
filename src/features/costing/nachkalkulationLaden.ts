@@ -51,7 +51,8 @@ function jeNummer<T>(zeilen: readonly T[], nummer: (z: T) => string | undefined)
  * jeder unterschriebene Schein.
  *
  * Die OBERGRENZE (höchstens 25 Baustellen je Aufruf) setzt die Ansicht; sie
- * hält auch die Wertelisten der Abfragen klein.
+ * hält auch die Wertelisten der Abfragen klein. Weitere rechnet sie in
+ * eigenen Aufrufen dazu.
  */
 export async function rechneBaustellen(
   companyId: string,
@@ -150,6 +151,8 @@ export async function rechneBaustellen(
         projektId: p.id,
       };
     })
-    // Die schlechtesten oben: eine Auswertung ist eine Arbeitsliste.
-    .sort((a, b) => (a.margeProzent ?? 999) - (b.margeProzent ?? 999));
+    .sort(schlechtesteZuerst);
 }
+
+/** Die schlechtesten oben: eine Auswertung ist eine Arbeitsliste. */
+export const schlechtesteZuerst = (a: Nachkalkulation, b: Nachkalkulation) => (a.margeProzent ?? 999) - (b.margeProzent ?? 999);

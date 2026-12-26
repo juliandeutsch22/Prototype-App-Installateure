@@ -46,6 +46,8 @@ const AUSNAHMEN: Record<string, string> = {
     zwanzig Zeilen (stillgelegte bleiben, werden aber nicht mehr). Eine
     Grenze schnitte still einen Ort aus jeder Wahl.
   */
+  // Z-8 (Paket 29): eine Arbeitsliste muss vollständig sein; jeder Antrag wird entschieden und fällt heraus.
+  listOpenVacations: 'Offene Urlaubsanträge — jeder wird genehmigt oder abgelehnt, die Menge leert sich',
   listLagerorte: 'Orte des Betriebs — wachsen mit Lagern und Fahrzeugen, nicht mit der Zeit',
   listFahrzeuge: 'Fuhrpark — wächst mit den Fahrzeugen, nicht mit der Zeit',
   /*
@@ -67,6 +69,7 @@ const AUSNAHMEN: Record<string, string> = {
     schnitte still ab: der zwanzigste Plan einer Baustelle fehlte, ohne dass
     es jemand merkt. Die Abfrage blättert stattdessen vollständig.
   */
+  listMahnungenZuRechnungen: 'Begrenzt durch die genannten Rechnungen — wenige Mahnungen je Rechnung, eine fehlende rechnete zu wenig Mahnkosten',
   listDokumente: 'Begrenzt durch die Baustellen auf dem Schirm — eine Handvoll je Baustelle',
   /*
     DIE ARTIKEL IM REGAL, NICHT DER KATALOG (Analyse 09.10.2026). Die

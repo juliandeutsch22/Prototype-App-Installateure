@@ -9,7 +9,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import { admin, ANON, API, betriebAnlegen, konto, type Konto } from './helfer';
 import { clientEinreichen } from '@/lib/db/pg/kern';
-import { listInvoicesForCustomer, sucheRechnungen } from '@/lib/db/pg/invoices';
+import {
+  listInvoiceKoepfeForCustomer, listInvoiceKoepfeForProject, listInvoicesForProject, sucheRechnungen, zaehleRechnungenDesKunden,
+} from '@/lib/db/pg/invoices';
 import { imArbeitsstand, offeneSumme } from '@/features/invoices/zahlstand';
 
 const BETRIEB = 'rechnungen-suche';
@@ -76,7 +78,7 @@ describe('Rechnungen suchen', () => {
 
 describe('Die Rechnungen eines Kunden', () => {
   it('über seine Baustellen — auch unter einem alten Namen', async () => {
-    const r = await listInvoicesForCustomer(BETRIEB, huber);
+    const r = await listInvoiceKoepfeForCustomer(BETRIEB, huber);
     expect(r.map((x) => x.invoiceNumber).sort()).toEqual(['RE-2025-1001', 'RE-2025-1002']);
   });
 
@@ -84,7 +86,7 @@ describe('Die Rechnungen eines Kunden', () => {
     await rechnung(BETRIEB, 'RE-2025-1004', {
       project_number: '2025-008', customer_name: 'Familie Huber', customer_id: huber,
     });
-    const r = await listInvoicesForCustomer(BETRIEB, huber);
+    const r = await listInvoiceKoepfeForCustomer(BETRIEB, huber);
     expect(r.map((x) => x.invoiceNumber)).toContain('RE-2025-1004');
     expect(r.map((x) => x.invoiceNumber)).not.toContain('RE-2025-1003');
   });
@@ -96,10 +98,43 @@ describe('Die Rechnungen eines Kunden', () => {
     selbst; geschützt bleibt, dass nichts Fremdes dazukommt.
   */
   it('mit einer ungültigen Kennung findet sie nichts Falsches — und keine Rechnung eines anderen Kunden', async () => {
-    expect(await listInvoicesForCustomer(BETRIEB, 'kein-uuid,or(1.eq.1)')).toEqual([]);
-    expect((await listInvoicesForCustomer(BETRIEB, huber)).map((x) => x.invoiceNumber)).not.toContain('RE-2025-1003');
+    expect(await listInvoiceKoepfeForCustomer(BETRIEB, 'kein-uuid,or(1.eq.1)')).toEqual([]);
+    expect((await listInvoiceKoepfeForCustomer(BETRIEB, huber)).map((x) => x.invoiceNumber)).not.toContain('RE-2025-1003');
     const maier = (await admin.from('invoices').select('project_id').eq('company_id', BETRIEB).eq('invoice_number', 'RE-2025-1003').single()).data;
     expect(maier).toEqual({ project_id: baustelleMaier });
+  });
+
+  /*
+    L-3: der Kopf sagt in jedem Feld dasselbe wie die ganze Rechnung — nur
+    Positionen, Abdeckung und Leistungsnachweis fehlen. Sonst zeigte die Akte
+    einen anderen Stand oder Rabatt als bisher.
+  */
+  it('die Köpfe der Akten gleichen der ganzen Rechnung bis auf den Beleg — Baustelle und Kunde', async () => {
+    const nr = 'RE-2025-1010';
+    await rechnung(BETRIEB, nr, {
+      project_number: 'PR-2025-007', customer_name: 'Familie Huber', customer_id: huber, due_date: '2025-03-24',
+      discount_mode: 'percent', discount_value: 5, discount_label: 'Treue', discount_amount: 5,
+      leistungsnachweis: [{ datum: '2025-03-01', minuten: 60 }],
+    });
+    const { data } = await admin.from('invoices').select('id').eq('company_id', BETRIEB).eq('invoice_number', nr).single();
+    const { error } = await admin.from('invoice_lines').insert({
+      company_id: BETRIEB, invoice_id: data!.id, position: 0, label: 'Therme', qty: 1, unit: 'Stk', unit_price: 100, netto: 100,
+    });
+    expect(error).toBeNull();
+    const [ganz, baustelle, kunde] = await Promise.all([
+      listInvoicesForProject(BETRIEB, '2025-007'), listInvoiceKoepfeForProject(BETRIEB, '2025-007'), listInvoiceKoepfeForCustomer(BETRIEB, huber),
+    ]);
+    const nachId = <T extends { id: string }>(l: T[]) => [...l].sort((a, b) => a.id.localeCompare(b.id));
+    const voll = ganz.find((x) => x.invoiceNumber === nr)!;
+    expect(voll.positions).toHaveLength(1);
+    expect(voll.leistungsnachweis).toBeTruthy();
+    expect(voll.discount).toEqual({ mode: 'percent', value: 5, label: 'Treue' });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- genau diese Teile fehlen am Kopf
+    const erwartet = nachId(ganz.map(({ positions, leistungsnachweis, ...kopf }) => kopf));
+    expect(erwartet.length).toBeGreaterThanOrEqual(3);
+    expect(nachId(baustelle)).toEqual(erwartet);
+    // Beim Kunden kommen Rechnungen anderer Baustellen dazu; die dieser hier sind dieselben.
+    expect(nachId(kunde.filter((x) => erwartet.some((e) => e.id === x.id)))).toEqual(erwartet);
   });
 
   /*
@@ -116,7 +151,7 @@ describe('Die Rechnungen eines Kunden', () => {
     const { error } = await admin.from('projects').insert(zeilen);
     expect(error).toBeNull();
     await rechnung(BETRIEB, 'RE-2025-2229', { project_number: 'HV-0229', customer_name: 'Hausverwaltung Viele' });
-    const r = await listInvoicesForCustomer(BETRIEB, viele);
+    const r = await listInvoiceKoepfeForCustomer(BETRIEB, viele);
     expect(r.map((x) => x.invoiceNumber)).toEqual(['RE-2025-2229']);
     // Die Baustelle der Huber-Rechnungen gehört nicht dazu.
     expect(r.every((x) => x.projectNumber !== '2025-007')).toBe(true);
@@ -149,7 +184,7 @@ describe('Die Rechnungen eines Kunden', () => {
     await alt('RE-2019-4', { payment_status: 'Bezahlt', bezahlt_betrag: 120 });
     await alt('RE-2019-5', { payment_status: 'Storniert' });
 
-    const r = await listInvoicesForCustomer(BETRIEB, gross);
+    const r = await listInvoiceKoepfeForCustomer(BETRIEB, gross);
     const alte = r.filter((x) => x.invoiceDate.startsWith('2019'));
     expect(alte.map((x) => x.invoiceNumber).sort()).toEqual(['RE-2019-1', 'RE-2019-2', 'RE-2019-3']);
     expect(alte.every(imArbeitsstand)).toBe(true);
@@ -157,6 +192,15 @@ describe('Die Rechnungen eines Kunden', () => {
     expect(offeneSumme(alte)).toBe(220);
     // Nichts doppelt.
     expect(new Set(r.map((x) => x.id)).size).toBe(r.length);
+    /*
+      L-3: die Zahl zählt alle, auch die beiden erledigten von 2019, die die
+      Liste nicht trägt. GEGENPROBE: `count` über `rechnungen_des_kunden`
+      nennt 500, das `limit` der Funktion deckelt auch die Zählung.
+    */
+    expect(r).toHaveLength(503);
+    expect(await zaehleRechnungenDesKunden(gross)).toBe(510);
+    const gedeckelt = await admin.rpc('rechnungen_des_kunden', { p_kunde: gross, p_grenze: 500 }, { count: 'exact', head: true });
+    expect(gedeckelt.count).toBe(500);
   });
 
   it('wer keine Rechnungen lesen darf, bekommt auch über die neue Funktion keine; ohne Anmeldung geht sie nicht', async () => {
@@ -164,7 +208,10 @@ describe('Die Rechnungen eines Kunden', () => {
     const m = await monteur.client.rpc('rechnungen_des_kunden_offen', { p_kunde: huber });
     expect(m.error).toBeNull();
     expect(m.data).toEqual([]);
+    expect((await monteur.client.rpc('rechnungen_des_kunden_zahl', { p_kunde: huber })).data).toBe(0);
     const fremd = await konto(FREMD, 'Buchhaltung', 'rsfremd');
+    expect((await fremd.client.rpc('rechnungen_des_kunden_zahl', { p_kunde: huber })).data).toBe(0);
+    expect((await createClient(API, ANON, { auth: { persistSession: false } }).rpc('rechnungen_des_kunden_zahl', { p_kunde: huber })).error).not.toBeNull();
     expect((await fremd.client.rpc('rechnungen_des_kunden_offen', { p_kunde: huber })).data).toEqual([]);
     expect((await createClient(API, ANON, { auth: { persistSession: false } }).rpc('rechnungen_des_kunden_offen', { p_kunde: huber })).error).not.toBeNull();
   });

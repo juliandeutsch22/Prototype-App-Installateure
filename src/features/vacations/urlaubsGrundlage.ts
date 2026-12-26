@@ -1,6 +1,6 @@
 import type { AppUser, UrlaubHinweis, UrlaubsanspruchAnpassung, Vacation } from '@/types';
 import { listAnpassungen, listUrlaubHinweise } from '@/lib/db/urlaubsanspruch';
-import { listOwnVacations, mitGebuchtenTeilen } from '@/lib/db/vacations';
+import { listZaehlendeVacations, mitGebuchtenTeilen } from '@/lib/db/vacations';
 import type { UebertragRegel } from '@/lib/time';
 import { mitHinweisen } from '@/lib/urlaubsregeln';
 
@@ -17,7 +17,7 @@ export async function urlaubsGrundlage(person: AppUser, regel: UebertragRegel): 
   regel: UebertragRegel;
 }> {
   const [urlaube, anpassungen, hinweise] = await Promise.all([
-    listOwnVacations(person.companyId, person.uid, 500).then((l) => mitGebuchtenTeilen(l, person.uid, regel)),
+    listZaehlendeVacations(person.companyId, person.uid).then((l) => mitGebuchtenTeilen(l, person.uid, regel)),
     listAnpassungen(person.companyId, person.uid),
     listUrlaubHinweise(person.companyId, person.uid),
   ]);

@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { listActiveProjects, listProjectsByNumbers, listRecentProjects } from '@/lib/db/projects';
-import { baustellenAuswahlAbgeschnitten } from '@/lib/listengrenzen';
+import { BAUSTELLEN_AUSWAHL_GRENZE, baustellenAuswahlAbgeschnitten } from '@/lib/listengrenzen';
 import type { Project } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { SelectField } from '@/components/Field';
@@ -95,13 +95,17 @@ export default function BaustellenSelect({
   */
   const [angeschnitten, setAngeschnitten] = useState(false);
   const [versuch, setVersuch] = useState(0);
+  /** Die Wahl von jetzt — sie bleibt in der Liste, wenn für eine andere Person neu gefragt wird. */
+  const wahl = useRef(value);
+  wahl.current = value;
 
   useEffect(() => {
     let verworfen = false;
-    setZustand('laedt');
+    // Beim Wechsel der Person (Büro) bleibt die alte Liste stehen, bis die neue da ist.
+    setZustand((z) => (z === 'bereit' ? z : 'laedt'));
     (async () => {
       try {
-        let rows = await listActiveProjects(companyId);
+        let rows = await listActiveProjects(companyId, BAUSTELLEN_AUSWAHL_GRENZE, meineUid);
         let gewichen = false;
         if (rows.length === 0) {
           // Kein laufender Auftrag heißt nicht „nichts auswählbar": ein Schein
@@ -110,20 +114,24 @@ export default function BaustellenSelect({
           gewichen = true;
         }
         if (verworfen) return;
-        setProjekte(rows);
+        setProjekte((alt) => {
+          const gewaehlt = alt.find((p) => p.projectNumber === wahl.current);
+          return gewaehlt && !rows.some((p) => p.id === gewaehlt.id) ? [gewaehlt, ...rows] : rows;
+        });
         setAusweich(gewichen && rows.length > 0);
         // Nur die Abfrage der LAUFENDEN Baustellen hat diese Grenze; der
         // Ausweichweg bringt seine eigene mit und sagt es getrennt.
         setAngeschnitten(!gewichen && baustellenAuswahlAbgeschnitten(rows));
         setZustand('bereit');
       } catch {
-        if (!verworfen) setZustand('fehler');
+        // Steht schon eine Liste da, bleibt sie: nur die Reihenfolge gilt noch der vorigen Person, wählen und suchen geht weiter.
+        if (!verworfen) setZustand((z) => (z === 'bereit' ? z : 'fehler'));
       }
     })();
     return () => {
       verworfen = true;
     };
-  }, [companyId, versuch]);
+  }, [companyId, meineUid, versuch]);
 
   /**
    * Eine vorgegebene Baustelle nachladen, wenn sie nicht in der Liste steht.
@@ -344,7 +352,7 @@ export default function BaustellenSelect({
       {angeschnitten && (
         <div className="mt-2 space-y-1">
           <p className="text-meta text-ink-muted">
-            Die Liste zeigt die ersten {projekte.length} laufenden Baustellen — jede andere findet die Suche.
+            Die Liste zeigt {BAUSTELLEN_AUSWAHL_GRENZE} laufende Baustellen: die zugeteilten, die zuletzt gebuchten und die jüngsten. Jede andere findet die Suche.
           </p>
           <BaustellenSuche
             companyId={companyId}

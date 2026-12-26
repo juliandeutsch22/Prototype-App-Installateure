@@ -336,7 +336,7 @@ export default function RechnungDetail({
               <p className="text-fliess text-ink-muted">Leistungen werden geladen …</p>
             ) : (
               <p className="text-meta text-ink-muted">
-                Die Leistungen konnten nicht geladen werden — ohne sie gibt es hier kein PDF und keine Handlung.{' '}
+                Die Leistungen konnten nicht geladen werden — ohne sie gibt es hier kein PDF{aktionen.length === 0 && ' und keine Handlung'}.{' '}
                 {onBelegErneut && <Button variant="secondary" onClick={onBelegErneut}>Erneut versuchen</Button>}
               </p>
             )}

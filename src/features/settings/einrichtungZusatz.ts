@@ -19,6 +19,8 @@ import { ladeLauf } from '@/lib/db/laeufe';
 import { beurteile, type Lauf } from '@shared/laufStatus';
 import type { Stand } from '@/components/Badge';
 import { euro } from '@/lib/betrag';
+import { kostensaetzeAm } from '@/lib/einstufung';
+import { todayStr } from '@/lib/time';
 import type { Einrichtungspunkt } from './EinstellungenUebersicht';
 
 /** `'fehler'`: die Abfrage scheiterte — nicht dasselbe wie „nicht hinterlegt“. */
@@ -42,7 +44,7 @@ export function einrichtungZusatzPunkte(z: EinrichtungZusatz, jetzt: number): Ei
           ? {
               stand: 'ruht' as Stand,
               wort: 'erledigt',
-              info: `Facharbeiter ${euro(z.kosten.fach)}, Helfer ${euro(z.kosten.helper)} je Stunde`,
+              info: `Facharbeiter ${euro(kostensaetzeAm(z.kosten, todayStr()).fach)}, Helfer ${euro(kostensaetzeAm(z.kosten, todayStr()).helper)} je Stunde`,
             }
           : { stand: 'achtung' as Stand, wort: 'offen', info: 'Ohne Kostensätze rechnet die Nachkalkulation nichts' }),
     },

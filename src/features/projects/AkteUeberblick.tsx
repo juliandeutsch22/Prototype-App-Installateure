@@ -11,7 +11,7 @@ import { datumAT, tagKurz } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
 import { offeneSumme, offenerRest, tageUeberfaellig, zahlstandWort } from '@/features/invoices/zahlstand';
 import { tageWortDativ, todayStr } from '@/lib/time';
-import type { Assignment, Invoice } from '@/types';
+import type { Assignment, RechnungsKopf } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import type { Materialstand } from '@/lib/db/projects';
 import { nachTag } from './akteEinsatztage';
@@ -168,7 +168,7 @@ export function AktenBelegZeile({ art, datum, nummer, zusatz, stand, betrag, ein
  * zählt ab dem Tag, an dem der Rest fällig war. Was bei einer Teilzahlung
  * noch aussteht, sagt die Zeile darunter — der Betrag rechts ist der volle.
  */
-function RechnungStand({ r, heute }: { r: Invoice; heute: string }) {
+function RechnungStand({ r, heute }: { r: RechnungsKopf; heute: string }) {
   const tage = tageUeberfaellig(r, heute);
   return <>
     <StatusBadge status={zahlstandWort(r, heute)} />
@@ -179,7 +179,7 @@ function RechnungStand({ r, heute }: { r: Invoice; heute: string }) {
 
 /** Rechnungen: Stand und Summe, die jüngsten drei — nur für Rollen, die Rechnungen sehen. Eine Rechnung öffnet sich im Fenster der Akte. */
 export function RechnungenVorschau({ rechnungen, projectNumber, onOeffnen }: {
-  rechnungen: Laden<WithId<Invoice>[]>;
+  rechnungen: Laden<WithId<RechnungsKopf>[]>;
   projectNumber: string;
   onOeffnen: (id: string) => void;
 }) {

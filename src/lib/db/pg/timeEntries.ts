@@ -52,6 +52,31 @@ export function subscribeOwnEntriesInRange(
   });
 }
 
+/**
+ * WAS DIE MITARBEITERÜBERSICHT VON EINER BUCHUNG LIEST (N-L-3, Durchsicht
+ * 23.11.2026): Streifen, Fenster der Person, Tagesnachweis, Lohn-Datei,
+ * Stundennachweis, Arbeitszeitgrenzen, Baustellenliste und die Maske zum
+ * Berichtigen. Die ganze Zeile brachte bei jeder Buchung auch mit, was dort
+ * niemand liest (`MONAT_UNGELESEN`).
+ *
+ * Kommt ein Feld in einer dieser Stellen dazu, muss es HIER stehen — sonst
+ * fehlt es still. `tests/unit/monatsBuchungen.test.ts` hält beides fest: jedes
+ * Feld der Buchung steht in genau einer der beiden Listen, und keines der
+ * ungelesenen kommt in den lesenden Dateien vor.
+ */
+export const MONAT_SPALTEN = [
+  'id', 'company_id', 'user_id', 'user_name', 'date', 'status', 'start_time', 'end_time',
+  'break_duration', 'travel_time', 'wegzeit_zaehlt', 'hours', 'is_night_work', 'nacht_abgewaehlt', 'is_emergency',
+  'customer_name', 'project_number', 'helper_name', 'vehicle_plate', 'comment',
+  'is_helper', 'satz', 'ins_budget', 'is_billed', 'invoice_number', 'angelegt_von',
+  'unterricht_min', 'wegzeit_min', 'vacation_id', 'krankmeldung_id', 'freistellung_id', 'zeitfeld_fassung',
+  // Liest keine Ansicht, sondern der Abgleich der Live-Liste (`kern.ts`).
+  'updated_at',
+].join(',');
+
+/** Diese Felder holt die Monatsliste nicht: Anlage, Vermerk der letzten Änderung und die nur beim Schreiben belegten Zeitfelder. */
+export const MONAT_UNGELESEN = ['source', 'createdAt', 'lastEditedBy', 'lastEditedByUid', 'zeitfelder'] as const;
+
 export function subscribeEntriesInRange(
   companyId: string,
   from: string,
@@ -60,6 +85,7 @@ export function subscribeEntriesInRange(
   onError: (e: Error) => void,
 ) {
   return abonnieren<TimeEntry>(ZEITEN, companyId, cb, onError, {
+    spalten: MONAT_SPALTEN,
     wo: [
       { art: 'ab', feld: 'date', wert: from },
       { art: 'bis', feld: 'date', wert: to },
@@ -163,6 +189,8 @@ export function beobachteUrlaubstage(
 
 export function listEntriesInRange(companyId: string, from: string, to: string) {
   return abfragen<TimeEntry>(ZEITEN, companyId, {
+    // Dieselben Buchungen für die Arbeitszeitgrenzen derselben Seite — auch von dort öffnet sich die Maske.
+    spalten: MONAT_SPALTEN,
     wo: [
       { art: 'ab', feld: 'date', wert: from },
       { art: 'bis', feld: 'date', wert: to },

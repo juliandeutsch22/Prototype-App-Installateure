@@ -370,9 +370,9 @@ Nachtlauf darf nicht wegzuklicken sein.
 - **Menge in der Materialliste unter 390 px unter dem Namen** (E89). Grund
   fachlich: drei Tippflächen von 44 px und der Name passen dort nicht
   nebeneinander; kleinere wären mit Handschuhen nicht zu treffen.
-- **Zuletzt angefordert nur Katalogartikel aus den letzten hundert eigenen
-  Anforderungen** (E89). Grund fachlich: mehr lädt die Seite nicht, und eine
-  frei getippte Anforderung hat keinen Artikel, den die Liste wiederfände.
+- **Zuletzt angefordert nur Katalogartikel** (E89). Grund fachlich: eine frei
+  getippte Anforderung hat keinen Artikel, den die Liste wiederfände. Die
+  Grenze von hundert Anforderungen ist mit Paket 29 entfallen.
 - **Am Schein nur das selbst Abgeholte der letzten vierzehn Tage** (E89).
   Grund: Datenschutz (fremde Anforderungen liest ein Monteur nicht) und
   fachlich (Älteres stand meist auf einem früheren Schein).
@@ -1497,6 +1497,21 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   je Betrieb einstellbar, dazu Bedingungen je Angebot (A-8).
 - **Die Übersicht der Kundenakte rechnete „offen“ aus höchstens 500 Rechnungen** (stand nie in dieser Übersicht) —
   `rechnungen_des_kunden_offen` liefert alle offenen (D2-C4).
+
+### Neu mit Paket 29, Skalierung (25.12.2026)
+
+- **Ein Gerät, das die neue Fassung noch nicht geladen hat, liest und schreibt nur den Kostensatz „von Anfang an“**
+  (G-15). Änderungen mit Tag bleiben dabei erhalten. Grund: liegt am Gerät, bis es neu lädt.
+- **Die Baustellenauswahl zeigt fünfzig, die übrigen findet die Suche** (L-6). Grund: fachlich — geordnet ist nach
+  Wahrscheinlichkeit (zugeteilt, zuletzt gebucht oder eingeteilt, neueste); erreichbar bleibt jede.
+
+### Mit Paket 29 entfallen (25.12.2026)
+
+- **Planung und Startseite rechneten aus höchstens 500 laufenden Baustellen** (Grenze 25, stand nie in dieser
+  Übersicht) — gezählt wird in der Datenbank über alle.
+- **„Zuletzt angefordert“ sah nur die letzten hundert eigenen Anforderungen** (Grenze 44).
+- **Die Nachkalkulation kannte nur die jüngsten 300 Baustellen** (stand nie in dieser Übersicht) — sie lädt nach, die
+  Suche geht über alle.
 
 ### Neu mit Paket 25, Material (25.12.2026)
 

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { einplanbar } from '@/lib/permissions';
-import { listActiveProjects } from '@/lib/db/projects';
 import { listUsers } from '@/lib/db/users';
 import { listAbwesendInRange, type Abwesenheit } from '@/lib/db/vacations';
 import { listBetriebsurlaubeImZeitraum } from '@/lib/db/abwesenheiten';
@@ -12,7 +11,7 @@ import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import type { WithId } from '@/lib/db/core';
 import type { Project, AppUser, Assignment, Betriebsurlaub, Termin } from '@/types';
 import { einsatzZeit } from './einsatzZeit';
-import { useFehlendeBaustellen, useLaufendeUebernehmen } from './fehlendeBaustellen';
+import { useBaustellenNachNummer } from '@/features/projects/useBaustellenNachNummer';
 import { usePlanRunde } from './planRunde';
 import { nachEinstufung, type Brett, type TagBaustelle, type TagStand, type Zelle } from './planTypen';
 
@@ -79,7 +78,6 @@ export function useWochenDaten(tage: string[]) {
   );
 
   const [users, setUsers] = useState<AppUser[]>(() => gemerkt?.users ?? []);
-  const [projects, setProjects] = useState<Project[]>(() => gemerkt?.projects ?? []);
   const [einsaetze, setEinsaetze] = useState<WithId<Assignment>[]>([]);
   const [urlaube, setUrlaube] = useState<Abwesenheit[]>(() => gemerkt?.urlaube ?? []);
   const [betriebsurlaube, setBetriebsurlaube] = useState<Betriebsurlaub[]>(() => gemerkt?.betriebsurlaube ?? []);
@@ -117,8 +115,6 @@ export function useWochenDaten(tage: string[]) {
   const [belegschaftGeladen, setBelegschaftGeladen] = useState(() => !!gemerkt);
   /** Kam die Belegschaft an? Ohne sie lässt sich „nicht einplanbar“ nicht sagen. */
   const [belegschaftDa, setBelegschaftDa] = useState(() => !!gemerkt);
-  /** Kamen die laufenden Baustellen an (oder ihr Fehler)? Ohne sie stünden Nummern statt Kunden da. */
-  const [projekteDa, setProjekteDa] = useState(() => !!gemerkt);
   /*
     UND DER ZEITRAUM? (Analyse 10.10.2026) Ohne Einsätze rechnete das Raster
     jeden als „frei“ — „12 frei“, Augenblicke später „0 frei“. Je Abfrage des
@@ -135,7 +131,6 @@ export function useWochenDaten(tage: string[]) {
   /** Nach dem Anlegen, Ändern oder Löschen eines Termins: dieselbe Abfrage noch einmal. */
   const [termineStand, setTermineStand] = useState(0);
 
-  const laufendeUebernehmen = useLaufendeUebernehmen();
   useEffect(() => {
     if (!user) return;
     listUsers(user.companyId)
@@ -149,17 +144,7 @@ export function useWochenDaten(tage: string[]) {
         if (!gut.current.has('Die Belegschaft')) meldeTeil('Die Belegschaft', false);
       })
       .finally(() => setBelegschaftGeladen(true));
-    listActiveProjects(user.companyId)
-      .then((aktiv) => {
-        setProjects(laufendeUebernehmen(aktiv));
-        gut.current.set('Die Baustellen', 'da');
-        meldeTeil('Die Baustellen', true);
-      })
-      .catch(() => {
-        if (!gut.current.has('Die Baustellen')) meldeTeil('Die Baustellen', false);
-      })
-      .finally(() => setProjekteDa(true));
-  }, [user, runde, meldeTeil, laufendeUebernehmen]);
+  }, [user, runde, meldeTeil]);
 
   useEffect(() => {
     if (!user) return;
@@ -357,9 +342,12 @@ export function useWochenDaten(tage: string[]) {
     return ausserhalb.length > 0 ? [...g, { name: NICHT_EINPLANBAR, leute: ausserhalb }] : g;
   }, [staff, ausserhalb]);
 
-  const einsatzNummern = useMemo(() => einsaetze.map((a) => a.projectNumber), [einsaetze]);
-  const beantwortet = useFehlendeBaustellen(user?.companyId, projekteDa, einsatzNummern, projects, (gefunden) =>
-    setProjects((alt) => [...alt, ...gefunden.filter((p) => !alt.some((x) => x.projectNumber === p.projectNumber))]));
+  // Auch die der Termine: „Baustellen“ und das Seitenfenster „Tag“ nennen deren Kunden.
+  const nummern = useMemo(
+    () => [...einsaetze.map((a) => a.projectNumber), ...termine.flatMap((t) => (t.projectNumber ? [t.projectNumber] : []))],
+    [einsaetze, termine],
+  );
+  const { projects, beantwortet, fehler: baustellenFehler, dazu: projektDazu } = useBaustellenNachNummer(user?.companyId, nummern, runde, gemerkt?.projects);
 
   /** uid -> Tag -> was dort steht. */
   const brett = useMemo(() => {
@@ -474,13 +462,6 @@ export function useWochenDaten(tage: string[]) {
     return m;
   }, [tage, proTag]);
 
-  /** Eine in der Auswahl nachgeladene Baustelle (etwa eine abgeschlossene) kommt dazu. */
-  const projektDazu = useCallback(
-    (p: Project) =>
-      setProjects((alt) => (alt.some((x) => x.projectNumber === p.projectNumber) ? alt : [...alt, p])),
-    [],
-  );
-
   /*
     ALLES DA, WORAUS RASTER, „FREI“ UND DIE KUNDEN RECHNEN — für genau diesen
     Zeitraum. Die Kunden gehören seit 11.10.2026 dazu: beim ersten Besuch
@@ -498,10 +479,9 @@ export function useWochenDaten(tage: string[]) {
     zuStandFuer === zeitraum &&
     termineFuer === zeitraum;
   const namenDa = useMemo(() => {
-    if (!projekteDa) return false;
     const bekannt = new Set(projects.map((p) => p.projectNumber));
     return einsaetze.every((a) => !a.projectNumber || bekannt.has(a.projectNumber) || beantwortet.has(a.projectNumber));
-  }, [projekteDa, projects, einsaetze, beantwortet]);
+  }, [projects, einsaetze, beantwortet]);
   const vollstaendig = grundlageDa && namenDa;
   const [standFuer, setStandFuer] = useState<string | null>(null);
   useEffect(() => {
@@ -514,7 +494,7 @@ export function useWochenDaten(tage: string[]) {
     Fehlt ein Teil, nicht (Grenze 24, mit P-4): sonst stünde beim nächsten
     Besuch „niemand fehlt“ da, ohne den Hinweis, dass nichts geladen ist.
   */
-  const lueckenlos = vollstaendig && fehlt.size === 0 && !urlaubFehlt && !zuFehlt;
+  const lueckenlos = vollstaendig && fehlt.size === 0 && !baustellenFehler && !urlaubFehlt && !zuFehlt;
   useEffect(() => {
     if (lueckenlos) merken({ users, projects, urlaube, betriebsurlaube, termine });
   }, [lueckenlos, merken, users, projects, urlaube, betriebsurlaube, termine]);
@@ -530,9 +510,13 @@ export function useWochenDaten(tage: string[]) {
     termineAm,
     termineNeuLaden,
     error,
-    nebenFehler: [...fehlt][0] ?? null,
+    nebenFehler: [...fehlt][0] ?? (baustellenFehler ? 'Die Baustellen' : null),
     /** Abwesenheiten, Termine, Baustellen und Belegschaft jetzt neu holen — der Plan bleibt dabei stehen. */
     nachsehen,
+    /** Wie oft nachgesehen wurde — für Teile, die nur die Einsatzplanung braucht („Noch einzuplanen“). */
+    runde,
+    /** Für welchen Zeitraum `einsaetze` gilt. */
+    einsaetzeFuer,
     /** Abwesenheiten oder Betriebsurlaub fehlen: „frei“ ist dann unklar (V10). */
     abwesenheitUnklar: urlaubFehlt || zuFehlt,
     /** Was davon fehlt — für den Hinweis mit „Erneut versuchen“. */

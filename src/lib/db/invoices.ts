@@ -77,6 +77,11 @@ export function listInvoicesForProject(
   return pg.listInvoicesForProject(companyId, projectNumber);
 }
 
+/** Die Rechnungen einer Baustelle, nur die Köpfe — für ihre Akte (L-3). */
+export function listInvoiceKoepfeForProject(companyId: string, projectNumber: string): Promise<WithId<RechnungsKopf>[]> {
+  return pg.listInvoiceKoepfeForProject(companyId, projectNumber);
+}
+
 /** Die Rechnungen mehrerer Baustellen in einem Zug — siehe `pg.listInvoicesForProjects`. */
 export function listInvoicesForProjects(
   companyId: string, projectNumbers: readonly string[],
@@ -117,9 +122,14 @@ export function rechnungenNachNummer(companyId: string, begriff: string, max: nu
   return pg.rechnungenNachNummer(companyId, begriff, max);
 }
 
-/** Die Rechnungen eines Kunden — über die Datenbank, ohne Grenze an der Zahl seiner Baustellen (A10). */
-export function listInvoicesForCustomer(companyId: string, customerId: string): Promise<WithId<Invoice>[]> {
-  return pg.listInvoicesForCustomer(companyId, customerId);
+/** Die Rechnungen eines Kunden, nur die Köpfe — über die Datenbank, ohne Grenze an der Zahl seiner Baustellen (A10). */
+export function listInvoiceKoepfeForCustomer(companyId: string, customerId: string): Promise<WithId<RechnungsKopf>[]> {
+  return pg.listInvoiceKoepfeForCustomer(companyId, customerId);
+}
+
+/** Wie viele Rechnungen der Kunde insgesamt hat — die Akte fragt nur an ihrer Grenze. */
+export function zaehleRechnungenDesKunden(customerId: string): Promise<number> {
+  return pg.zaehleRechnungenDesKunden(customerId);
 }
 
 /** Die Nummern desselben Jahres vor einem Zeitraum — für die Lückenprüfung (G8). */
@@ -250,6 +260,11 @@ export function listMahnungenInRange(companyId: string, von: string, bis: string
 
 export function listMahnungenZurRechnung(companyId: string, invoiceId: string): Promise<WithId<Mahnung>[]> {
   return pg.listMahnungenZurRechnung(companyId, invoiceId);
+}
+
+/** Die Mahnungen vieler Rechnungen in einer Abfrage; Rechnungen ohne Mahnung fehlen in der Antwort. */
+export function listMahnungenZuRechnungen(companyId: string, invoiceIds: string[]): Promise<Map<string, WithId<Mahnung>[]>> {
+  return pg.listMahnungenZuRechnungen(companyId, invoiceIds);
 }
 
 export type { WithId };

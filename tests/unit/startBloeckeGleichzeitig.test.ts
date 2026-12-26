@@ -28,7 +28,6 @@ vi.mock('@/lib/db/timeEntries', () => ({
   listOwnEntriesSince: vi.fn(async () => []),
   listOwnEntriesInRange: vi.fn(async () => []),
   buchungstage: vi.fn(spaeter('buchungstage')),
-  stundenDerBaustellen: vi.fn(spaeter('stunden')),
 }));
 vi.mock('@/lib/db/vacations', () => ({
   listOpenVacations: vi.fn(spaeter('urlaub')),
@@ -54,7 +53,8 @@ vi.mock('@/lib/db/workSheets', () => ({
   scheineOhneBuchung: vi.fn((heute: string, ab: number, anzahl: number) => spaeter(`ohneBuchung ${heute} ${ab} ${anzahl}`)()),
 }));
 vi.mock('@/lib/db/projects', () => ({
-  listActiveProjects: vi.fn(spaeter('projekte')),
+  startseiteBaustellen: vi.fn(spaeter('projekte')),
+  startseiteBudget: vi.fn(spaeter('budget')),
   listProjectsByNumbers: vi.fn(async () => []),
 }));
 // Seit 15.11.2026 die Zahl und die ersten aus der Datenbank (`wartungen_faellig_stand`) — gleich mit den Vorschlägen.
@@ -62,6 +62,10 @@ vi.mock('@/lib/db/wartungen', () => ({ wartungenFaelligStand: vi.fn(spaeter('war
 
 const { team, buchhaltung, leitung } = await import('@/features/dashboard/start/laden');
 const k = { user: { uid: 'gf', companyId: 'c1', role: 'Geschäftsführung' as const, name: 'Chefin' }, company: null, heute: '2026-10-10' };
+
+/** Eine Baustelle, über Budget — was `startseite_baustellen` und `startseite_budget` melden. */
+const BAUSTELLEN = { aktiv: 1, ende: { anzahl: 0, zeilen: [] }, ohneLeitung: { anzahl: 0, zeilen: [] } };
+const BUDGET = { ueber: 1, nah: 0, zeilen: [{ projectNumber: 'B-1', customerName: 'Huber', estimatedHours: 10, minuten: 660, pct: 110 }] };
 
 /** Die Belegschaft der Attrappe ist leer: außer der Chefin entscheidet niemand. */
 const KEINE_ANDEREN = { urlaub: false, unbezahlt: false, sonderurlaub: false };
@@ -159,59 +163,52 @@ describe('Startseite: Blöcke fragen gleichzeitig', () => {
     expect(gefragt).not.toContain('unbezahlt');
   });
 
-  it('Leitung: die Wartungen gehen mit den Baustellen los, nicht nach dem Budget', async () => {
+  it('Leitung: Wartungen und Budgetstand gehen mit den Baustellen los', async () => {
     const lauf = leitung(k, { einsatzplanung: false, wartung: true, budget: true });
-    await vi.waitFor(() => expect(gefragt).toEqual(expect.arrayContaining(['projekte', 'wartungen'])));
+    await vi.waitFor(() => expect(gefragt).toEqual(expect.arrayContaining(['projekte', 'wartungen', 'budget'])));
     const stand = { ohne: { anzahl: 1, ueberfaellig: 0, zeilen: [{ id: 'w1' }] }, eingeplant: { anzahl: 0, ueberfaellig: 0, zeilen: [] } };
     offen.wartungen(stand);
-    offen.projekte([{ id: 'p1', projectNumber: 'B-1', estimatedHours: 10 }]);
-    await vi.waitFor(() => expect(gefragt).toContain('stunden'));
-    offen.stunden([]);
+    offen.projekte(BAUSTELLEN);
+    offen.budget(BUDGET);
     const d = await lauf;
     expect(d.wartungen).toEqual(stand);
-    expect(d.budget).toHaveLength(1);
+    expect(d.budget).toMatchObject({ ueber: 1, nah: 0 });
   });
 
   /*
     Nachweis mit dreifachem Bestand (19.10.2026): der Budgetstand wartete auf
-    den ganzen Block — Belegschaft, Einsätze, Abwesenheiten —, obwohl er nur
-    die Baustellen braucht. Gegenprobe: gegen den Stand davor fragt er die
-    Stunden erst nach der Belegschaft (`vi.waitFor` läuft ab, rot).
+    den ganzen Block — Belegschaft, Einsätze, Abwesenheiten. Seit P-3 fragt er
+    die Datenbank selbst und wartet auch nicht mehr auf die Baustellen.
   */
-  it('Leitung: der Budgetstand fragt, sobald die Baustellen da sind — ohne auf die Belegschaft zu warten', async () => {
+  it('Leitung: der Budgetstand wartet weder auf die Belegschaft noch auf die Baustellen', async () => {
     const lauf = leitung({ ...k, belegschaft: spaeter('belegschaft') }, { einsatzplanung: false, wartung: false, budget: true });
-    await vi.waitFor(() => expect(gefragt).toEqual(expect.arrayContaining(['projekte', 'belegschaft'])));
-    offen.projekte([{ id: 'p1', projectNumber: 'B-1', estimatedHours: 10 }]);
-    await vi.waitFor(() => expect(gefragt).toContain('stunden'));
-    offen.stunden([]);
+    await vi.waitFor(() => expect(gefragt).toEqual(expect.arrayContaining(['projekte', 'belegschaft', 'budget'])));
+    offen.projekte(BAUSTELLEN);
+    offen.budget(BUDGET);
     offen.belegschaft([]);
-    const d = await lauf;
-    expect(d.budget).toHaveLength(1);
+    expect((await lauf).budget).toMatchObject({ ueber: 1, nah: 0 });
   });
 
   it('Leitung: scheitert der Budgetstand, fehlt nur er; scheitern die Baustellen, scheitert der Block wie bisher', async () => {
     const budgetFehlt = leitung(k, { einsatzplanung: false, wartung: false, budget: true });
-    await vi.waitFor(() => expect(gefragt).toContain('projekte'));
-    offen.projekte([{ id: 'p1', projectNumber: 'B-1', estimatedHours: 10 }]);
-    await vi.waitFor(() => expect(gefragt).toContain('stunden'));
-    offen.stunden(Promise.reject(new Error('kein Zugriff')));
+    await vi.waitFor(() => expect(gefragt).toEqual(expect.arrayContaining(['projekte', 'budget'])));
+    offen.projekte(BAUSTELLEN);
+    offen.budget(Promise.reject(new Error('kein Zugriff')));
     const d = await budgetFehlt;
     expect(d.budget).toBeUndefined();
-    expect(d.projekte).toHaveLength(1);
+    expect(d.baustellen).toEqual(BAUSTELLEN);
 
-    gefragt.length = 0;
     const projekte = await import('@/lib/db/projects');
-    vi.mocked(projekte.listActiveProjects).mockRejectedValueOnce(new Error('kein Netz'));
+    vi.mocked(projekte.startseiteBaustellen).mockRejectedValueOnce(new Error('kein Netz'));
+    vi.mocked(projekte.startseiteBudget).mockResolvedValueOnce(BUDGET);
     await expect(leitung(k, { einsatzplanung: false, wartung: false, budget: true })).rejects.toThrow('kein Netz');
-    // Ohne Baustellen kein Budgetstand — und keine offene Frage dahinter.
-    expect(gefragt).not.toContain('stunden');
   });
 
-  it('Leitung: ohne Baustelle mit Budget ein leerer Budgetstand, ohne nach Stunden zu fragen', async () => {
-    const lauf = leitung(k, { einsatzplanung: false, wartung: false, budget: true });
+  it('Leitung: ohne Budgetrecht wird der Budgetstand nicht gefragt', async () => {
+    const lauf = leitung(k, { einsatzplanung: false, wartung: false, budget: false });
     await vi.waitFor(() => expect(gefragt).toContain('projekte'));
-    offen.projekte([{ id: 'p1', projectNumber: 'B-1', estimatedHours: 0 }]);
-    expect((await lauf).budget).toEqual([]);
-    expect(gefragt).not.toContain('stunden');
+    offen.projekte(BAUSTELLEN);
+    expect((await lauf).budget).toBeUndefined();
+    expect(gefragt).not.toContain('budget');
   });
 });
