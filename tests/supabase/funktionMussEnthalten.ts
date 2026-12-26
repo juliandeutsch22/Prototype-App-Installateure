@@ -66,9 +66,19 @@ export const FUNKTION_MUSS_ENTHALTEN: readonly MussEnthalten[] = [
     warum: 'Rüstlistenpositionen und Material je Ausgabe (Textersatz 20261116060000) — der Verlust, vor dem Paket 3 warnt; Rücklass von der ganzen Leistung (20261227110000); Zustellanschrift (E-B9, 20270302010000)',
   },
   {
+    funktion: 'public.rechnung_ausstellen(jsonb,jsonb,jsonb,text,integer,integer,boolean,uuid)',
+    merkmale: ['app.rechnungsfristen(p_kopf, datum)', 'i.due_date, i.skonto_bis into schon', "'due_date', p_kopf -> 'due_date'"],
+    warum: 'Zahlungsziel und Skontofrist ab dem Rechnungstag des Servers (Grenze 30, Textersatz 20261227070000) — neu gefasst für die Sammelrechnung (E-F5, 20270302020000)',
+  },
+  {
+    funktion: 'public.baustelle_umnummern(uuid,text,timestamptz)',
+    merkmale: ['p_stand', "'stand', p.updated_at", 'from public.projects x where x.id = p.id'],
+    warum: 'Abgleich mit dem gelesenen Stand (Textersatz 20261229080000) — neu gefasst für die Sammelrechnung (E-F5, 20270302020000)',
+  },
+  {
     funktion: 'app.rechnung_eingefroren()',
-    merkmale: ['new.ruecklass_grundlage is distinct', 'new.ruecklass_basis is distinct', 'new.ruecklass_faellig_gestellt is distinct', 'new.zustellung_name is distinct'],
-    warum: 'Rücklass von der ganzen Leistung (Textersatz 20261227110000); Zustellanschrift (E-B9, 20270302010000)',
+    merkmale: ['new.ruecklass_grundlage is distinct', 'new.ruecklass_basis is distinct', 'new.ruecklass_faellig_gestellt is distinct', 'new.zustellung_name is distinct', 'new.baustellen is distinct'],
+    warum: 'Rücklass von der ganzen Leistung (Textersatz 20261227110000); Zustellanschrift (E-B9, 20270302010000); Anteile der Baustellen (E-F5, 20270302020000)',
   },
   {
     funktion: 'public.kunde_umbenennen(uuid,text,jsonb)',

@@ -3,6 +3,7 @@ import type { Invoice, RechnungsArt, Vorrechnung, Zahlungseingang, Zahlungsweg }
 import { cent } from '@/lib/betrag';
 import { korrekturenImZeitraum } from './buchhaltungExport';
 import type { Einnahme } from './einnahmen';
+import { baustellenKurz } from './sammelrechnung';
 import { csvZelle as cell } from '@/lib/csvZelle';
 
 /**
@@ -365,7 +366,7 @@ export function buildBmdCsv(
   for (const i of imZeitraum) {
     const gegen = gegenkonto(i);
     const storniert = i.paymentStatus === 'Storniert';
-    const text = `${i.customerName}${i.projectNumber ? ` / ${i.projectNumber}` : ''}`;
+    const text = `${i.customerName}${i.projectNumber ? ` / ${baustellenKurz(i)}` : ''}`;
 
     /*
       DIE ANZAHLUNGSRECHNUNG BUCHT KEINEN ERLÖS. Was der Kunde vorab zahlt,

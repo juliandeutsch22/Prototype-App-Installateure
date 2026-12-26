@@ -1,4 +1,5 @@
 import type { InvoiceDiscount } from '@/types';
+import type { BaustelleAngabe } from './sammelrechnung';
 import { cent } from '@/lib/betrag';
 
 /**
@@ -8,11 +9,12 @@ import { cent } from '@/lib/betrag';
  *   titel     eine Überschrift über die folgenden Positionen („Bad“,
  *             „Heizraum“); auf dem Beleg mit der Summe ihrer Positionen
  *   text      ein Hinweis ohne Preis („Bauseits: Strom und Wasser“)
+ *   baustelle beginnt auf einer Sammelrechnung den Block einer Baustelle
  *
- * Titel und Text tragen weder Menge noch Preis; sie zählen nie zur Summe.
+ * Titel, Text und Baustelle tragen weder Menge noch Preis; sie zählen nie zur Summe.
  * Ohne Angabe ist eine Zeile eine Position — so liegen alle älteren.
  */
-export type PositionsArt = 'position' | 'titel' | 'text';
+export type PositionsArt = 'position' | 'titel' | 'text' | 'baustelle';
 
 export interface InvoicePosition {
   label: string;
@@ -37,6 +39,8 @@ export interface InvoicePosition {
    * entfernt jemand die Zeile, kommt die Wartung nicht auf die Rechnung.
    */
   wartungId?: string;
+  /** Zeitraum und Rabatt der Baustelle, deren Block die Zeile beginnt — nur an der Zeile `baustelle` der Vorschau. */
+  baustelle?: BaustelleAngabe;
 }
 
 /** Trägt die Zeile Menge und Preis? Titel und Text nicht. */
@@ -88,7 +92,8 @@ export function titelSummen(positions: Pick<InvoicePosition, 'art' | 'netto'>[])
   const summen = new Map<number, number>();
   let titel: number | null = null;
   positions.forEach((p, i) => {
-    if (p.art === 'titel') {
+    if (p.art === 'baustelle') titel = null;
+    else if (p.art === 'titel') {
       titel = i;
       summen.set(i, 0);
     } else if (titel !== null && istPreiszeile(p)) {

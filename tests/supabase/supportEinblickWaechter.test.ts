@@ -107,6 +107,8 @@ const AUFRUFE: Record<string, (f: Fx) => Record<string, unknown>> = {
   liegenschaften_suche: () => ({ p_betrieb: W }),
   mahnkosten_offen: () => ({}),
   rueckgaben_nach_rechnung: () => ({}),
+  sammelrechnung_auswahl: (f) => ({ p_empfaenger: f.kunde }),
+  sammelrechnungen_der_baustellen: (f) => ({ p_nummern: [f.nummer] }),
   materialdeckung: () => ({ p_von: HEUTE, p_bis: tag(7) }),
   mein_naechster_arbeitstag: () => ({}),
   mein_zustand: () => ({}),
@@ -200,6 +202,8 @@ const LAEUFT_IM_EINBLICK: readonly string[] = [
   'mahnkosten_offen',
   // Rückgaben auf verrechnete Ware (Paket 24, G-10) — lesen ja, klären nur der Betrieb.
   'rueckgaben_nach_rechnung',
+  // Die Sammelrechnungen einer Baustelle (E-F5) — wie ihre übrigen Rechnungen in der Akte.
+  'sammelrechnungen_der_baustellen',
   // Die Bestellungen beim Großhändler (M-9) — wie die Einkaufsliste, ohne Preise.
   'bestellung_laden', 'bestellungen_liste',
   // Die Suche der Listen.
@@ -241,6 +245,7 @@ const VERSCHLOSSEN: Record<string, { grund: string; eigenes?: boolean }> = {
   ausgegebenes_material_gesamt: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — wie `ausgegebenes_material`' },
   kontoauszug_fruehere: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Kontoauszug verbuchen' },
   kontoauszug_schon_verbucht: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Kontoauszug verbuchen' },
+  sammelrechnung_auswahl: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Auswahl beim Rechnungsschreiben (E-F5)' },
   schlussrechnungen_ohne_abzug: { grund: 'Rechnungen und Zahlungen schreibt der Support nicht („Rechnungen gehen im Supportzugang nicht“, Papier 6) — Prüfliste beim Rechnungsschreiben (entschieden 29.11.2026, 20261130015000)' },
   baustelle_abschluss_lage: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Abschließen); mit „mitarbeiten“ geht sie (N-S-2)' },
   baustelle_verwendung: { grund: 'Vorschau einer Handlung, die der Support mit „ansehen“ nicht ausführt — vertretbar (Bericht 6, Abschnitt 3 Nr. 3) (Löschen einer Baustelle)' },
@@ -400,6 +405,13 @@ beforeAll(async () => {
   await pflicht(admin.from('invoices').update({ mahnstufe: 1, gemahnt_am: tag(-70), mahnfrist: tag(-63), mahnspesen: 5 }).eq('id', gemahnt));
   await pflicht(admin.from('zahlungseingaenge').insert({
     company_id: W, invoice_id: gemahnt, datum: tag(-60), betrag: 120, art: 'Überweisung', erfasst_von_name: 'Wächter',
+  }));
+  // Über zwei Baustellen — sonst sähe auch der Administrator bei `sammelrechnungen_der_baustellen` nichts (E-F5).
+  const teil = (nr: string) => ({ projectNumber: nr, netto: 50, nachlass: 0, leistungVon: tag(-95), leistungBis: tag(-95) });
+  await pflicht(admin.from('invoices').insert({
+    id: crypto.randomUUID(), company_id: W, invoice_number: `RE-${JAHR}-0003`, project_number: nummer, customer_id: kunde.id, customer_name: 'Wächter Familie Huber',
+    invoice_date: tag(-94), due_date: tag(-80), total_netto: 100, total_vat: 20, total_brutto: 120, payment_status: 'Offen', material_je_ausgabe: true,
+    leistung_von: tag(-95), leistung_bis: tag(-95), baustellen: [teil(nummer), teil('W-ZWEI')], weitere_baustellen: 'W-ZWEI',
   }));
   const angebot = (await pflicht(admin.from('quotes').insert({
     company_id: W, quote_number: `AN-${JAHR}-0001`, customer_name: 'Wächter Familie Huber', customer_id: kunde.id,

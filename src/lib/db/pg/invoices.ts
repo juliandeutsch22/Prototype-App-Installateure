@@ -20,6 +20,7 @@ import { RECHNUNGEN_JE_KUNDE } from '@/lib/listengrenzen';
 import { abfragen, aendern, derClient, kanalHalten, NACHFASSEN_MS, rpcAlle, type WithId } from './kern';
 import { objektAlsZeile, zeileAlsObjekt } from './felder';
 import { KOPF_SPALTEN } from './rechnungSpalten';
+import { ABDECKUNGSARTEN, anteilDerBaustelle, belegeNachArt, gleicheBaustelle } from '@/lib/sammelTeil';
 import { PRAEFIX_VORGABE } from '@/lib/praefixe';
 import { RechnungsAntwortUnklar } from '@/lib/rechnungsAntwort';
 import { standHeute } from '@shared/forderungen';
@@ -42,29 +43,12 @@ type KopfZeile = Omit<
   discountLabel?: string;
 };
 
-/**
- * Die Art, unter der ein Beleg in der Abdeckung steht, und das Feld der
- * Rechnung, das ihn trägt.
- *
- * Eine Tabelle statt dreier Arrays: so lässt sich die Frage auch andersherum
- * stellen — „ist diese Buchung schon verrechnet?" —, ohne sich auf das Feld
- * `isBilled` zu verlassen, das eine Kopie ist und auseinanderlaufen kann.
- */
-const ABDECKUNGSARTEN = [
-  ['time_entry', 'linkedEntries'],
-  ['material_order', 'linkedOrders'],
-  ['work_sheet', 'linkedWorkSheets'],
-  // Seit M01e: die Wartung über ihre Kennung (Muster in `20261106300000_wartung_abdeckung.sql`).
-  ['wartung', 'linkedWartungen'],
-  // Seit M2: die eingeladene Rüstlistenposition (`20261116060000_material_verrechnet_je_ausgabe.sql`).
-  ['ruest_position', 'linkedRuestPositionen'],
-] as const;
-
-
 interface Abdeckungszeile {
   invoiceId: string;
   art: string;
   zielId: string;
+  /** Nur auf einer Sammelrechnung: zu welcher Baustelle der Beleg gehört. */
+  projectNumber?: string | null;
 }
 
 /**
@@ -137,15 +121,23 @@ async function zusammensetzen(
     if (z.art && z.art !== 'position') pos.art = z.art;
     if (z.rabattProzent != null) pos.rabattProzent = Number(z.rabattProzent);
     if (z.materialId) pos.materialId = z.materialId;
+    if (z.projectNumber) pos.projectNumber = z.projectNumber;
     liste.push(pos);
     nachRechnung.set(z.invoiceId, liste);
   }
 
   const belege = new Map<string, Map<string, string[]>>();
+  // Auf einer Sammelrechnung weiß jeder Beleg seine Baustelle (E-F5).
+  const jeBaustelle = new Map<string, Record<string, string[]>>();
   for (const a of abdeckung) {
     const proRechnung = belege.get(a.invoiceId) ?? new Map<string, string[]>();
     proRechnung.set(a.art, [...(proRechnung.get(a.art) ?? []), a.zielId]);
     belege.set(a.invoiceId, proRechnung);
+    if (!a.projectNumber) continue;
+    const schluessel = `${a.invoiceId}|${a.projectNumber}`;
+    const teil = jeBaustelle.get(schluessel) ?? {};
+    (teil[a.art] ??= []).push(a.zielId);
+    jeBaustelle.set(schluessel, teil);
   }
 
   return koepfe.map((k) => {
@@ -153,7 +145,11 @@ async function zusammensetzen(
     const proRechnung = belege.get(k.id);
     for (const [art, feld] of ABDECKUNGSARTEN) {
       const liste = proRechnung?.get(art);
-      if (liste && liste.length > 0) rechnung[feld] = liste;
+      // Eine Wartung mit zwei Baustellen steht dort zweimal und zählt hier einmal.
+      if (liste && liste.length > 0) rechnung[feld] = [...new Set(liste)];
+    }
+    if (rechnung.baustellen) {
+      rechnung.baustellen = rechnung.baustellen.map((b) => ({ ...b, belege: jeBaustelle.get(`${k.id}|${b.projectNumber}`) ?? {} }));
     }
     return rechnung;
   });
@@ -306,7 +302,7 @@ function jungeRechnungenHalten<R>(
 /** Was das Belegarchiv von einer gemahnten Rechnung festhält. */
 export type GemahnteRechnung = Pick<
   Invoice,
-  'id' | 'invoiceNumber' | 'customerName' | 'projectNumber' | 'totalBrutto' | 'paymentStatus' | 'mahnstufe' | 'gemahntAm' | 'mahnfrist' | 'mahnspesen'
+  'id' | 'invoiceNumber' | 'customerName' | 'projectNumber' | 'weitereBaustellen' | 'totalBrutto' | 'paymentStatus' | 'mahnstufe' | 'gemahntAm' | 'mahnfrist' | 'mahnspesen'
 >;
 
 /** Woraus sich der Zahlstand zum Tag des Exports ergibt (`standHeute`). */
@@ -320,7 +316,7 @@ const STAND_SPALTEN = 'payment_status,due_date,bezahlt_betrag,korrektur_brutto,r
  */
 export async function listGemahntInRange(companyId: string, von: string, bis: string) {
   const zeilen = await abfragen<GemahnteRechnung & Pick<Invoice, 'dueDate'>>(RECHNUNGEN, companyId, {
-    spalten: `id,invoice_number,customer_name,project_number,total_brutto,mahnstufe,gemahnt_am,mahnfrist,mahnspesen,${STAND_SPALTEN}`,
+    spalten: `id,invoice_number,customer_name,project_number,weitere_baustellen,total_brutto,mahnstufe,gemahnt_am,mahnfrist,mahnspesen,${STAND_SPALTEN}`,
     wo: [
       { art: 'ab', feld: 'gemahntAm', wert: von },
       { art: 'bis', feld: 'gemahntAm', wert: bis },
@@ -498,13 +494,7 @@ export async function listInvoicesForProject(
   companyId: string,
   projectNumber: string,
 ): Promise<WithId<Invoice>[]> {
-  const blank = (projectNumber ?? '').trim().replace(/^PR-/i, '');
-  if (!blank) return [];
-  const formen = [...new Set([projectNumber.trim(), blank, `PR-${blank}`])];
-  const koepfe = await abfragen<KopfZeile>(RECHNUNGEN, companyId, {
-    wo: [{ art: 'in', feld: 'projectNumber', werte: formen }],
-  });
-  return zusammensetzen(koepfe, companyId);
+  return listInvoicesForProjects(companyId, [projectNumber]);
 }
 
 /**
@@ -517,12 +507,69 @@ export async function listInvoiceKoepfeForProject(
   companyId: string,
   projectNumber: string,
 ): Promise<WithId<RechnungsKopf>[]> {
-  const formen = formenAller([projectNumber]);
+  return jeGefragteBaustelle((await koepfeDerBaustellen(companyId, [projectNumber], KOPF_SPALTEN)).map(kopfAlsRechnung), [projectNumber]);
+}
+
+/**
+ * Die Köpfe aller Rechnungen dieser Baustellen — auch der Sammelrechnungen,
+ * auf denen eine von ihnen weiter hinten steht (E-F5): im Kopf der Rechnung
+ * steht nur die erste.
+ */
+async function koepfeDerBaustellen(companyId: string, projectNumbers: readonly string[], spalten?: string): Promise<WithId<KopfZeile>[]> {
+  const formen = formenAller(projectNumbers);
   if (formen.length === 0) return [];
-  return (await abfragen<KopfZeile>(RECHNUNGEN, companyId, {
-    wo: [{ art: 'in', feld: 'projectNumber', werte: formen }],
-    spalten: KOPF_SPALTEN,
-  })).map(kopfAlsRechnung);
+  const [eigene, sammel] = await Promise.all([
+    abfragen<KopfZeile>(RECHNUNGEN, companyId, {
+      wo: [{ art: 'in', feld: 'projectNumber', werte: formen }],
+      ...(spalten ? { spalten } : {}),
+    }),
+    rpcAlle<Record<string, unknown>>('sammelrechnungen_der_baustellen', { p_nummern: formen }, undefined, spalten),
+  ]);
+  const da = new Set(eigene.map((k) => k.id));
+  return [
+    ...eigene,
+    ...sammel
+      .filter((z) => z.company_id === companyId && !da.has(z.id as string))
+      .map((z) => zeileAlsObjekt<WithId<KopfZeile>>(RECHNUNGEN, z)),
+  ];
+}
+
+/** Eine Baustelle, deren Rechnungen an denselben Empfänger gehen — mit dem, was auf ihr offen ist. */
+export interface SammelBaustelle {
+  id: string;
+  projectNumber: string;
+  customerName: string;
+  bezeichnung?: string | null;
+  address?: string | null;
+  /** Ist etwas zu verrechnen? Die übrigen kommen nur auf eine Suche hin. */
+  offen: boolean;
+  scheine: number;
+  stunden: number;
+  material: number;
+  wartungen: number;
+  /** Die Pauschale oder der Einheitspreis ist noch nicht verrechnet. */
+  pauschale: boolean;
+  zuletzt?: string | null;
+  /** Nummern offener Anzahlungen und Teilrechnungen — dann braucht sie ihre eigene Schlussrechnung. */
+  anzahlung?: string | null;
+  /** Womit ihre Pauschale schon verrechnet ist. */
+  verrechnet?: string | null;
+}
+
+/** Welche Baustellen auf eine Sammelrechnung an diesen Empfänger können (E-F5) — `sammelrechnung_auswahl`. */
+export async function sammelrechnungAuswahl(empfaenger: string, suche?: string): Promise<SammelBaustelle[]> {
+  const { data, error } = await derClient().rpc('sammelrechnung_auswahl', { p_empfaenger: empfaenger, p_suche: suche?.trim() || null });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SammelBaustelle[];
+}
+
+/** Jede Sammelrechnung einmal je gefragter Baustelle, auf deren Teil zugeschnitten; alle anderen, wie sie sind. */
+function jeGefragteBaustelle<T extends RechnungsKopf>(rechnungen: T[], gefragt: readonly string[]): T[] {
+  return rechnungen.flatMap((r) => (r.baustellen
+    ? r.baustellen
+      .filter((b) => gefragt.some((n) => gleicheBaustelle(n, b.projectNumber)))
+      .map((b) => anteilDerBaustelle(r, b.projectNumber))
+    : [r]));
 }
 
 /**
@@ -544,18 +591,14 @@ function formenAller(projectNumbers: readonly string[]): string[] {
 /**
  * Die Rechnungen MEHRERER Baustellen in einem Zug — für die Nachkalkulation,
  * wie `listWorkSheetsForProjects`: drei Abfragen statt drei je Baustelle.
- * Ohne Zeitgrenze und ohne Statusfilter wie `listInvoicesForProject`.
+ * Ohne Zeitgrenze und ohne Statusfilter wie `listInvoicesForProject`. Eine
+ * Sammelrechnung kommt je gefragter Baustelle einmal, mit deren Anteil.
  */
 export async function listInvoicesForProjects(
   companyId: string,
   projectNumbers: readonly string[],
 ): Promise<WithId<Invoice>[]> {
-  const formen = formenAller(projectNumbers);
-  if (formen.length === 0) return [];
-  const koepfe = await abfragen<KopfZeile>(RECHNUNGEN, companyId, {
-    wo: [{ art: 'in', feld: 'projectNumber', werte: formen }],
-  });
-  return zusammensetzen(koepfe, companyId);
+  return jeGefragteBaustelle(await zusammensetzen(await koepfeDerBaustellen(companyId, projectNumbers), companyId), projectNumbers);
 }
 
 /**
@@ -675,7 +718,7 @@ export async function sucheRechnungen(
   // Auch nach der Nummer einer Stornorechnung: sie steht an der stornierten Rechnung.
   if (!begriff.trim()) return [];
   const koepfe = await abfragen<KopfZeile>(RECHNUNGEN, companyId, {
-    suche: { spalten: ['invoice_number', 'storno_nummer', 'korrektur_nummern', 'customer_name', 'project_number'], begriff },
+    suche: { spalten: ['invoice_number', 'storno_nummer', 'korrektur_nummern', 'customer_name', 'project_number', 'weitere_baustellen'], begriff },
     sortiere: { feld: 'invoiceDate', absteigend: true },
     grenze: max,
   });
@@ -690,6 +733,7 @@ export interface RechnungsTreffer {
   korrekturNummern?: string | null;
   customerName: string;
   projectNumber: string;
+  weitereBaustellen?: string | null;
   invoiceDate: string;
 }
 
@@ -708,7 +752,7 @@ export async function rechnungenNachNummer(
   if (!begriff.trim()) return [];
   return abfragen<RechnungsTreffer>(RECHNUNGEN, companyId, {
     suche: { spalten: ['invoice_number', 'storno_nummer', 'korrektur_nummern'], begriff },
-    spalten: 'id,invoice_number,storno_nummer,korrektur_nummern,customer_name,project_number,invoice_date',
+    spalten: 'id,invoice_number,storno_nummer,korrektur_nummern,customer_name,project_number,weitere_baustellen,invoice_date',
     sortiere: { feld: 'invoiceDate', absteigend: true },
     grenze: max,
   });
@@ -847,11 +891,8 @@ function anlegeDaten(
     leistungBis: leerAlsNull(roh.leistungBis),
   };
 
-  const belege: Record<string, string[]> = {};
-  for (const [art, feld] of ABDECKUNGSARTEN) {
-    const liste = { linkedEntries, linkedOrders, linkedWorkSheets, linkedWartungen, linkedRuestPositionen }[feld];
-    if (liste && liste.length > 0) belege[art] = liste;
-  }
+  // Eine Sammelrechnung nennt ihre Belege je Baustelle (`baustellen[].belege`), nie daneben.
+  const belege = roh.baustellen ? {} : belegeNachArt({ linkedEntries, linkedOrders, linkedWorkSheets, linkedWartungen, linkedRuestPositionen });
 
   return {
     p_kopf: {
@@ -1101,7 +1142,7 @@ export function listRechnungskorrekturen(companyId: string, invoiceId: string) {
 export async function rechnungskorrekturAusstellen(o: {
   rechnungId: string;
   grund: string;
-  positionen: readonly Pick<KorrekturPosition, 'label' | 'qty' | 'unit' | 'unitPrice'>[];
+  positionen: readonly Pick<KorrekturPosition, 'label' | 'qty' | 'unit' | 'unitPrice' | 'projectNumber'>[];
   praefix: string;
   versuch: string;
   /** Rückgaben nach der Rechnung, die damit geklärt sind. */
@@ -1110,7 +1151,7 @@ export async function rechnungskorrekturAusstellen(o: {
   const { data, error } = await derClient().rpc('rechnungskorrektur_ausstellen', {
     p_rechnung: o.rechnungId,
     p_grund: o.grund,
-    p_positionen: o.positionen.map(({ label, qty, unit, unitPrice }) => ({ label, qty, unit, unitPrice })),
+    p_positionen: o.positionen.map(({ label, qty, unit, unitPrice, projectNumber }) => ({ label, qty, unit, unitPrice, ...(projectNumber ? { projectNumber } : {}) })),
     p_praefix: o.praefix,
     p_versuch: o.versuch,
     p_retouren: o.retouren ?? [],
@@ -1239,6 +1280,8 @@ export interface RueckgabeNachRechnung {
   geklaertAm?: number;
   geklaertVonName?: string;
   vermerk?: string;
+  /** Die Baustelle der Rückgabe — auf einer Sammelrechnung mindert die Korrektur genau sie. */
+  projectNumber?: string;
 }
 
 /** Offen über alle Baustellen — oder mit Rechnung alles zu ihr, auch das Geklärte. */
@@ -1246,7 +1289,7 @@ export async function rueckgabenNachRechnung(rechnungId?: string): Promise<Rueck
   const zeilen = await rpcAlle<{
     retoure_id: string; invoice_id: string; invoice_number: string; customer_name: string; artikel: string; einheit: string | null;
     menge: number | string; netto: number | string | null; am: string;
-    geklaert_am: string | null; geklaert_von_name: string | null; vermerk: string | null;
+    geklaert_am: string | null; geklaert_von_name: string | null; vermerk: string | null; project_number: string | null;
   }>('rueckgaben_nach_rechnung', { p_invoice: rechnungId ?? null });
   return zeilen.map((z) => ({
     id: z.retoure_id, rechnungId: z.invoice_id, rechnungNummer: z.invoice_number, kunde: z.customer_name,
@@ -1255,6 +1298,7 @@ export async function rueckgabenNachRechnung(rechnungId?: string): Promise<Rueck
     ...(z.geklaert_am ? { geklaertAm: Date.parse(z.geklaert_am) } : {}),
     ...(z.geklaert_von_name ? { geklaertVonName: z.geklaert_von_name } : {}),
     ...(z.vermerk ? { vermerk: z.vermerk } : {}),
+    ...(z.project_number ? { projectNumber: z.project_number } : {}),
   }));
 }
 

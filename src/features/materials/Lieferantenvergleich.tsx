@@ -16,7 +16,7 @@ import { ErrorState, SkeletonList } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { euroPreis } from '@/lib/betrag';
 import { datumAT, datumAusMs } from '@/lib/datum';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { grundAus } from '@/lib/fehlerGrund';
 
 /**

@@ -9,6 +9,7 @@ import { AktenAngaben, AktenAngabe, AktenVerweis } from '@/components/AktenBerei
 import { EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { datumAT, tagKurz } from '@/lib/datum';
 import { euro } from '@/lib/betrag';
+import { anteilInDerAkte } from '@/features/invoices/sammelrechnung';
 import { offeneSumme, offenerRest, tageUeberfaellig, zahlstandWort } from '@/features/invoices/zahlstand';
 import { tageWortDativ, todayStr } from '@/lib/time';
 import type { Assignment, RechnungsKopf } from '@/types';
@@ -183,7 +184,8 @@ export function RechnungenVorschau({ rechnungen, projectNumber, onOeffnen }: {
   projectNumber: string;
   onOeffnen: (id: string) => void;
 }) {
-  const gueltig = Array.isArray(rechnungen) ? rechnungen.filter((r) => r.paymentStatus !== 'Storniert') : [];
+  // Von einer Sammelrechnung (E-F5) nur, was auf diese Baustelle entfällt: sonst zählte jede ihrer Akten die ganze.
+  const gueltig = Array.isArray(rechnungen) ? rechnungen.filter((r) => r.paymentStatus !== 'Storniert').map(anteilInDerAkte) : [];
   const offen = offeneSumme(gueltig);
   // Ohne, was Rechnungskorrekturen gemindert haben (G-10): sonst ginge „gestellt“ mit „offen“ nicht auf.
   const gestellt = gueltig.reduce((s, r) => s + (Number(r.totalBrutto) || 0) - (r.korrekturBrutto ?? 0), 0);
@@ -208,7 +210,7 @@ export function RechnungenVorschau({ rechnungen, projectNumber, onOeffnen }: {
             </AktenAngaben>
             <ul className="akten-belege">
               {juengste.map((r) => <AktenBelegZeile key={r.id} art="Rechnung" datum={r.invoiceDate} nummer={r.invoiceNumber}
-                stand={<RechnungStand r={r} heute={heute} />} betrag={r.totalBrutto} einheit="brutto" onOeffnen={() => onOeffnen(r.id)} />)}
+                zusatz={r.baustellen && `Anteil an ${r.baustellen.length} Baustellen`} stand={<RechnungStand r={r} heute={heute} />} betrag={r.totalBrutto} einheit="brutto" onOeffnen={() => onOeffnen(r.id)} />)}
             </ul>
           </>
         )}

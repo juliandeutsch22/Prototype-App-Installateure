@@ -37,4 +37,15 @@ describe('mitBeleg', () => {
     // Gegenprobe: das schlichte Zusammenlegen brächte den Storno zurück.
     expect({ ...voll, ...kopf }.cancelledAt).toBe('2026-09-20T10:00:00Z');
   });
+
+  it('eine Sammelrechnung bekommt die Belege je Baustelle zurück, auch nach einer Umnummerierung (E-F5)', () => {
+    const teil = (projectNumber: string) => ({ projectNumber, netto: 50, nachlass: 0, leistungVon: '2026-09-01', leistungBis: '2026-09-01' });
+    const kopf = { ...voll, baustellen: [teil('A-NEU'), teil('B')] } as unknown as RechnungsKopf;
+    const beleg = { ...voll, baustellen: [{ ...teil('A'), belege: { time_entry: ['z1'] } }, { ...teil('B'), belege: { work_sheet: ['s1'] } }] } as unknown as Invoice;
+    expect(mitBeleg(kopf, beleg).baustellen).toEqual([
+      { ...teil('A-NEU'), belege: { time_entry: ['z1'] } }, { ...teil('B'), belege: { work_sheet: ['s1'] } },
+    ]);
+    // Bleibt gleich: eine gewöhnliche Rechnung bekommt kein Feld dazu.
+    expect('baustellen' in mitBeleg(voll as unknown as RechnungsKopf, voll)).toBe(false);
+  });
 });

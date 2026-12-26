@@ -20,6 +20,7 @@ const AUSWAHL: Record<string, string> = {
   'src/components/KundenAuswahl.tsx': 'Kunde wählen',
   'src/components/PersonPicker.tsx': 'Personen wählen',
   'src/features/assignments/RuestlistePlanen.tsx': 'Artikel für die Rüstliste wählen',
+  'src/features/invoices/SammelAuswahlFenster.tsx': 'Baustellen für die Sammelrechnung wählen',
   'src/features/liegenschaften/LiegenschaftAuswahl.tsx': 'Liegenschaft wählen',
   'src/features/materials/OffeneLieferantenartikel.tsx': 'eigenen Artikel zum Lieferantenartikel wählen',
   'src/features/muster/MusterSchreibweise.tsx': 'Musterseite: Tastatur eines Auswahlfelds',

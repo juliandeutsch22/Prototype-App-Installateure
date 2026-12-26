@@ -553,7 +553,7 @@ Artefakte unter **`docs/shk-ausbau/`**:
   - B14 erweitert die Nachkalkulation; fehlende Preise stehen als „unbekannt“ da, nicht als 0.
 - **Neu:**
   - G04 Mehrmengenhinweis (Aufmaß, LV, Angebot);
-  - A10 Sammelabrechnung mehrerer zulässiger Quellen eines Rechnungsempfängers.
+  - A10 Sammelabrechnung mehrerer zulässiger Quellen eines Rechnungsempfängers. — **Gebaut 26.12.2026** (Stand §143).
 - **Abnahme:**
   - Konkurrenztest: Eine Quelle landet nie in zwei Rechnungen.
   - Sammelrechnung mit Storno einer Einzelquelle.

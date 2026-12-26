@@ -43,7 +43,7 @@ Für jede neue Serveraktion gelten zusätzlich die Querschnittsprüfungen:
 | A07 | Zielpreis aus Kalkulation, nur mit Einkaufsrecht | Projektleitung sieht keine Einkaufspreise | Kalkulation ohne Zielpreis wie bisher | |
 | A08 | Entwurf nachrechnen → neue Fassung mit Vergleich alt/neu | versendete und angenommene Fassungen bleiben unantastbar | Fassungen (`vorgaenger_id`) wie bisher | |
 | A09 | Liegenschaft, Top, Beteiligte mit getrennten Rollen | fremder Betrieb | Baustellen ohne Objekt bleiben gültig | |
-| A10 | Sammelabrechnung mehrerer Quellen eines Empfängers; Storno einer Einzelquelle | Quelle in zwei Sammelrechnungen | Einzelrechnung je Baustelle wie bisher | |
+| A10 | Sammelabrechnung mehrerer Quellen eines Empfängers; Storno einer Einzelquelle | Quelle in zwei Sammelrechnungen | Einzelrechnung je Baustelle wie bisher | Gebaut 26.12.2026 (Stand §143): `tests/supabase/sammelrechnung.test.ts`, `tests/durchklick/sammelrechnung.spec.ts` |
 | A11 | strukturierter Eingangsauftrag mündet in die Baustelle | unvollständige Pflichtangaben abgelehnt | – | |
 | B03 | Besichtigung mit Fotos und Dokumenten, offline nach E49 | Zweitzustellung erzeugt nichts doppelt | Terminart „Besichtigung“ wie bisher | |
 | R10 | freigegebenes Aufmaßblatt als Mengenquelle für die Einheitspreisrechnung | doppelte Übernahme ausgeschlossen; Korrektur nur über neuen Stand | Mengen von Hand eintragen bleibt möglich | |

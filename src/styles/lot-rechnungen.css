@@ -142,6 +142,22 @@
     .rechnung-positionen .pos-zeile-text .pos-weg { order: 0; margin-left: 0; text-align: right; }
   }
   /*
+    Sammelrechnung (E-F5): jede Baustelle beginnt mit Luft davor, ihre
+    Tage stehen nicht am Rand der Bezeichnung. Die erste folgt dem Tabellenkopf.
+  */
+  .rechnung-positionen .pos-baustelle .position-titel { margin-bottom: 0.75rem; }
+  .rechnung-positionen .pos-baustelle-ende + .pos-baustelle > td { padding-top: 1.5rem; }
+  .rechnung-positionen .pos-baustelle-ende > td { padding-block: 0.75rem; }
+  @media (max-width: 1199px) {
+    .rechnung-positionen .pos-baustelle-ende + .pos-baustelle > td { padding-top: 0.75rem; }
+    .rechnung-positionen .pos-baustelle-ende > td { padding-block: 0; grid-column: 1 / -1; }
+    .rechnung-positionen .pos-baustelle-ende > .pos-weg { display: none; }
+  }
+  /* In der Flucht der Beträge darüber, neben denen am Tablet der Papierkorb steht. */
+  @media (min-width: 760px) and (max-width: 1199px) {
+    .rechnung-positionen .pos-baustelle-ende > td { padding-right: var(--pos-rand); }
+  }
+  /*
     16 px wie jedes Eingabefeld (E97, D3-2): darunter vergrößert iOS die Seite
     beim Antippen. Schmale Polsterung, damit die Zahl ganz hineinpasst; die
     Tasthöhe bleibt bei 44 px. Der Fokus ist ein deckender Rand in Petrol —

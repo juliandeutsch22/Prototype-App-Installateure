@@ -14,6 +14,7 @@ import { grundAus } from '@/lib/fehlerGrund';
 import { menge } from '@/lib/menge';
 import { leseZahl, preisAlsText, zahlAlsText, zahlOder } from '@/lib/zahl';
 import { korrekturPdfLaden } from './belegeLaden';
+import { gleicheBaustelle } from './sammelrechnung';
 import { istPreiszeile, positionNetto } from './totals';
 import { zahlstand } from './zahlstand';
 
@@ -30,21 +31,25 @@ interface Zeile {
   qty: string;
   unit: string;
   preis: string;
+  /** Auf einer Sammelrechnung die Baustelle, deren Betrag sich mindert — leer, solange sie niemand gewählt hat. */
+  baustelle: string;
   /** Die Rückgabe, die mit dieser Zeile geklärt ist. */
   retoure?: string;
 }
 
 const neueZeile = (mehr: Partial<Zeile> = {}): Zeile => ({
-  id: crypto.randomUUID(), position: '', label: '', qty: '1', unit: 'Pauschale', preis: '', ...mehr,
+  id: crypto.randomUUID(), position: '', label: '', qty: '1', unit: 'Pauschale', preis: '', baustelle: '', ...mehr,
 });
 
 /**
  * Der Preis je Einheit, wie der Kunde ihn schuldet: nach dem Rabatt der
  * Position und dem anteiligen Rabatt der Rechnung. Mit dem Listenpreis
  * bekäme er für ein zurückgegebenes Stück mehr zurück, als er dafür zahlt.
+ * Auf einer Sammelrechnung gilt der Nachlass ihrer Baustelle.
  */
-function preisNachRabatt(inv: Invoice, zeile: { netto?: number; menge: number }): number {
-  const anteil = inv.subtotalNetto && inv.discountAmount ? 1 - inv.discountAmount / inv.subtotalNetto : 1;
+function preisNachRabatt(inv: Invoice, zeile: { netto?: number; menge: number }, baustelle?: string | null): number {
+  const teil = inv.baustellen?.find((b) => gleicheBaustelle(b.projectNumber, baustelle));
+  const anteil = teil ? teil.netto / (teil.netto + teil.nachlass) : inv.subtotalNetto && inv.discountAmount ? 1 - inv.discountAmount / inv.subtotalNetto : 1;
   return zeile.netto && zeile.menge ? aufStellen((zeile.netto / zeile.menge) * anteil, 4) : 0;
 }
 
@@ -81,7 +86,8 @@ export default function KorrekturFenster({ fall, company, betriebsSatz, praefix,
     setZeilen(rueck.length > 0
       ? rueck.map((r) => neueZeile({
           label: `Rückgabe ${r.artikel}`, qty: zahlAlsText(r.menge), unit: r.einheit,
-          preis: r.netto ? preisAlsText(preisNachRabatt(fall.inv, r)) : '', retoure: r.id,
+          preis: r.netto ? preisAlsText(preisNachRabatt(fall.inv, r, r.projectNumber)) : '', retoure: r.id,
+          baustelle: fall.inv.baustellen?.find((b) => gleicheBaustelle(b.projectNumber, r.projectNumber))?.projectNumber ?? '',
         }))
       : [neueZeile()]);
   }, [fall]);
@@ -119,11 +125,15 @@ export default function KorrekturFenster({ fall, company, betriebsSatz, praefix,
   }
 
   const positionen = (inv.positions ?? []).map((p, i) => ({ p, i })).filter(({ p }) => istPreiszeile(p) && p.netto > 0 && p.qty > 0);
+  const wahlen = (liste: typeof positionen) => liste.map(({ p, i }) => (
+    <option key={i} value={String(i)}>{`${p.label} (${menge(p.qty, p.unit)})`}</option>
+  ));
   const aendern = (id: string, neu: Partial<Zeile>) => setZeilen((alt) => alt.map((z) => (z.id === id ? { ...z, ...neu } : z)));
 
   // Dieselbe Rechnung wie `rechnungskorrektur_ausstellen` — dort gilt sie, hier steht sie zur Ansicht.
   const satz = inv.reverseCharge ? 0 : inv.vatRate ?? betriebsSatz;
-  const netto = cent(zeilen.reduce((s, z) => s + positionNetto(zahlOder(z.qty, 0), zahlOder(z.preis, 0)), 0));
+  const summe = (von: Zeile[]) => cent(von.reduce((s, z) => s + positionNetto(zahlOder(z.qty, 0), zahlOder(z.preis, 0)), 0));
+  const netto = summe(zeilen);
   const restNetto = cent((inv.gesamtNetto ?? inv.totalNetto) - (inv.korrekturNetto ?? 0));
   const restVat = cent((inv.gesamtVat ?? inv.totalVat) - (inv.korrekturVat ?? 0));
   const steuer = netto === restNetto ? restVat : Math.min(cent(netto * satz), restVat);
@@ -133,7 +143,11 @@ export default function KorrekturFenster({ fall, company, betriebsSatz, praefix,
     korrekturBrutto: cent((inv.korrekturBrutto ?? 0) + brutto),
     bezahltBetrag: cent((inv.bezahltBetrag ?? 0) + brutto),
   });
-  const zuViel = netto > restNetto;
+  // Auf einer Sammelrechnung endet die Minderung an der Baustelle, nicht erst an der ganzen Rechnung.
+  const ueberzogen = inv.baustellen
+    ?.map((b) => ({ nummer: b.projectNumber, rest: cent(b.netto - (inv.korrekturBaustellen?.[b.projectNumber] ?? 0)) }))
+    .find((b) => summe(zeilen.filter((z) => z.baustelle === b.nummer)) > b.rest);
+  const zuViel = netto > restNetto || !!ueberzogen;
 
   return (
     <ConfirmDialog
@@ -153,7 +167,11 @@ export default function KorrekturFenster({ fall, company, betriebsSatz, praefix,
           if (!z.label.trim()) throw new Error(`${wo}Bitte angeben, was gemindert wird.`);
           if (qty.fehler || preis.fehler) throw new Error(`${wo}${qty.fehler ?? preis.fehler}`);
           if (!((qty.wert ?? 0) > 0) || !((preis.wert ?? 0) > 0)) throw new Error(`${wo}Menge und Einzelpreis müssen über null liegen.`);
-          return { label: z.label.trim(), qty: qty.wert!, unit: z.unit.trim() || 'Pauschale', unitPrice: preis.wert! };
+          if (inv.baustellen && !z.baustelle) throw new Error(`${wo}Bitte die Baustelle wählen, deren Betrag sich mindert.`);
+          return {
+            label: z.label.trim(), qty: qty.wert!, unit: z.unit.trim() || 'Pauschale', unitPrice: preis.wert!,
+            ...(inv.baustellen ? { projectNumber: z.baustelle } : {}),
+          };
         });
         const neu = await rechnungskorrekturAusstellen({
           rechnungId: inv.id, grund: grund.trim(), positionen: fertig, praefix, versuch: versuch.current,
@@ -193,15 +211,26 @@ export default function KorrekturFenster({ fall, company, betriebsSatz, praefix,
                       aendern(z.id, wahl
                         ? {
                             position: e.target.value, label: wahl.p.label, qty: zahlAlsText(wahl.p.qty),
-                            unit: wahl.p.unit, preis: preisAlsText(preisNachRabatt(inv, { netto: wahl.p.netto, menge: wahl.p.qty })),
+                            unit: wahl.p.unit, preis: preisAlsText(preisNachRabatt(inv, { netto: wahl.p.netto, menge: wahl.p.qty }, wahl.p.projectNumber)),
+                            baustelle: inv.baustellen?.find((b) => gleicheBaustelle(b.projectNumber, wahl.p.projectNumber))?.projectNumber ?? '',
                           }
-                        : { position: '', label: '', qty: '1', unit: 'Pauschale', preis: '' });
+                        : { position: '', label: '', qty: '1', unit: 'Pauschale', preis: '', baustelle: '' });
                     }}
                   >
                     <option value="">Nachlass oder anderes</option>
-                    {positionen.map(({ p, i: stelle }) => (
-                      <option key={stelle} value={String(stelle)}>{`${p.label} (${menge(p.qty, p.unit)})`}</option>
-                    ))}
+                    {inv.baustellen
+                      ? inv.baustellen.map((b) => (
+                          <optgroup key={b.projectNumber} label={`Baustelle ${b.projectNumber}`}>
+                            {wahlen(positionen.filter(({ p }) => gleicheBaustelle(p.projectNumber, b.projectNumber)))}
+                          </optgroup>
+                        ))
+                      : wahlen(positionen)}
+                  </SelectField>
+                )}
+                {inv.baustellen && z.position === '' && (
+                  <SelectField id={`korrektur-baustelle-${i}`} label={`Baustelle${nr}`} value={z.baustelle} onChange={(e) => aendern(z.id, { baustelle: e.target.value })}>
+                    <option value="">Bitte wählen</option>
+                    {inv.baustellen.map((b) => <option key={b.projectNumber} value={b.projectNumber}>{b.projectNumber}</option>)}
                   </SelectField>
                 )}
                 {z.position === '' && (
@@ -243,7 +272,11 @@ export default function KorrekturFenster({ fall, company, betriebsSatz, praefix,
           )}
           {zuViel && (
             <Hinweiszeile stufe="fehl" role="alert">
-              <p>Verrechnet sind noch {euro(restNetto)} netto — mehr lässt sich nicht mindern.</p>
+              <p>
+                {ueberzogen
+                  ? `Auf der Baustelle ${ueberzogen.nummer} sind noch ${euro(ueberzogen.rest)} netto verrechnet — mehr lässt sich dort nicht mindern.`
+                  : `Verrechnet sind noch ${euro(restNetto)} netto — mehr lässt sich nicht mindern.`}
+              </p>
             </Hinweiszeile>
           )}
           <InfoHint about="die Rechnungskorrektur">

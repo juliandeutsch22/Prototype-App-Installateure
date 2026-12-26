@@ -2,6 +2,8 @@
  * EINE SCHREIBWEISE FÜR MENGEN (Durchsicht 23.11.2026, D3-B4): Zahl und
  * Einheit, „12 Stk“ — statt „×12“, „40 × Rohr“ und „Menge 12“.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { menge } from '@/lib/menge';
 import { fmtMenge } from '@/lib/belegLayout';
@@ -19,5 +21,17 @@ describe('menge', () => {
 
   it('bleibt gleich: der Beleg schreibt seine Menge selbst', () => {
     expect(fmtMenge(8.5)).toBe('8,5');
+  });
+
+  /*
+    Die Startseite lud die ganze Belegzeichnung mit, weil die Rüstliste von
+    dort nur die Zahlform holte (26.12.2026). Belege dürfen, Ansichten nicht.
+  */
+  it('holt die Zahlform nur in Belegen aus der Belegzeichnung', () => {
+    const wurzel = path.resolve(__dirname, '../../src');
+    const falsch = (readdirSync(wurzel, { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !/pdf\.ts$/i.test(f))
+      .filter((f) => /import \{[^}]*\bfmtMenge\b[^}]*\} from '@\/lib\/belegLayout'/.test(readFileSync(path.join(wurzel, f), 'utf8')));
+    expect(falsch).toEqual([]);
   });
 });

@@ -35,7 +35,7 @@ import { MehrAnzeigen } from '@/components/LotBausteine';
 import { List, ListRow } from '@/components/ListRow';
 import { useAbTablet } from '@/lib/useAbTablet';
 import { useModul } from '@/lib/useModule';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { VerkaufspreiseHinweis } from './VerkaufspreiseNachziehen';
 import '@/styles/ansicht-katalogimport.css';
 

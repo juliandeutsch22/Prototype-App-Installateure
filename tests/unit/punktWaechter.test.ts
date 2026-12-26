@@ -29,6 +29,7 @@ const BLEIBT: Record<string, { join: number; ketten: number; grund: string }> = 
   'src/features/accounting/hoursPdf.ts': { join: 1, ketten: 0, grund: 'Stundennachweis als PDF — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
   'src/features/invoices/ebinterface.ts': { join: 1, ketten: 0, grund: 'E-Rechnung (XML) — Text in einem Datenfeld, kein Bildschirm' },
   'src/features/invoices/pdf.ts': { join: 1, ketten: 0, grund: 'Rechnung als PDF — ein Beleg, kein Bildschirm; geprüft Byte für Byte' },
+  'src/features/invoices/sammelVorschau.ts': { join: 1, ketten: 0, grund: 'Zeile der Baustelle auf der Sammelrechnung — der Text eines Belegs, im Feld änderbar' },
   'src/features/assignments/WochenEintraege.tsx': { join: 1, ketten: 0, grund: 'Hinweistext der Kachel (`title`, `aria-label`) — eine Zeichenkette' },
   'src/features/termine/terminText.ts': { join: 1, ketten: 0, grund: 'Name eines Termins in Rückfrage und Vorlesetext — eine Zeichenkette; die Liste setzt `Angaben`' },
   'src/lib/baustellenTitel.ts': { join: 2, ketten: 0, grund: 'Eintrag im Auswahlfeld des Geräts (E91): eine Zeichenkette ohne Schrift und Abstand' },

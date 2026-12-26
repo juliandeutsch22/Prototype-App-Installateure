@@ -2385,6 +2385,29 @@ export interface LeistungsnachweisZeile {
   typ: string;
   taetigkeit: string;
   minuten: number;
+  /** Nur auf einer Sammelrechnung: zu welcher Baustelle die Stunden gehören. */
+  baustelle?: string;
+}
+
+/**
+ * EINE BAUSTELLE EINER SAMMELRECHNUNG (E-F5) — was für sie allein gilt. Netto
+ * und Kennung setzt die Datenbank; Tag oder Zeitraum gehören zu jeder Leistung
+ * (§ 11 Abs 1 Z 3 lit d UStG).
+ */
+export interface SammelTeil {
+  projectId?: string;
+  projectNumber: string;
+  /** Die Positionen dieser Baustelle nach ihrem Nachlass. */
+  netto: number;
+  nachlass: number;
+  leistungVon: string;
+  leistungBis: string;
+  /** Nach Aufwand abgerechnet: dann galt der Rabatt der ganzen Rechnung, sonst der ihres Angebots. */
+  nachAufwand?: boolean;
+  /** Woraus der Nachlass entstand — für den Beleg und „Stornieren und neu ausstellen“. */
+  rabatt?: InvoiceDiscount | null;
+  /** Ihre Belege nach der Art in der Abdeckung — beim Ausstellen mitgegeben, beim Lesen von dort. */
+  belege?: Record<string, string[]>;
 }
 
 export interface Invoice {
@@ -2392,6 +2415,15 @@ export interface Invoice {
   companyId: string;
   invoiceNumber: string; // 'RE-YYYY-NNNN'
   projectNumber: string;
+  /**
+   * SAMMELRECHNUNG (E-F5): ihre Baustellen in der Reihenfolge des Belegs, die
+   * erste ist die im Kopf. Fehlt auf jeder gewöhnlichen Rechnung.
+   */
+  baustellen?: SammelTeil[] | null;
+  /** Die Nummern ab der zweiten, mit Komma getrennt — setzt die Datenbank, für Liste und Suche. */
+  weitereBaustellen?: string | null;
+  /** Was Rechnungskorrekturen je Baustelle gemindert haben (netto) — setzt die Datenbank. */
+  korrekturBaustellen?: Record<string, number> | null;
   /** Der Kunde im Stamm, beim Ausstellen festgehalten; fehlt auf Rechnungen aus der Zeit vor der Verknüpfung. */
   customerId?: string;
   customerName: string;
@@ -2432,8 +2464,10 @@ export interface Invoice {
    */
   positions?: {
     label: string; qty: number; unit: string; unitPrice: number; netto: number;
-    /** Titel und Text tragen keinen Preis (M18); ohne Angabe eine Position. */
-    art?: 'position' | 'titel' | 'text';
+    /** Titel, Text und die Zeile einer Baustelle tragen keinen Preis (M18, E-F5); ohne Angabe eine Position. */
+    art?: 'position' | 'titel' | 'text' | 'baustelle';
+    /** Auf einer Sammelrechnung: zu welcher Baustelle die Zeile gehört — setzt die Datenbank. */
+    projectNumber?: string | null;
     /** Nachlass auf diese Position in Prozent; das Netto ist schon nach Abzug. */
     rabattProzent?: number | null;
     /** Der Katalogartikel aus dem Angebot (Runde 3, M12) — für den Einkaufspreis. */
@@ -2861,6 +2895,8 @@ export interface KorrekturPosition {
   unit: string;
   unitPrice: number;
   netto: number;
+  /** Bei einer Sammelrechnung: die Baustelle, deren Betrag sich mindert. */
+  projectNumber?: string | null;
 }
 
 /**

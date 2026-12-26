@@ -33,7 +33,7 @@ import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { datumAusMs } from '@/lib/datum';
 import { downloadCsv } from '@/features/accounting/export';
 import {

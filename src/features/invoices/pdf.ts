@@ -38,9 +38,10 @@ function fmtDatum(iso: string): string {
     year: 'numeric',
   });
 }
-import type { Company, LeistungsnachweisZeile, Project, RechnungsArt, Vorrechnung } from '@/types';
+import type { Company, LeistungsnachweisZeile, Project, RechnungsArt, SammelTeil, Vorrechnung } from '@/types';
 import { leistungsnachweisZeilen } from './leistungsnachweis';
 import { INVOICE_DEFAULTS, type AssembledInvoice } from './assemble';
+import { baustellenKopf, belegPositionen } from './sammelrechnung';
 import { mitAbzug } from './vorrechnungen';
 import { zugesagterSkonto } from './skonto';
 import { cent, euroBetrag } from '@/lib/betrag';
@@ -79,6 +80,8 @@ export const UEBERSCHRIFT: Record<RechnungsArt, string> = {
 export function generateInvoicePdf(opts: {
   company: Company;
   project: Pick<Project, 'customerName' | 'address' | 'projectNumber'>;
+  /** Die Baustellen einer Sammelrechnung — Zeitraum, Nachlass und Netto je Baustelle (E-F5). */
+  baustellen?: SammelTeil[] | null;
   invoiceNumber: string;
   invoiceDate: string;
   dueDate: string;
@@ -175,7 +178,7 @@ export function generateInvoicePdf(opts: {
     ['Rechnungsnummer', invoiceNumber],
     ['Rechnungsdatum', fmtDatum(invoiceDate)],
     ['Zahlungsziel', fmtDatum(dueDate)],
-    ['Baustelle', project.projectNumber],
+    baustellenKopf(project.projectNumber, opts.baustellen),
   ];
   if (leistungVon && leistungBis) {
     /*
@@ -242,7 +245,7 @@ export function generateInvoicePdf(opts: {
 
   // Positionstabelle
   positionsTabelle(doc, autoTable, {
-    positions: assembled.positions,
+    positions: belegPositionen(assembled.positions, opts.baustellen),
     fuss: summenZeilen({ assembled, vatRate, rc, abzuege, forderung }),
     startY: Math.max(TABELLE_AB + 3, zusatzY + 1),
   });
@@ -290,7 +293,7 @@ export function generateInvoicePdf(opts: {
   y = platzFuer(doc, y, zahlung.length * 5 + 5);
   doc.text(zahlung, RAND, y);
   y += zahlung.length * 5;
-  doc.text(`Verwendungszweck: ${invoiceNumber} / ${project.projectNumber}`, RAND, y);
+  doc.text(`Verwendungszweck: ${invoiceNumber}${opts.baustellen?.length ? '' : ` / ${project.projectNumber}`}`, RAND, y);
 
   /*
     DER PFLICHTSATZ — § 11 Abs 1a UStG verlangt ihn im Wortlaut.
@@ -325,7 +328,7 @@ export function generateInvoicePdf(opts: {
     titel(doc, 'Leistungsnachweis', 25);
     doc.setFontSize(9).setTextColor(...GRAU);
     doc.text(
-      [`zu ${UEBERSCHRIFT[art]} ${invoiceNumber}`, `Baustelle ${project.projectNumber}`, project.customerName]
+      [`zu ${UEBERSCHRIFT[art]} ${invoiceNumber}`, opts.baustellen?.length ? '' : `Baustelle ${project.projectNumber}`, project.customerName]
         .filter(Boolean)
         .join(' · '),
       RAND,
@@ -339,7 +342,13 @@ export function generateInvoicePdf(opts: {
       // Ohne die Stundenspalte ist ein Leistungsnachweis als Beleg wertlos —
       // der Kunde kann die Rechnungssumme sonst nicht nachvollziehen.
       head: [['Datum', 'Mitarbeiter', 'Typ', 'Tätigkeit / Notiz', 'Std.']],
-      body: nachweis.map((z) => [fmtDate(z.datum), z.mitarbeiter, z.typ, z.taetigkeit, fmtHours(z.minuten)]),
+      // Auf einer Sammelrechnung steht vor den Stunden jeder Baustelle ihre Nummer.
+      body: nachweis.flatMap((z, i) => [
+        ...(z.baustelle && z.baustelle !== nachweis[i - 1]?.baustelle
+          ? [[{ content: `Baustelle ${z.baustelle}`, colSpan: 5, styles: { fontStyle: 'bold' as const } }]]
+          : []),
+        [fmtDate(z.datum), z.mitarbeiter, z.typ, z.taetigkeit, fmtHours(z.minuten)],
+      ]),
       foot: [['', '', '', 'Summe', fmtHours(totalMin)]],
       columnStyles: {
         0: { cellWidth: 22 },

@@ -1,5 +1,6 @@
-import type { Company, Customer, Invoice, RechnungsArt, Rechnungskorrektur, Vorrechnung } from '@/types';
+import type { Company, Customer, Invoice, InvoiceDiscount, RechnungsArt, Rechnungskorrektur, SammelTeil, Vorrechnung } from '@/types';
 import { cent, discountLabel, istPreiszeile, rabattAnteil } from './totals';
+import { alleBaustellen, belegPositionen, korrekturPositionen } from './sammelrechnung';
 import { mitAbzug } from './vorrechnungen';
 import { centBisher, skontoBisher } from './rundungBisher';
 import { aufStellen, euro, euroBetrag } from '@/lib/betrag';
@@ -210,6 +211,8 @@ interface Zeile {
   rabatt?: { basis: number; prozent: number; betrag: number };
   betrag: number;
   steuer: Steuer;
+  /** Auf einer Sammelrechnung: Baustelle und Zeitraum dieser Leistung (§ 11 Abs 1 Z 3 lit d UStG). */
+  teil?: SammelTeil;
 }
 
 interface Gruppe {
@@ -224,7 +227,8 @@ interface Beleg {
   gruppen: Gruppe[];
   /** Was nach den Gruppen noch zu sagen war (Titel ohne Positionen am Ende). */
   fussText: string[];
-  rabatt: { basis: number; prozent?: number; betrag: number; text: string } | null;
+  /** Der Rabatt der Rechnung — auf einer Sammelrechnung einer je Baustelle. */
+  rabatte: { basis: number; prozent?: number; betrag: number; text: string }[];
   steuern: Map<string, { steuer: Steuer; netto: number; ust: number }>;
   forderung: number;
   ruecklass: { betrag: number; text: string; bis: string } | null;
@@ -255,7 +259,8 @@ function mitKorrektur(o: EbiOptionen): EbiOptionen {
       totalNetto: Math.abs(k.netto),
       totalVat: Math.abs(k.vat),
       totalBrutto: Math.abs(k.brutto),
-      positions: k.positionen.map((p) => ({ ...p, qty: Math.abs(p.qty), netto: Math.abs(p.netto) })),
+      baustellen: undefined,
+      positions: korrekturPositionen(k.positionen).map((p) => ({ ...p, qty: Math.abs(p.qty), netto: Math.abs(p.netto) })),
       // Was zur Rechnung gehört und nicht zu dem, was gemindert wird.
       gesamtNetto: undefined, gesamtVat: undefined, gesamtBrutto: undefined,
       subtotalNetto: undefined, discount: undefined, discountAmount: undefined,
@@ -278,10 +283,13 @@ function belegRechnen(o: EbiOptionen): Beleg {
     if (aktuell.zeilen.length > 0) gruppen.push(aktuell);
     else wartenderKopf = [...wartenderKopf, ...aktuell.kopf];
   };
-  (inv.positions ?? []).forEach((p, i) => {
+  let nr = -1;
+  const teile = inv.baustellen ?? [];
+  belegPositionen(inv.positions ?? [], teile).forEach((p, i) => {
     const art = p.art ?? 'position';
     const text = (p.label ?? '').trim();
-    if (art === 'titel') {
+    if (art === 'baustelle') nr += 1;
+    if (art === 'titel' || art === 'baustelle') {
       schliessen();
       aktuell = { kopf: [...wartenderKopf, ...(text ? [text] : [])], zeilen: [] };
       wartenderKopf = [];
@@ -317,6 +325,7 @@ function belegRechnen(o: EbiOptionen): Beleg {
       ...(prozent ? { rabatt: { basis, prozent, betrag: cent(basis - netto) } } : {}),
       betrag: netto,
       steuer: haupt,
+      ...(teile[nr] ? { teil: teile[nr] } : {}),
     });
   });
   schliessen();
@@ -331,14 +340,16 @@ function belegRechnen(o: EbiOptionen): Beleg {
   };
   const subtotal = cent(inv.subtotalNetto ?? gesamt.totalNetto);
   const rabattBetrag = cent(inv.discountAmount ?? 0);
-  const rabatt = rabattBetrag > 0 && inv.discount
-    ? {
-        basis: subtotal,
-        ...(inv.discount.mode === 'percent' ? { prozent: inv.discount.value } : {}),
-        betrag: rabattBetrag,
-        text: discountLabel(inv.discount),
-      }
-    : null;
+  const rabattAus = (basis: number, betrag: number, r: InvoiceDiscount, zusatz = '') => ({
+    basis,
+    ...(r.mode === 'percent' ? { prozent: r.value } : {}),
+    betrag,
+    text: `${discountLabel(r)}${zusatz}`,
+  });
+  const rabatte = !(rabattBetrag > 0 && inv.discount) ? []
+    : teile.length === 0 ? [rabattAus(subtotal, rabattBetrag, inv.discount)]
+      : teile.filter((t) => t.nachlass > 0).map((t) =>
+        rabattAus(cent(t.netto + t.nachlass), t.nachlass, t.rabatt ?? { mode: 'amount', value: t.nachlass }, `, Baustelle ${t.projectNumber}`));
 
   const summePositionen = cent(gruppen.reduce((s, g) => s + g.zeilen.reduce((t, z) => t + z.betrag, 0), 0));
   if (Math.abs(summePositionen - subtotal) > 0.005) {
@@ -400,7 +411,7 @@ function belegRechnen(o: EbiOptionen): Beleg {
 
   const nummer = o.storno ? (inv.stornoNummer ?? '') : inv.invoiceNumber;
   const datum = o.storno ? (stornoBelegTag(inv) ?? '') : inv.invoiceDate;
-  return { art, nummer, datum, gruppen, fussText, rabatt, steuern, forderung, ruecklass, zahlbetrag, skonto, abweichungen };
+  return { art, nummer, datum, gruppen, fussText, rabatte, steuern, forderung, ruecklass, zahlbetrag, skonto, abweichungen };
 }
 
 function datumAT(iso: string): string {
@@ -582,6 +593,21 @@ function steuerZeile(w: Schreiber, s: Steuer, netto: number, ust?: number) {
   w.zu('TaxItem');
 }
 
+/** Wann und wo geleistet wurde — für die ganze Rechnung oder, auf einer Sammelrechnung, je Zeile. */
+function lieferung(w: Schreiber, von: string, bis: string, text: string) {
+  w.auf('Delivery');
+  if (von === bis) w.wert('Date', von);
+  else {
+    w.auf('Period');
+    w.wert('FromDate', von);
+    w.wert('ToDate', bis);
+    w.zu('Period');
+  }
+  // e-Rechnung.gv.at nimmt hier höchstens 500 Zeichen.
+  w.wert('Description', text.slice(0, 500));
+  w.zu('Delivery');
+}
+
 function anschrift(w: Schreiber, name: string, a: Anschrift, kontakt: { email?: string | null; telefon?: string | null } = {}) {
   w.auf('Address');
   w.wert('Name', name);
@@ -659,20 +685,10 @@ export function ebInterfaceXml(roh: EbiOptionen): string {
   }
 
   if (inv.leistungVon && inv.leistungBis) {
-    w.auf('Delivery');
-    if (inv.leistungVon === inv.leistungBis) w.wert('Date', inv.leistungVon);
-    else {
-      w.auf('Period');
-      w.wert('FromDate', inv.leistungVon);
-      w.wert('ToDate', inv.leistungBis);
-      w.zu('Period');
-    }
     const ort = inv.leistungsort?.trim();
-    const zeile = [`Baustelle ${inv.projectNumber}`, ort && ort !== inv.address?.trim() ? `Ort der Leistung: ${ort}` : '']
+    const zeile = [`${inv.baustellen?.length ? 'Baustellen' : 'Baustelle'} ${alleBaustellen(inv)}`, ort && ort !== inv.address?.trim() ? `Ort der Leistung: ${ort}` : '']
       .filter(Boolean).join(' · ');
-    // e-Rechnung.gv.at nimmt hier höchstens 500 Zeichen.
-    w.wert('Description', zeile.slice(0, 500));
-    w.zu('Delivery');
+    lieferung(w, inv.leistungVon, inv.leistungBis, zeile);
   }
 
   // Der Rechnungssteller.
@@ -725,6 +741,7 @@ export function ebInterfaceXml(roh: EbiOptionen): string {
         w.zu('ReductionListLineItem');
         w.zu('ReductionAndSurchargeListLineItemDetails');
       }
+      if (z.teil) lieferung(w, z.teil.leistungVon, z.teil.leistungBis, `Baustelle ${z.teil.projectNumber}`);
       if (position) {
         w.auf('InvoiceRecipientsOrderReference');
         w.wert('OrderID', ref);
@@ -747,16 +764,18 @@ export function ebInterfaceXml(roh: EbiOptionen): string {
   }
   w.zu('Details');
 
-  if (b.rabatt) {
+  if (b.rabatte.length) {
     const haupt = steuerDerRechnung(inv);
     w.auf('ReductionAndSurchargeDetails');
-    w.auf('Reduction');
-    w.wert('BaseAmount', d2(b.rabatt.basis));
-    if (b.rabatt.prozent !== undefined) w.wert('Percentage', d2(b.rabatt.prozent));
-    w.wert('Amount', d2(b.rabatt.betrag));
-    w.wert('Comment', b.rabatt.text);
-    steuerZeile(w, haupt, b.rabatt.betrag);
-    w.zu('Reduction');
+    for (const r of b.rabatte) {
+      w.auf('Reduction');
+      w.wert('BaseAmount', d2(r.basis));
+      if (r.prozent !== undefined) w.wert('Percentage', d2(r.prozent));
+      w.wert('Amount', d2(r.betrag));
+      w.wert('Comment', r.text);
+      steuerZeile(w, haupt, r.betrag);
+      w.zu('Reduction');
+    }
     w.zu('ReductionAndSurchargeDetails');
   }
 

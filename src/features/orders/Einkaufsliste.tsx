@@ -38,7 +38,6 @@ import { List, ListRow } from '@/components/ListRow';
 import { InputField, SelectField, FormGrid } from '@/components/Field';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { fmtMenge } from '@/lib/belegLayout';
 import {
   anmerkungText,
   einkaufsliste,
@@ -1020,7 +1019,7 @@ function LagerPostenFormular({
   const ve = gewaehlt?.verpackungseinheit ?? null;
   const mengeZahl = zahlOder(menge, NaN);
   const packungen = artikelEinheit && ve && ve > 0 && Number.isFinite(mengeZahl) && mengeZahl > 0
-    ? `= ${fmtMenge(mengeZahl / ve)} ${mengeZahl / ve === 1 ? 'Packung' : 'Packungen'} zu ${fmtMenge(ve)} ${artikelEinheit}`
+    ? `= ${mengeText(mengeZahl / ve)} ${mengeZahl / ve === 1 ? 'Packung' : 'Packungen'} zu ${mengeText(ve)} ${artikelEinheit}`
     : '';
 
   async function speichern() {

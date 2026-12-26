@@ -3,7 +3,7 @@ import { katalogNachIds, sucheKatalog } from '@/lib/db/materials';
 import { gefundenUeberText, type MitNummer } from '@/lib/katalogTreffer';
 import { createReturn, createReturnInOrt, retoureRahmen, type RetoureRahmen } from '@/lib/db/materialOrders';
 import Hinweiszeile from '@/components/Hinweiszeile';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { useAuth } from '@/app/AuthContext';
 import { canProcessOrders } from '@/lib/permissions';
 import { useLagerorte } from './useLagerorte';

@@ -11,6 +11,7 @@ import { stornoBelegTag } from './stornoBelegTag';
 import { ZipSchreiber } from '@/lib/zip';
 import { datumAT } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
+import { alleBaustellen } from './sammelrechnung';
 
 /**
  * Das Belegarchiv: alle Rechnungen und Stornorechnungen eines Zeitraums als
@@ -70,7 +71,7 @@ export function mahnungenCsv(gemahnt: GemahnteRechnung[]): string {
   const zeilen = gemahnt.map((g) => [
     g.invoiceNumber,
     g.customerName,
-    g.projectNumber ?? '',
+    alleBaustellen(g),
     betrag(g.totalBrutto),
     STUFE[g.mahnstufe ?? 0] ?? String(g.mahnstufe),
     g.gemahntAm ? datumAT(g.gemahntAm) : '',

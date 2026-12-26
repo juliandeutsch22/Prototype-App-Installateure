@@ -5,7 +5,7 @@
  * CSV). Gebucht wird in der Datenbank (`inventur_buchen`).
  */
 import type { InventurErgebnis, ZaehllisteVoll, ZaehllistenZeile } from '@/lib/db/inventur';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { csvZelle } from '@/lib/csvZelle';
 import { datumAT, datumAusMs } from '@/lib/datum';
 

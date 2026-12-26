@@ -186,6 +186,9 @@ export const LESENDE_FUNKTIONEN: ReadonlySet<string> = new Set([
   // G-10 (Paket 24): Rückgaben auf schon verrechnete Ware.
   'rueckgaben_nach_rechnung',
   'ruest_angefordert',
+  // E-F5: welche Baustellen auf eine Sammelrechnung können, und die Sammelrechnungen einer Baustelle.
+  'sammelrechnung_auswahl',
+  'sammelrechnungen_der_baustellen',
   'schein_einkaufspreise',
   'schein_loeschbar',
   // M-6 (Paket 25): offene Verbrauchsentscheidungen.

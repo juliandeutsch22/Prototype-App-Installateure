@@ -14,7 +14,7 @@ import { List, ListRow } from '@/components/ListRow';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import { ZahlWertFeld } from '@/components/ZahlFeld';
 import { mengeFehler } from '@/lib/einheit';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { imLager } from '@/features/orders/lagerartikel';
 import type { DeckungsDaten } from '@/lib/db/materialdeckung';
 import { formularDeckung, type DeckungsZustand } from './materialDeckung';

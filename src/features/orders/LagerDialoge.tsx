@@ -17,7 +17,7 @@ import { LotVerlauf, MehrAnzeigen } from '@/components/LotBausteine';
 import { SkeletonList } from '@/components/States';
 import { zahlAlsText, zahlOder } from '@/lib/zahl';
 import { mengeFehler } from '@/lib/einheit';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { datumAusMs } from '@/lib/datum';
 import { HAUPTLAGER, ortName, ortNameVon } from './lagerorte';
 import { eingangVerteilen, type EingangsBestellung } from './einkauf';

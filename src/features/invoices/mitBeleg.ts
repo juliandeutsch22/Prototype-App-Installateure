@@ -22,5 +22,12 @@ export function mitBeleg<T extends RechnungsKopf>(kopf: T, voll: Invoice): T & I
     linkedWartungen: voll.linkedWartungen,
     linkedRuestPositionen: voll.linkedRuestPositionen,
     leistungsnachweis: voll.leistungsnachweis,
+    /*
+      AUF EINER SAMMELRECHNUNG (E-F5) HÄNGEN DIE BELEGE AN IHRER BAUSTELLE.
+      Ohne sie kam „Stornieren und neu ausstellen“ ohne Belege heraus, und
+      alle Stunden galten danach wieder als offen. Nach der Reihenfolge, nicht
+      nach der Nummer: die Baustelle kann inzwischen umnummeriert sein.
+    */
+    ...(kopf.baustellen ? { baustellen: kopf.baustellen.map((b, i) => ({ ...b, belege: voll.baustellen?.[i]?.belege })) } : {}),
   } as T & Invoice;
 }

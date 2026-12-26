@@ -606,7 +606,8 @@ const ZEITREGELN = /\/src\/lib\/(dienstAm|standardZeitfelder|urlaubsregeln|wegze
 
 /** Je zwei bis vier Regeln von 170 bis 700 Byte, die dieselben Ansichten zusammen holen (Pakete 21 und 24). Ohne die Planung: ihre zögen Termine und Abwesenheiten mit, 5 KB mehr in der Baustellenakte. */
 const GEMEINSAM_GEHOLT: [string, RegExp][] = [
-  ['belegregeln', /\/src\/features\/invoices\/(reverseCharge|skonto|stornoBelegTag|zahlstand)\.ts$/],
+  // Dazu der Anteil einer Baustelle an der Sammelrechnung: jede Abfrage der Rechnungen liest beides.
+  ['belegregeln', /\/src\/(features\/invoices\/(reverseCharge|skonto|stornoBelegTag|zahlstand)|lib\/sammelTeil)\.ts$/],
   ['neuformular', /\/src\/(components\/NeuFormular\.tsx|lib\/formularEntwurf\.ts)$/],
   // Das Fenster zum Bearbeiten und der Abgleich mit dem gespeicherten Stand (Paket 22): die Akten brauchen beides.
   ['bearbeiten', /\/src\/(components\/(FormularFenster|StandRueckfrage)\.tsx|lib\/standabgleich\.ts)$/],

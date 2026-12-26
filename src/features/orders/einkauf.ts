@@ -1,6 +1,6 @@
 import type { Company, EinkaufPosten, Material, MaterialOrder } from '@/types';
 import type { WithId } from '@/lib/db/core';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { todayStr } from '@/lib/time';
 import { datumAT, tagKurz } from '@/lib/datum';
 import { einheitNorm, einheitWeichtAb } from '@/lib/einheit';

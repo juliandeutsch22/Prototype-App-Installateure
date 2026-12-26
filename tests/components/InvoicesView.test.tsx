@@ -139,6 +139,7 @@ const rueckgabeKlaeren = vi.fn<(...a: unknown[]) => Promise<void>>(async () => u
 const rueckgabeOeffnen = vi.fn<(id: string) => Promise<void>>(async () => undefined);
 const verzichten = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
 const verzichtAufheben = vi.fn<(...a: unknown[]) => Promise<void>>(async () => undefined);
+const sammelAuswahl = vi.fn<(empfaenger: string, wort?: string) => Promise<unknown[]>>(async () => []);
 const reihenfolge: string[] = [];
 
 /*
@@ -251,6 +252,8 @@ vi.mock('@/lib/db/invoices', async () => {
     // Die Nummern des Jahres vor dem Zeitraum (G8).
     rechnungsnummernVorZeitraum: async () => nummernVorDemZeitraum,
     schlussrechnungenOhneAbzug: async () => ohneAbzug,
+    // Welche Baustellen auf eine Sammelrechnung können (E-F5) — entschieden in der Datenbank.
+    sammelrechnungAuswahl: (empfaenger: string, wort?: string) => sammelAuswahl(empfaenger, wort),
     subscribeRecentInvoiceKoepfe: (
       _c: string,
       _g: number,
@@ -9064,5 +9067,396 @@ describe('Rechnungsempfänger und Zustellung (E-B9)', () => {
       await bisZurVorschau();
       expect(screen.queryByText(/An der Liegenschaft steht/)).toBeNull();
     });
+  });
+});
+
+/*
+  SAMMELRECHNUNG (E-F5, 26.12.2026): mehrere Baustellen desselben Empfängers
+  auf einer Rechnung. Gegenprobe: vorher gab es weder die Auswahl noch Blöcke
+  je Baustelle; `baustellen` ging an keine Rechnung. Was gleich bleiben muss —
+  jede Rechnung über EINE Baustelle —, prüfen die Fälle darüber unverändert.
+*/
+describe('Sammelrechnung über mehrere Baustellen (E-F5)', () => {
+  const ZWEITE = { ...PROJEKT, id: 'p2', projectNumber: '2026-043', customerId: 'k2', customerName: 'Familie Gruber', bezeichnung: 'Top 7', address: 'Bergweg 5, 2700 Wiener Neustadt', rechnungAn: 'hv' };
+  const zurWahl = (mehr: Record<string, unknown> = {}) => ({
+    id: 'p2', projectNumber: '2026-043', customerName: 'Familie Gruber', bezeichnung: 'Top 7', address: 'Bergweg 5', offen: true,
+    scheine: 0, stunden: 1, material: 0, wartungen: 0, pauschale: false, zuletzt: '2026-08-25', ...mehr,
+  });
+  let zweite: typeof ZWEITE;
+  let wieBisher: () => Promise<Project[]>;
+
+  beforeEach(async () => {
+    zweite = { ...ZWEITE };
+    const projekte = await import('@/lib/db/projects');
+    wieBisher = vi.mocked(projekte.listActiveProjects).getMockImplementation() as () => Promise<Project[]>;
+    vi.mocked(projekte.listActiveProjects).mockImplementation(async () => [PROJEKT, zweite] as never);
+    PROJEKT.customerId = 'k1';
+    PROJEKT.rechnungAn = 'hv';
+    kunden = [
+      { id: 'k1', name: 'Familie Huber', address: 'Bergweg 3, 2700 Wiener Neustadt' },
+      { id: 'hv', name: 'Muster Hausverwaltung', address: 'Platz 2, 8010 Graz', vatId: 'ATU55556666' },
+    ];
+    zeiten = [ZEIT, { ...ZEIT, id: 'z2', projectNumber: '2026-043', date: '2026-08-25', endTime: '12:00' }];
+    sammelAuswahl.mockReset().mockResolvedValue([zurWahl()]);
+  });
+  afterEach(async () => {
+    vi.mocked((await import('@/lib/db/projects')).listActiveProjects).mockImplementation(wieBisher as never);
+  });
+
+  async function auswahlOeffnen() {
+    zeige();
+    await neueRechnung();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.click(await screen.findByRole('button', { name: 'Weitere Baustellen auf dieselbe Rechnung' }));
+    return screen.findByRole('dialog', { name: 'Weitere Baustellen' });
+  }
+  async function sammelVorschau() {
+    const dialog = await auswahlOeffnen();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /2026-043/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen (1)' }));
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    await screen.findByLabelText('Baustelle 2026-043: Bezeichnung');
+    return handlung({ name: /Rechnung erstellen/ });
+  }
+  const angelegt = () => lege.mock.calls[0][0] as Invoice;
+
+  it('stellt beide zusammen und legt EINE Rechnung an — je Baustelle Zeitraum, Netto und Belege', async () => {
+    const knopf = await sammelVorschau();
+    expect(sammelAuswahl).toHaveBeenCalledWith('hv', undefined);
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalledOnce());
+
+    const inv = angelegt();
+    expect(inv).toMatchObject({
+      projectNumber: '2026-042', customerId: 'hv', art: 'einzel', totalNetto: 780, totalVat: 156, totalBrutto: 936,
+      leistungVon: '2026-08-20', leistungBis: '2026-08-25', linkedEntries: ['z1', 'z2'],
+      baustellen: [
+        { projectNumber: '2026-042', netto: 520, nachlass: 0, leistungVon: '2026-08-20', leistungBis: '2026-08-20', nachAufwand: true, belege: { time_entry: ['z1'] } },
+        { projectNumber: '2026-043', netto: 260, nachlass: 0, leistungVon: '2026-08-25', leistungBis: '2026-08-25', nachAufwand: true, belege: { time_entry: ['z2'] } },
+      ],
+    });
+    // Je Baustelle ihre Zeile, dann ihre Positionen; der Kunde steht dabei, weil die Verwaltung die Rechnung bekommt.
+    expect(inv.positions!.map((p) => p.art ?? 'position')).toEqual(['baustelle', 'position', 'baustelle', 'position']);
+    expect(inv.positions![2].label).toBe('Baustelle 2026-043 · Familie Gruber · Top 7 · Bergweg 5, 2700 Wiener Neustadt');
+    // Der Ort steht bei jeder Baustelle — einer für alle wäre falsch.
+    expect(inv.leistungsort).toBeUndefined();
+    await waitFor(() => expect(pdfAusgabe).toHaveBeenCalled());
+    expect((pdfAusgabe.mock.calls[0][0] as { baustellen: unknown[] }).baustellen).toHaveLength(2);
+  });
+
+  it('eine Baustelle allein bleibt die Rechnung, die sie war: ohne `baustellen`, ohne Baustellenzeile', async () => {
+    const knopf = await bisZurVorschau();
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalledOnce());
+    expect('baustellen' in angelegt()).toBe(false);
+    expect(angelegt().positions!.every((p) => p.art !== 'baustelle')).toBe(true);
+    expect(angelegt().leistungsort).toBe('Bergweg 3, 2700 Wiener Neustadt');
+  });
+
+  it('der Nachlass des Kunden gilt für die Arbeit nach Aufwand, die Pauschale behält den ihres Angebots', async () => {
+    kunden[1] = { ...kunden[1], nachlassProzent: 10, nachlassBezeichnung: 'Rahmenvertrag' };
+    zweite.billingMode = 'Pauschal';
+    zweite.startDate = '2026-08-01';
+    zweite.endDate = '2026-08-28';
+    angebote = [{
+      id: 'a1', projectId: 'p2', quoteNumber: 'AN-2026-0007', status: 'Angenommen', totalNetto: 1000, subtotalNetto: 1000,
+      positions: [{ label: 'Therme tauschen', qty: 1, unit: 'Pauschale', unitPrice: 1000, netto: 1000 }],
+    }];
+    const knopf = await sammelVorschau();
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalledOnce());
+    expect(angelegt()).toMatchObject({
+      subtotalNetto: 1520, discountAmount: 52, discount: { mode: 'amount', value: 52, label: 'Rahmenvertrag' }, totalNetto: 1468,
+      baustellen: [
+        { projectNumber: '2026-042', netto: 468, nachlass: 52, rabatt: { mode: 'percent', value: 10 } },
+        { projectNumber: '2026-043', netto: 1000, nachlass: 0, nachAufwand: false },
+      ],
+    });
+  });
+
+  it('sperrt, solange auf eine Baustelle nichts entfällt — und nimmt eine Position in genau diese auf', async () => {
+    zeiten = [ZEIT];
+    const knopf = await sammelVorschau();
+    expect(await screen.findByText('Für die Baustelle 2026-043 fehlt der Leistungszeitraum.')).toBeInTheDocument();
+    expect(knopf).toBeDisabled();
+    for (const feld of ['von', 'bis']) {
+      fireEvent.change(document.getElementById(`leistung-${feld}-2026-043`)!, { target: { value: '2026-08-27' } });
+    }
+    expect(await screen.findByText('Auf die Baustelle 2026-043 entfällt noch kein Betrag.')).toBeInTheDocument();
+    // In die ERSTE Baustelle, damit „ans Ende der Rechnung“ auffiele.
+    await userEvent.click(screen.getByRole('button', { name: 'Anfahrt zur Baustelle 2026-042 hinzufügen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Anfahrt zur Baustelle 2026-043 hinzufügen' }));
+    const preise = screen.getAllByLabelText(/^Einzelpreis/);
+    for (const feld of preise.slice(1)) { await userEvent.clear(feld); await userEvent.type(feld, '50'); }
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalledOnce());
+    expect(angelegt().positions!.map((p) => (p.art === 'baustelle' ? 'B' : p.label === 'Anfahrt' ? 'A' : 'S')).join('')).toBe('BSABA');
+    expect(angelegt().baustellen!.map((b) => b.netto)).toEqual([570, 50]);
+  });
+
+  it('Enter im Preis der letzten Zeile EINER Baustelle legt dort die nächste an und steht darin', async () => {
+    await sammelVorschau();
+    await userEvent.type(screen.getAllByLabelText(/^Einzelpreis/)[0], '{Enter}');
+    await waitFor(() => expect(screen.getAllByLabelText(/^Bezeichnung Position/)).toHaveLength(3));
+    expect(document.activeElement).toBe(screen.getAllByLabelText(/^Bezeichnung Position/)[1]);
+    expect(document.activeElement).toHaveValue('');
+    // Die der zweiten Baustelle steht dahinter; ein Enter in deren Datum legt nichts an.
+    fireEvent.keyDown(document.getElementById('leistung-von-2026-043')!, { key: 'Enter' });
+    expect(screen.getAllByLabelText(/^Bezeichnung Position/)).toHaveLength(3);
+  });
+
+  it('eine Korrektur nennt die Baustelle, deren Betrag sich mindert — und endet an ihrem Netto', async () => {
+    rechnungen = [{
+      id: 's9', companyId: 'perl', invoiceNumber: 'RE-2026-0099', projectNumber: '2026-042', weitereBaustellen: '2026-043', customerName: 'Muster Hausverwaltung',
+      customerId: 'hv', invoiceDate: '2026-07-01', dueDate: '2026-07-15', vatRate: 0.2, paymentStatus: 'Offen', art: 'einzel',
+      positions: [
+        { art: 'baustelle', label: 'Baustelle 2026-042', qty: 0, unit: '', unitPrice: 0, netto: 0, projectNumber: '2026-042' },
+        { label: 'Montage', qty: 10, unit: 'Std', unitPrice: 50, netto: 500, projectNumber: '2026-042' },
+        { art: 'baustelle', label: 'Baustelle 2026-043', qty: 0, unit: '', unitPrice: 0, netto: 0, projectNumber: '2026-043' },
+        { label: 'Ventil', qty: 2, unit: 'Stk', unitPrice: 100, netto: 200, projectNumber: '2026-043' },
+      ],
+      // Nur die erste trägt einen Nachlass.
+      baustellen: [
+        { projectNumber: '2026-042', netto: 400, nachlass: 100, leistungVon: '2026-06-01', leistungBis: '2026-06-02' },
+        { projectNumber: '2026-043', netto: 200, nachlass: 0, leistungVon: '2026-06-01', leistungBis: '2026-06-02' },
+      ],
+      subtotalNetto: 700, discount: { mode: 'amount', value: 100 }, discountAmount: 100, totalNetto: 600, totalVat: 120, totalBrutto: 720,
+    } as unknown as Invoice & { id: string }];
+    korrekturAusstellen.mockClear();
+    zeige();
+    await rechnungOeffnen('RE-2026-0099');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Rechnungskorrektur ausstellen …' })));
+    const dialog = await screen.findByRole('dialog', { name: 'Rechnungskorrektur zu RE-2026-0099' });
+    const was = within(dialog).getByLabelText(/^Was wird gemindert/);
+    // 50 € − 20 % der eigenen Baustelle; das Ventil der anderen bleibt bei 100 €.
+    await userEvent.selectOptions(was, within(dialog).getByRole('option', { name: /^Montage/ }));
+    expect(within(dialog).getByLabelText(/^Einzelpreis/)).toHaveValue('40,00');
+    await userEvent.selectOptions(was, within(dialog).getByRole('option', { name: /^Ventil/ }));
+    expect(within(dialog).getByLabelText(/^Einzelpreis/)).toHaveValue('100,00');
+    await userEvent.selectOptions(was, '');
+    await userEvent.type(within(dialog).getByLabelText(/^Bezeichnung/), 'Nachlass');
+    await userEvent.type(within(dialog).getByLabelText(/^Einzelpreis/), '250');
+    await userEvent.type(within(dialog).getByLabelText(/^Grund/), 'Verzögerung');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Bitte die Baustelle wählen');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Baustelle'), '2026-043');
+    expect(await within(dialog).findByText(/Baustelle 2026-043 sind noch €\s200,00 netto verrechnet/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Ausstellen' })).toBeDisabled();
+    await userEvent.selectOptions(within(dialog).getByLabelText('Baustelle'), '2026-042');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ausstellen' }));
+    await waitFor(() => expect(korrekturAusstellen).toHaveBeenCalledWith(expect.objectContaining({
+      positionen: [{ label: 'Nachlass', qty: 1, unit: 'Pauschale', unitPrice: 250, projectNumber: '2026-042' }],
+    })));
+  });
+
+  it('eine Baustelle lässt sich wieder herunternehmen: es bleibt eine gewöhnliche Rechnung mit allem, was geändert ist', async () => {
+    const knopf = await sammelVorschau();
+    const preis = screen.getAllByLabelText(/^Einzelpreis/)[0];
+    await userEvent.clear(preis);
+    await userEvent.type(preis, '70');
+    await userEvent.click(screen.getByRole('button', { name: 'Baustelle 2026-043 von der Rechnung nehmen' }));
+    expect(screen.queryByLabelText(/^Baustelle 2026-04\d: Bezeichnung/)).toBeNull();
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalledOnce());
+    expect('baustellen' in angelegt()).toBe(false);
+    expect(angelegt()).toMatchObject({ totalNetto: 560, linkedEntries: ['z1'], leistungVon: '2026-08-20', leistungBis: '2026-08-20' });
+  });
+
+  it('was nicht dazu kann, steht gesperrt mit seinem Grund', async () => {
+    sammelAuswahl.mockResolvedValue([
+      zurWahl({ anzahlung: 'RE-2026-0800' }),
+      zurWahl({ id: 'p3', projectNumber: '2026-044', verrechnet: 'RE-2026-0801' }),
+      zurWahl({ id: 'p1', projectNumber: '2026-042' }),
+    ]);
+    const dialog = await auswahlOeffnen();
+    expect(within(dialog).getByRole('checkbox', { name: /2026-043.*RE-2026-0800 ist noch nicht abgezogen/ })).toBeDisabled();
+    expect(within(dialog).getByRole('checkbox', { name: /2026-044.*schon verrechnet mit RE-2026-0801/ })).toBeDisabled();
+    // Die Baustelle der Rechnung steht schon darauf.
+    expect(within(dialog).queryByRole('checkbox', { name: /2026-042/ })).toBeNull();
+  });
+
+  it('trägt eine Baustelle doch eine offene Anzahlung, entsteht keine Vorschau — der Hinweis nennt sie', async () => {
+    derBaustelle = [{
+      id: 'a1', invoiceNumber: 'RE-2026-0800', projectNumber: '2026-043', customerId: 'hv', art: 'anzahlung', invoiceDate: '2026-08-01',
+      totalNetto: 100, totalVat: 20, totalBrutto: 120, vatRate: 0.2, paymentStatus: 'Bezahlt',
+    } as unknown as Invoice & { id: string }];
+    const dialog = await auswahlOeffnen();
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /2026-043/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen (1)' }));
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    expect(await screen.findByText(/Baustelle 2026-043: RE-2026-0800 ist noch nicht abgezogen/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Baustelle 2026-043: Bezeichnung')).toBeNull();
+  });
+
+  it('ein anderer Empfänger sperrt: die weiteren Baustellen gehören zum bisherigen', async () => {
+    const knopf = await sammelVorschau();
+    await userEvent.click(await screen.findByRole('button', { name: 'Rechnung geht an: An den Kunden' }));
+    expect(await screen.findByText(/gehören zu einem anderen Empfänger/)).toBeInTheDocument();
+    expect(knopf).toBeDisabled();
+  });
+
+  it('beim Stornieren und neu Ausstellen kommt sie wieder, wie sie war — samt Belegen je Baustelle', async () => {
+    rechnungen = [{
+      id: 'alt1', companyId: 'perl', invoiceNumber: 'RE-2026-0040', projectNumber: '2026-042', weitereBaustellen: '2026-043',
+      customerId: 'hv', customerName: 'Muster Hausverwaltung', address: 'Platz 2, 8010 Graz', invoiceDate: '2026-08-28', dueDate: '2026-09-11',
+      leistungVon: '2026-08-20', leistungBis: '2026-08-25', art: 'einzel',
+      positions: [
+        { label: 'Baustelle 2026-042', qty: 0, unit: '', unitPrice: 0, netto: 0, art: 'baustelle', projectNumber: '2026-042' },
+        { label: 'Facharbeiterstunden', qty: 8, unit: 'h', unitPrice: 65, netto: 520, projectNumber: '2026-042' },
+        { label: 'Baustelle 2026-043', qty: 0, unit: '', unitPrice: 0, netto: 0, art: 'baustelle', projectNumber: '2026-043' },
+        { label: 'Facharbeiterstunden', qty: 4, unit: 'h', unitPrice: 65, netto: 260, projectNumber: '2026-043' },
+      ],
+      baustellen: [
+        { projectId: 'p1', projectNumber: '2026-042', netto: 468, nachlass: 52, leistungVon: '2026-08-20', leistungBis: '2026-08-20', nachAufwand: true, rabatt: { mode: 'percent', value: 10 }, belege: { time_entry: ['z1'] } },
+        { projectId: 'p2', projectNumber: '2026-043', netto: 234, nachlass: 26, leistungVon: '2026-08-25', leistungBis: '2026-08-25', nachAufwand: true, rabatt: { mode: 'percent', value: 10 }, belege: { time_entry: ['z2'], wartung: ['w1'] } },
+      ],
+      subtotalNetto: 780, discount: { mode: 'amount', value: 78 }, discountAmount: 78, totalNetto: 702, totalVat: 140.4, totalBrutto: 842.4,
+      vatRate: 0.2, paymentStatus: 'Offen', linkedEntries: ['z1', 'z2'], linkedWartungen: ['w1'],
+    } as unknown as Invoice & { id: string }];
+    zeige();
+    await screen.findAllByText(/RE-2026-0040/);
+    await rechnungOeffnen('RE-2026-0040');
+    await userEvent.click(await waitFor(() => handlung({ name: 'Stornieren und neu ausstellen …' })));
+    const dialog = await screen.findByRole('dialog', { name: /Stornieren und neu ausstellen/ });
+    await userEvent.type(within(dialog).getByLabelText(/Grund/), 'Falsche Bezeichnung');
+    await userEvent.click(handlung({ name: 'Neue Rechnung vorbereiten' }, dialog));
+    await screen.findByLabelText('Baustelle 2026-043: Bezeichnung');
+    // Dazunehmen wäre eine neue Rechnung; wegnehmen geht.
+    expect(screen.queryByRole('button', { name: 'Auswahl ändern' })).toBeNull();
+    const knopf = handlung({ name: /Rechnung erstellen/ });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(ersetze).toHaveBeenCalledOnce());
+    expect((ersetze.mock.calls[0] as unknown[])[2]).toMatchObject({
+      totalNetto: 702, discountAmount: 78, linkedEntries: ['z1', 'z2'], linkedWartungen: ['w1'],
+      baustellen: [
+        { projectNumber: '2026-042', netto: 468, belege: { time_entry: ['z1'] }, rabatt: { mode: 'percent', value: 10 } },
+        { projectNumber: '2026-043', netto: 234, belege: { time_entry: ['z2'], wartung: ['w1'] } },
+      ],
+    });
+  });
+
+  /** Drei Baustellen in der Vorschau, die zweite mit einem Beleg, der über den Stichtag hinausgeht. */
+  async function dreiInDerVorschau() {
+    const dritte = { ...ZWEITE, id: 'p3', projectNumber: '2026-044', bezeichnung: 'Top 8' };
+    vi.mocked((await import('@/lib/db/projects')).listActiveProjects).mockImplementation(async () => [PROJEKT, zweite, dritte] as never);
+    zeiten = [
+      ZEIT, { ...ZEIT, id: 'z2a', projectNumber: '2026-043', date: '2026-08-20', endTime: '12:00' },
+      { ...ZEIT, id: 'z2', projectNumber: '2026-043', date: '2026-08-25', endTime: '12:00' }, { ...ZEIT, id: 'z3', projectNumber: '2026-044', date: '2026-08-26', endTime: '12:00' },
+    ];
+    sammelAuswahl.mockResolvedValue([zurWahl(), zurWahl({ id: 'p3', projectNumber: '2026-044', bezeichnung: 'Top 8' })]);
+    const dialog = await auswahlOeffnen();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Alle 2 offenen wählen' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Übernehmen (2)' }));
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    await screen.findByLabelText('Baustelle 2026-044: Bezeichnung');
+  }
+  /** Der nächste Abruf der Stunden wartet, bis die Prüfung ihn freigibt. */
+  async function stundenAnhalten(): Promise<() => void> {
+    let weiter = () => {};
+    const warten = new Promise<void>((r) => { weiter = r; });
+    vi.mocked((await import('@/lib/db/timeEntries')).listEntriesForProjects).mockImplementationOnce(async () => { await warten; return zeiten as never; });
+    return () => weiter();
+  }
+
+  it('scheitert das neue Zusammenstellen, behält die stehende Vorschau ihre Belege', async () => {
+    // Vorher ging sie ohne jeden Beleg hinaus: die Stunden blieben offen und ließen sich noch einmal verrechnen.
+    const knopf = await sammelVorschau();
+    await waitFor(() => expect(knopf).toBeEnabled());
+    vi.mocked((await import('@/lib/db/timeEntries')).listEntriesForProjects).mockRejectedValueOnce(new Error('Netz'));
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    await screen.findByText(/Die Positionen konnten nicht geladen werden/);
+    await userEvent.click(handlung({ name: /Rechnung erstellen/ }));
+    await waitFor(() => expect(lege).toHaveBeenCalledOnce());
+    expect(angelegt().baustellen!.map((b) => b.belege)).toEqual([{ time_entry: ['z1'] }, { time_entry: ['z2'] }]);
+  });
+
+  it('während zusammengestellt wird, lässt sich keine Baustelle herausnehmen — danach schon', async () => {
+    await dreiInDerVorschau();
+    fireEvent.change(document.getElementById('leistung-bis-2026-043')!, { target: { value: '2026-08-21' } });
+    const neu = await screen.findByRole('button', { name: /^Bis .* neu zusammenstellen/ });
+    const weiter = await stundenAnhalten();
+    await userEvent.click(neu);
+    for (const nr of ['2026-043', '2026-044']) {
+      expect(screen.getByRole('button', { name: `Baustelle ${nr} von der Rechnung nehmen` })).toBeDisabled();
+      expect(screen.getByRole('button', { name: `Baustelle ${nr} weglassen` })).toBeDisabled();
+    }
+    weiter();
+    const weg = screen.getByRole('button', { name: 'Baustelle 2026-044 von der Rechnung nehmen' });
+    await waitFor(() => expect(weg).toBeEnabled());
+    await userEvent.click(weg);
+    const knopf = handlung({ name: /Rechnung erstellen/ });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalledOnce());
+    expect(angelegt().baustellen!.map((b) => [b.projectNumber, b.belege])).toEqual([['2026-042', { time_entry: ['z1'] }], ['2026-043', { time_entry: ['z2a'] }]]);
+  });
+
+  it('wer die Baustelle wechselt, während zusammengestellt wird, bekommt keine Vorschau der vorigen', async () => {
+    // Auch bei der gewöhnlichen Rechnung: sonst stünden die Stunden der einen auf der Rechnung der anderen.
+    zeige();
+    await neueRechnung();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    const weiter = await stundenAnhalten();
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-043');
+    weiter();
+    await new Promise((r) => { setTimeout(r, 200); });
+    expect(screen.queryAllByLabelText(/^Einzelpreis/)).toHaveLength(0);
+    // Und die neue lässt sich gleich zusammenstellen.
+    await userEvent.click(handlung({ name: 'Positionen zusammenstellen' }));
+    const knopf = await waitFor(() => handlung({ name: /Rechnung erstellen/ }));
+    await waitFor(() => expect(knopf).toBeEnabled());
+    await userEvent.click(knopf);
+    await waitFor(() => expect(lege).toHaveBeenCalledOnce());
+    expect(angelegt()).toMatchObject({ projectNumber: '2026-043', linkedEntries: ['z2'], totalNetto: 260 });
+  });
+
+  it('bleibt gleich: kommen die Stammdaten der Baustelle erst danach, läuft das Zusammenstellen weiter', async () => {
+    let da = () => {};
+    const stammdaten = new Promise<void>((r) => { da = r; });
+    vi.mocked((await import('@/lib/db/projects')).listActiveProjects).mockImplementation(async () => { await stammdaten; return [PROJEKT, zweite] as never; });
+    zeige('/invoices?neu=2026-042');
+    const weiter = await stundenAnhalten();
+    await userEvent.click(await waitFor(() => handlung({ name: 'Positionen zusammenstellen' })));
+    da();
+    await screen.findByRole('option', { name: /2026-043/ });
+    weiter();
+    expect((await screen.findAllByLabelText(/^Einzelpreis/)).length).toBeGreaterThan(0);
+  });
+
+  it('wechselt der Empfänger, während die Auswahl lädt, öffnet sich nicht die Liste des vorigen', async () => {
+    const fremd = { ...ZWEITE, id: 'p9', projectNumber: '2026-099', customerId: 'k9', customerName: 'Herr Neu', rechnungAn: undefined };
+    kunden.push({ id: 'k9', name: 'Herr Neu', address: 'Weg 9, 8010 Graz' });
+    vi.mocked((await import('@/lib/db/projects')).listActiveProjects).mockImplementation(async () => [PROJEKT, zweite, fremd] as never);
+    let weiter = () => {};
+    const warten = new Promise<void>((r) => { weiter = r; });
+    sammelAuswahl.mockImplementationOnce(async () => { await warten; return [zurWahl()]; });
+    zeige();
+    await neueRechnung();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-042');
+    await userEvent.click(await screen.findByRole('button', { name: 'Weitere Baustellen auf dieselbe Rechnung' }));
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: /Baustelle/ }), '2026-099');
+    weiter();
+    const knopf = await screen.findByRole('button', { name: 'Weitere Baustellen auf dieselbe Rechnung' });
+    await waitFor(() => expect(knopf).toBeEnabled());
+    expect(screen.queryByRole('dialog', { name: 'Weitere Baustellen' })).toBeNull();
+    await userEvent.click(knopf);
+    await screen.findByRole('dialog', { name: 'Weitere Baustellen' });
+    expect(sammelAuswahl).toHaveBeenLastCalledWith('k9', undefined);
+  });
+
+  it('„Übernehmen“ ohne Änderung lässt die Vorschau, wie sie ist', async () => {
+    await sammelVorschau();
+    fireEvent.change(screen.getByLabelText('Baustelle 2026-043: Bezeichnung'), { target: { value: 'Top 7, Bad' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Auswahl ändern' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Weitere Baustellen' })).getByRole('button', { name: 'Übernehmen (1)' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Weitere Baustellen' })).toBeNull());
+    expect(screen.getByLabelText('Baustelle 2026-043: Bezeichnung')).toHaveValue('Top 7, Bad');
   });
 });

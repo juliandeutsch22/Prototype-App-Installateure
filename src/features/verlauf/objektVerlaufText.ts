@@ -196,6 +196,7 @@ export const VERLAUF_FELDER: Record<Objektart, Feld[]> = {
     ['zustellung_anschrift', 'Zustellanschrift', text],
     ['customer_vat_id', 'UID des Kunden', text],
     ['project_number', 'Baustelle', text],
+    ['weitere_baustellen', 'Weitere Baustellen', text],
     ['invoice_date', 'Rechnungsdatum', datum],
     ['due_date', 'Fällig', datum],
     ['leistung_von', 'Leistung von', datum],
