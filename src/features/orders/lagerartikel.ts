@@ -1,3 +1,5 @@
+import { mengeMitKomma } from '@/lib/einheit';
+import { zahlAlsText } from '@/lib/zahl';
 import type { Company, Material } from '@/types';
 
 /**
@@ -55,5 +57,28 @@ export function knappGrenze(company: Pick<Company, 'lagerKnappGrenze'> | null | 
 export function knappRegelText(grenze: number | null): string {
   return grenze === null
     ? 'unter der Mindestmenge (ohne Mindestmenge warnt das Lager nicht)'
-    : `unter der Mindestmenge, ohne Mindestmenge höchstens ${String(grenze).replace('.', ',')} frei`;
+    : `unter der Mindestmenge, ohne Mindestmenge höchstens ${zahlAlsText(grenze)} frei`;
+}
+
+/**
+ * Wie viel beim Nachbestellen fehlt (D3-C13): Soll weniger dem, was frei ist,
+ * UND dem, was schon auf der Einkaufsliste steht oder bestellt ist (`zulauf`)
+ * — sonst käme dieselbe Menge ein zweites Mal. Rechnung und Rundung sind die
+ * der Bestellvorschläge (`app.bestellvorschlag_stand`, `app.bestellmenge`):
+ * ganze Verpackungen, zählbare Einheiten auf ganze Stück, sonst drei Stellen,
+ * immer aufgerundet. Ohne Soll zählt nur, was zugesagt und nicht gedeckt ist.
+ * `null`: es fehlt nichts, die Menge trägt der Mensch ein.
+ */
+export function nachbestellMenge(
+  frei: number,
+  zulauf: number,
+  m: Pick<Material, 'mindestmenge' | 'sollbestand' | 'verpackungseinheit' | 'unit'>,
+): number | null {
+  const fehlt = Math.max(m.sollbestand ?? m.mindestmenge ?? 0, 0) - (frei + zulauf);
+  // Die Datenbank rechnet dezimal: 1e-9 fängt ab, was hier nur Gleitkomma ist (0,3 / 0,1).
+  if (!(fehlt > 1e-9)) return null;
+  const auf = (x: number) => Math.ceil(x - 1e-9);
+  const ve = Number(m.verpackungseinheit ?? 0);
+  const menge = ve > 0 ? auf(fehlt / ve) * ve : fehlt;
+  return mengeMitKomma(m.unit) ? auf(menge * 1000) / 1000 : auf(menge);
 }

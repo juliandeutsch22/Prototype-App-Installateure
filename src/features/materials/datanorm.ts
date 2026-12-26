@@ -27,6 +27,8 @@
  * sie NICHT passt, gibt es `layoutWarnung` — siehe dort.
  */
 
+import { euroPreis } from '@/lib/betrag';
+
 /** Was für ein Preis in der Datei steht — und das ist nicht dasselbe. */
 export type PreisArt =
   /**
@@ -500,8 +502,8 @@ export function ohneDoppelte(e: DatanormErgebnis): DatanormErgebnis {
           `Art.-Nr. ${a.artikelnummer}`,
           a.name,
           a.einheit,
-          a.preis !== undefined ? `${a.preis.toFixed(2).replace('.', ',')} €` : 'ohne Preis',
-        ].filter(Boolean).join(' · ').slice(0, 120),
+          a.preis !== undefined ? euroPreis(a.preis) : 'ohne Preis',
+        ].filter(Boolean).join(', ').slice(0, 120),
         grund:
           `Artikelnummer „${a.artikelnummer}“ steht in der Datei mehrfach (Zeilen ` +
           `${zeilenJeNummer.get(a.artikelnummer)!.join(', ')}) — keine davon wird übernommen, ` +

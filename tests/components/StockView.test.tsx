@@ -12,6 +12,7 @@ import { useModul } from '@/lib/useModule';
 import type { WithId } from '@/lib/db/core';
 import StockView from '@/features/orders/StockView';
 import { listGrosshaendler, lieferungenFuerArtikel } from '@/lib/db/einkauf';
+import { inventurAnlegen } from '@/lib/db/inventur';
 import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 import type { LagerListeFrage } from '@/lib/db/materials';
 import { lagerListeNachgebildet } from './lagerListeNachbildung';
@@ -199,9 +200,12 @@ function LagerReiter() {
   const einspielen = darfKatalogEinspielen(user);
   const zuordnenAn = useModul('material.katalogversionen');
   const lager = navGroupsForRole(user.role).find((b) => b.group === 'Lager')!;
-  const reiter = reiterFuer(lager, user.role, { einspielen, zuordnen: einspielen && zuordnenAn }, ort.search);
+  const reiter = reiterFuer(lager, user.role, { einspielen, zuordnen: einspielen && zuordnenAn });
   return <BereichsReiter name="Lager" reiter={reiter} aktiv={aktiverReiter(reiter, ort.pathname, ort.search)!} />;
 }
+
+/** Die Kennzahl im Seitenkopf — „Knapp“ heißt auch der Filter und der Zustand an der Zeile. */
+const imKopf = (wort: string) => screen.getAllByText(wort).find((e) => e.classList.contains('lage-name'))!;
 
 /** Zeigt die aktuelle Adresse — damit ein Test den Reiter darin sieht. */
 function Adresse() {
@@ -300,7 +304,7 @@ describe('Lager — was ist wirklich frei?', () => {
 
     // Die Kennzahl „Knapp" steht auf 1 — und die Zeile zeigt 2 m frei.
     expect(await screen.findByText('2 m frei')).toBeInTheDocument();
-    const kachel = screen.getByText('Knapp').parentElement!;
+    const kachel = imKopf('Knapp').parentElement!;
     expect(within(kachel).getByText('1')).toBeInTheDocument();
   });
 });
@@ -312,17 +316,23 @@ describe('Lager — der Stand im Seitenkopf (E24)', () => {
     zeige();
     // Die Liste kommt aus der Datenbank: erst mit ihr steht der Kopf fertig da.
     await screen.findByText('2 m frei');
-    const knapp = screen.getByText('Knapp');
-    expect(knapp.closest('.plankopf')).not.toBeNull();
+    expect(imKopf('Knapp').closest('.plankopf')).not.toBeNull();
     expect(screen.getByText('Reserviert').closest('.plankopf')).not.toBeNull();
     expect(screen.queryByText(/unter Mindestmenge/)).toBeNull();
     expect(screen.queryByText('zugesagt und auf Rüstlisten')).toBeNull();
   });
 
-  it('bleibt auf dem Reiter „Katalog“ stehen — sonst sprängen die Reiter beim Wechseln', async () => {
+  /*
+    D3-T12 (Paket 16): die Kennzahlen sagen etwas über den Bestand und stehen
+    nur dort; am Handy nahmen sie über Katalog, Zähllisten und Einspielen das
+    erste Drittel des Bilds. GEGENPROBE: am Stand davor stehen sie überall (rot).
+  */
+  it.each(['katalog', 'inventur', 'import'])('steht nur im Bestand, nicht über „%s“', async (reiter) => {
+    authWert = CHEFIN;
     materialien = [material({ id: 'm1', stock: 20 })];
-    zeige('/lager?reiter=katalog');
-    expect((await screen.findByText('Im Lager')).closest('.plankopf')).not.toBeNull();
+    zeige(`/lager?reiter=${reiter}`);
+    expect(await screen.findByRole('button', { name: reiter === 'inventur' ? 'Neue Zählliste' : 'Wareneingang' })).toBeInTheDocument();
+    expect(document.querySelector('.plankopf .lage-name')).toBeNull();
   });
 });
 
@@ -388,12 +398,12 @@ describe('Lager — frei und reserviert erst mit der Datenbank', () => {
       zeige();
       await waitFor(() => expect(lagerStand).toHaveBeenCalled());
       expect(screen.queryByText(/20 m frei/)).not.toBeInTheDocument();
-      const knapp = screen.getAllByText('Knapp').find((e) => e.classList.contains('lage-name'))!.parentElement!;
+      const knapp = imKopf('Knapp').parentElement!;
       expect(within(knapp).getAllByRole('status').length).toBeGreaterThan(0);
       // Auch die Reiter zählen erst mit der Datenbank: vorher keine Zahl aus der eigenen Rechnung.
-      expect(screen.getByRole('button', { name: 'knapp' }).querySelector('.segment-anzahl')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Knapp' }).querySelector('.segment-anzahl')).toBeNull();
       await act(async () => liefern(new Map([['m1', { bestand: 20, zugesagt: 0, geplant: 17, frei: 3 }]])));
-      expect(await screen.findByRole('button', { name: 'knapp 1' })).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Knapp 1' })).toBeInTheDocument();
       // Gleich die Zahl der Datenbank, nie die eigene (20 frei).
       expect(await screen.findByText(/3 m frei/)).toBeInTheDocument();
       expect(screen.queryByText(/20 m frei/)).not.toBeInTheDocument();
@@ -417,7 +427,7 @@ describe('Lager — frei und reserviert erst mit der Datenbank', () => {
       lagerStand.mockImplementation(() => new Promise(() => undefined));
       zeige();
       expect(screen.getByText(/3 m frei/)).toBeInTheDocument();
-      const knapp = screen.getAllByText('Knapp').find((e) => e.classList.contains('lage-name'))!.parentElement!;
+      const knapp = imKopf('Knapp').parentElement!;
       expect(within(knapp).queryByRole('status')).toBeNull();
       await waitFor(() => expect(lagerStand.mock.calls.length).toBeGreaterThan(vorher));
     } finally {
@@ -605,8 +615,8 @@ describe('Lager — Wareneingang', () => {
     vi.mocked(lieferungenFuerArtikel).mockResolvedValueOnce(offen());
     zeige();
     const dialog = await eingangOeffnen();
-    const a = await within(dialog).findByRole('checkbox', { name: /^10 m · Max Mustermann · B-2026-0001 · Frauenthal/ });
-    const p = within(dialog).getByRole('checkbox', { name: /^20 m · fürs Lager · Frauenthal/ });
+    const a = await within(dialog).findByRole('checkbox', { name: /^10 m für Max Mustermann.*B-2026-0001.*Frauenthal/ });
+    const p = within(dialog).getByRole('checkbox', { name: /^20 m für das Lager.*Frauenthal/ });
     expect(a).toBeChecked();
     expect(p).toBeChecked();
     // Beide beim selben Großhändler: er steht schon als Lieferant da.
@@ -629,7 +639,7 @@ describe('Lager — Wareneingang', () => {
     zeige();
     const dialog = await eingangOeffnen();
     await userEvent.click(await within(dialog).findByRole('checkbox', { name: /Max Mustermann/ }));
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: /fürs Lager/ }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /für das Lager/ }));
     expect(within(dialog).getByText(/Keine Bestellung gewählt/)).toBeInTheDocument();
     await userEvent.click(handlung({ name: 'Einbuchen' }, dialog));
     await waitFor(() => expect(bestandAendern).toHaveBeenCalledWith({
@@ -678,8 +688,8 @@ describe('Lager — Inventur und Bewegungen', () => {
     inventurBuchen.mockResolvedValueOnce(18);
     zeige();
     // Seit dem Umbau im Seitenfenster des Artikels (vorher im Zeilenmenü, U12).
-    await userEvent.click(handlung({ name: 'Inventur' }, await artikelOeffnen()));
-    const dialog = await screen.findByRole('dialog', { name: /^Inventur: / });
+    await userEvent.click(handlung({ name: 'Berichtigen' }, await artikelOeffnen()));
+    const dialog = await screen.findByRole('dialog', { name: /^Bestand berichtigen: / });
     const feld = within(dialog).getByLabelText(/^Gezählter Bestand/);
     await userEvent.clear(feld);
     await userEvent.type(feld, '18');
@@ -694,9 +704,9 @@ describe('Lager — Inventur und Bewegungen', () => {
     zeige();
     // Aus dem „⋯“ des Seitenkopfs: erst den Artikel wählen.
     await userEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen für Lager' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Inventur …' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bestand berichtigen …' }));
     await userEvent.click(handlung({ name: /Kupferrohr/ }, await screen.findByRole('dialog', { name: 'Artikel wählen' })));
-    const dialog = await screen.findByRole('dialog', { name: /^Inventur: / });
+    const dialog = await screen.findByRole('dialog', { name: /^Bestand berichtigen: / });
     await userEvent.click(handlung({ name: 'Bestand buchen' }, dialog));
     expect(await within(dialog).findByText(/Ohne Grund keine Korrektur/)).toBeInTheDocument();
     expect(inventurBuchen).not.toHaveBeenCalled();
@@ -790,7 +800,7 @@ describe('Lager — wenn ein Ladevorgang scheitert', () => {
     zeige();
     expect(await screen.findByText('mindestens 25')).toBeInTheDocument();
     // Fitting liegt unter 25, Dichtband über seiner Mindestmenge von 2 — obwohl höchstens 5 frei.
-    const knapp = screen.getByText('Knapp').closest('div')!.parentElement!;
+    const knapp = imKopf('Knapp').parentElement!;
     expect(knapp).toHaveTextContent('1');
   });
 
@@ -897,7 +907,7 @@ describe('Wer den Katalog einspielen darf', () => {
     zeige();
     expect(await screen.findByRole('link', { name: 'Katalog' })).toBeInTheDocument();
     // M04a (bewusst nachgezogen): die Lagerorte pflegt, wer das Lager führt — auch die Verwaltung.
-    expect(await seitenMenue()).toEqual(['Inventur …', 'Lagerorte …', 'Kommissionsware aus dem Lager nehmen …']);
+    expect(await seitenMenue()).toEqual(['Bestand berichtigen …', 'Lagerorte …', 'Kommissionsware aus dem Lager nehmen …']);
   });
 
   it('zeigt ihn der Geschäftsführung und öffnet ihn', async () => {
@@ -908,7 +918,7 @@ describe('Wer den Katalog einspielen darf', () => {
       auch „Offene Lieferantenartikel“ — für dieselben Rollen wie das
       Einspielen (eigene Prüfungen unten, „Offene Lieferantenartikel“).
     */
-    expect(await seitenMenue()).toEqual(['Inventur …', 'Lagerorte …', 'Katalog einspielen', 'Offene Lieferantenartikel', 'Kommissionsware aus dem Lager nehmen …']);
+    expect(await seitenMenue()).toEqual(['Bestand berichtigen …', 'Lagerorte …', 'Katalog einspielen', 'Offene Lieferantenartikel', 'Kommissionsware aus dem Lager nehmen …']);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Katalog einspielen' }));
     expect(await screen.findByText('Katalog einspielen (Inhalt)')).toBeInTheDocument();
     expect(screen.getByTestId('adresse')).toHaveTextContent('/lager?reiter=import');
@@ -918,17 +928,11 @@ describe('Wer den Katalog einspielen darf', () => {
     authWert = CHEFIN;
     zeige('/lager?reiter=import');
     expect(await screen.findByText('Katalog einspielen (Inhalt)')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Einspielen' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Katalog' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Einspielen' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Bestand' })).not.toHaveAttribute('aria-current');
     // Die Überschrift bringt die (hier nachgestellte) Karte des Einspielens selbst mit.
     expect(screen.queryByRole('heading', { name: 'Katalog einspielen' })).toBeNull();
-  });
-
-  it('Runde 6, G28: ohne Einspielen gibt es den Reiter nicht', async () => {
-    authWert = CHEFIN;
-    zeige('/lager?reiter=katalog');
-    expect(await screen.findByRole('link', { name: 'Katalog' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.queryByRole('link', { name: 'Einspielen' })).toBeNull();
   });
 
   it('Gegenprobe: die Verwaltung kommt auch über die Adresse nicht hinein', async () => {
@@ -1011,7 +1015,7 @@ describe('Lager — Filter', () => {
   it('„fehlt“ zeigt nur, was unter null frei ist, und steht in der Adresse', async () => {
     bestand();
     zeige();
-    await userEvent.click(await screen.findByRole('button', { name: /^fehlt( \d+)?$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Fehlt( \d+)?$/ }));
     expect(screen.getByTestId('adresse')).toHaveTextContent('/lager?filter=fehlt');
     expect(screen.getByText('Fehlender')).toBeInTheDocument();
     expect(screen.queryByText('Knapper')).toBeNull();
@@ -1021,7 +1025,7 @@ describe('Lager — Filter', () => {
   it('„knapp“ aus der Adresse schliesst „fehlt“ ein, wie die Kennzahl', async () => {
     bestand();
     zeige('/lager?filter=knapp');
-    expect(await screen.findByRole('button', { name: /^knapp( \d+)?$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: /^Knapp( \d+)?$/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Knapper')).toBeInTheDocument();
     expect(screen.getByText('Fehlender')).toBeInTheDocument();
     expect(screen.queryByText('Reichlich')).toBeNull();
@@ -1042,8 +1046,8 @@ describe('Lager — Filter', () => {
   it('nennt an „knapp“ und „fehlt“, wie viele es sind — erst mit dem Stand der Datenbank', async () => {
     bestand();
     zeige();
-    expect(await screen.findByRole('button', { name: 'knapp 2' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'fehlt 1' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Knapp 2' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fehlt 1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Alle' }).textContent).toBe('Alle');
   });
 
@@ -1052,7 +1056,7 @@ describe('Lager — Filter', () => {
     zeige();
     const reichlich = (await screen.findByText('Reichlich')).closest('li')!;
     expect(reichlich.querySelector('.stand')).toBeNull();
-    expect(within(screen.getByText('Knapper').closest('li')!).getByText('knapp')).toBeInTheDocument();
+    expect(within(screen.getByText('Knapper').closest('li')!).getByText('Knapp')).toBeInTheDocument();
     expect(within(screen.getByText('Fehlender').closest('li')!).getByText('3 m fehlen')).toBeInTheDocument();
   });
 });
@@ -1083,7 +1087,9 @@ describe('Offene Lieferantenartikel', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Offene Lieferantenartikel' }));
     expect(await screen.findByText('Offene Lieferantenartikel (Inhalt)')).toBeInTheDocument();
     expect(screen.getByTestId('adresse')).toHaveTextContent('/lager?reiter=zuordnen');
-    expect(screen.getByRole('link', { name: 'Zuordnen' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Katalog' })).toHaveAttribute('aria-current', 'page');
+    // Gefüllt ist dort nichts im Kopf: der nächste Schritt steht im Blatt (D3-13).
+    expect(screen.getByRole('button', { name: 'Wareneingang' })).not.toHaveClass('bg-brand');
   });
 
   it('die Verwaltung ohne Freigabe sieht weder Eintrag noch Reiter — auch nicht über die Adresse', async () => {
@@ -1102,7 +1108,7 @@ describe('Offene Lieferantenartikel', () => {
     zeige('/lager?reiter=zuordnen');
     expect(await screen.findByRole('link', { name: 'Bestand' })).toHaveAttribute('aria-current', 'page');
     // „Lagerorte …“ (M04a) hängt an seiner eigenen Unterfähigkeit, nicht an dieser.
-    expect(await seitenMenue()).toEqual(['Inventur …', 'Lagerorte …', 'Katalog einspielen', 'Kommissionsware aus dem Lager nehmen …']);
+    expect(await seitenMenue()).toEqual(['Bestand berichtigen …', 'Lagerorte …', 'Katalog einspielen', 'Kommissionsware aus dem Lager nehmen …']);
   });
 });
 
@@ -1148,7 +1154,7 @@ describe('V10 Lager — Fehler ist nicht leer', () => {
   it('nach einem Ladefehler: der Fehler im Bestand, keine Leere, keine Nullen im Kopf', async () => {
     katalogFehler = 'Fehlende Berechtigung';
     zeige();
-    expect(await screen.findByText(/Der Bestand konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(await screen.findByText('Fehlende Berechtigung')).toBeInTheDocument();
     expect(screen.queryByText(/Noch kein Artikel im Lager geführt/)).toBeNull();
     expect(screen.queryByText('Noch kein Material im Katalog')).toBeNull();
     const imLager = screen.getAllByText('Im Lager').find((e) => e.classList.contains('lage-name'))!.parentElement!;
@@ -1160,11 +1166,11 @@ describe('V10 Lager — Fehler ist nicht leer', () => {
     katalogFehler = 'Fehlende Berechtigung';
     materialien = [material({ id: 'm1', name: 'Kupferrohr 15mm', stock: 20 })];
     zeige();
-    await screen.findByText(/Der Bestand konnte nicht geladen werden/);
+    await screen.findByText('Fehlende Berechtigung');
     katalogFehler = null;
     await userEvent.click(screen.getByRole('button', { name: /Erneut versuchen/ }));
     expect(await screen.findByRole('button', { name: 'Kupferrohr 15mm' })).toBeInTheDocument();
-    expect(screen.queryByText(/Der Bestand konnte nicht geladen werden/)).toBeNull();
+    expect(screen.queryByText('Fehlende Berechtigung')).toBeNull();
   });
 
   it('gleich geblieben: ein Lager ohne geführte Artikel sagt es weiter', async () => {
@@ -1223,7 +1229,7 @@ describe('Lager — Reiter „Inventur“ (F14)', () => {
   it('bleibt gleich: die Einzelinventur im ⋯ der Seite', async () => {
     zeige();
     await userEvent.click(await screen.findByRole('button', { name: /^Weitere Aktionen für Lager/ }));
-    expect(screen.getByRole('menuitem', { name: 'Inventur …' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Bestand berichtigen …' })).toBeInTheDocument();
   });
 });
 
@@ -1258,7 +1264,7 @@ describe('Lager — Reserviert zählt Artikel (M-13), knapp je Betrieb (M-15)', 
     expect(kachel).not.toHaveTextContent('16,5');
     await userEvent.click(screen.getByRole('link', { name: /Reserviert/ }));
     expect(screen.getByTestId('adresse')).toHaveTextContent('/lager?filter=reserviert');
-    expect(await screen.findByRole('button', { name: /^reserviert( \d+)?$/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: /^Reserviert( \d+)?$/ })).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(screen.queryByText('Unberührt')).toBeNull());
     expect(screen.getByText('Rohr')).toBeInTheDocument();
     expect(screen.getByText('Fitting')).toBeInTheDocument();
@@ -1269,8 +1275,8 @@ describe('Lager — Reserviert zählt Artikel (M-13), knapp je Betrieb (M-15)', 
     bestand();
     zeige();
     await screen.findByText('Unberührt');
-    expect(screen.queryByRole('button', { name: /^reserviert/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /^knapp/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Reserviert/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Knapp/ })).toBeInTheDocument();
   });
 
   it('M-15: fragt mit der Grenze des Betriebs — „aus“ als leer, ohne Einstellung die Vorgabe 5', async () => {
@@ -1287,7 +1293,7 @@ describe('Lager — Reserviert zählt Artikel (M-13), knapp je Betrieb (M-15)', 
     await screen.findByText('Unberührt');
     expect(listeFragen.every((f) => f.grenze === null)).toBe(true);
     // „Unberührt“ (3 frei, ohne Mindestmenge) ist mit „aus“ nicht knapp.
-    expect(within(screen.getByText('Unberührt').closest('li')!).queryByText('knapp')).toBeNull();
+    expect(within(screen.getByText('Unberührt').closest('li')!).queryByText('Knapp')).toBeNull();
     zweite.unmount();
 
     listeFragen.length = 0;
@@ -1295,7 +1301,7 @@ describe('Lager — Reserviert zählt Artikel (M-13), knapp je Betrieb (M-15)', 
     zeige();
     await screen.findByText('Unberührt');
     expect(listeFragen.every((f) => f.grenze === 5)).toBe(true);
-    expect(within(screen.getByText('Unberührt').closest('li')!).getByText('knapp')).toBeInTheDocument();
+    expect(within(screen.getByText('Unberührt').closest('li')!).getByText('Knapp')).toBeInTheDocument();
   });
 });
 
@@ -1324,7 +1330,7 @@ describe('Lager — der Wareneingang findet jeden Katalogartikel (M-8)', () => {
     const wahl = await screen.findByRole('dialog', { name: 'Artikel wählen' });
     await userEvent.type(within(wahl).getByRole('searchbox', { name: 'Artikel suchen' }), 'Absperr');
     const zeile = await within(wahl).findByRole('button', { name: /Absperrventil 25/ });
-    expect(zeile).toHaveTextContent('noch nicht im Lager — wird mit dem Eingang geführt');
+    expect(zeile).toHaveTextContent('Noch nicht im Lager — wird mit dem Eingang geführt');
     // Ausgelaufen und nicht im Lager: nicht wählbar.
     expect(within(wahl).queryByRole('button', { name: /Absperrventil alt/ })).toBeNull();
     await waitFor(() => expect(katalogFragen[katalogFragen.length - 1]).toMatchObject({ begriff: 'Absperr', wie: { fuerEingang: true } }));
@@ -1353,7 +1359,7 @@ describe('Lager — der Wareneingang findet jeden Katalogartikel (M-8)', () => {
     bestand();
     zeige();
     await userEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen für Lager' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Inventur …' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bestand berichtigen …' }));
     const wahl = await screen.findByRole('dialog', { name: 'Artikel wählen' });
     await within(wahl).findByRole('button', { name: /Kupferrohr/ });
     expect(within(wahl).queryByRole('button', { name: /Absperrventil/ })).toBeNull();
@@ -1366,7 +1372,7 @@ describe('Lager — der Wareneingang findet jeden Katalogartikel (M-8)', () => {
     try {
       zeige();
       await userEvent.click(await screen.findByRole('button', { name: 'Weitere Aktionen für Lager' }));
-      await userEvent.click(await screen.findByRole('menuitem', { name: 'Inventur …' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Bestand berichtigen …' }));
       const wahl = await screen.findByRole('dialog', { name: 'Artikel wählen' });
       await within(wahl).findByRole('button', { name: /Kupferrohr/ });
       expect(within(wahl).queryByRole('button', { name: /Absperrventil/ })).toBeNull();
@@ -1400,5 +1406,123 @@ describe('Verbrauch offen im Lager (M-6)', () => {
     verbrauchOffen.mockRejectedValueOnce(new Error('weg'));
     zeige();
     await waitFor(() => expect(screen.getByText('Verbrauch offen').closest('li')).toHaveTextContent('nicht geladen'));
+  });
+});
+
+/*
+  PAKET 16 (Durchsicht 23.11.2026, D3-C13 und Notiz „das Fenster springt nach
+  dem Laden nach“). Gegenprobe: am Stand davor gibt es „Nachbestellen“ nicht,
+  und der Wareneingang öffnet, bevor er seine Bestellungen kennt (rot).
+*/
+describe('Lager — Nachbestellen und der Wareneingang in einem Zug (Paket 16)', () => {
+  it('„Nachbestellen“ führt mit Artikel und freier Menge auf die Einkaufsliste — was fehlt, rechnet sie', async () => {
+    materialien = [material({ id: 'm1', stock: 4, mindestmenge: 10.5 })];
+    zeige();
+    const fenster = await artikelOeffnen();
+    await userEvent.click(within(fenster).getByRole('button', { name: /^Weitere Aktionen/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Nachbestellen' }));
+    const ziel = new URLSearchParams(screen.getByTestId('adresse').textContent!.split('?')[1]);
+    expect(screen.getByTestId('adresse')).toHaveTextContent(/^\/anforderungen\?/);
+    expect(Object.fromEntries(ziel)).toEqual({ reiter: 'einkauf', nachbestellen: 'm1', frei: '4' });
+  });
+
+  it('ein ausgelaufener Artikel wird nicht nachbestellt', async () => {
+    materialien = [material({ id: 'm1', stock: 4, ausgelaufen: true })];
+    zeige();
+    const fenster = await artikelOeffnen();
+    await userEvent.click(within(fenster).getByRole('button', { name: /^Weitere Aktionen/ }));
+    expect(await screen.findByRole('menuitem', { name: 'Im Katalog bearbeiten' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Nachbestellen' })).toBeNull();
+  });
+
+  it('der Wareneingang öffnet erst, wenn seine Bestellungen da sind — der Knopf sagt es solange', async () => {
+    materialien = [material({ id: 'm1', stock: 20 })];
+    let liefern: () => void = () => undefined;
+    vi.mocked(lieferungenFuerArtikel).mockImplementationOnce(() => new Promise((ok) => {
+      liefern = () => ok({ anforderungen: [], posten: [], geliefert: [] });
+    }));
+    zeige();
+    const fenster = await artikelOeffnen();
+    await userEvent.click(handlung({ name: 'Wareneingang' }, fenster));
+    await waitFor(() => expect(lieferungenFuerArtikel).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog', { name: /^Wareneingang: / })).toBeNull();
+    expect(within(fenster).getByRole('button', { name: /Wareneingang/ })).toBeDisabled();
+    await act(async () => liefern());
+    expect(await screen.findByRole('dialog', { name: /^Wareneingang: / })).toBeInTheDocument();
+  });
+
+  it('wer das Artikelfenster vorher schließt, bekommt den Wareneingang nicht nachgereicht', async () => {
+    materialien = [material({ id: 'm1', stock: 20 })];
+    let liefern: () => void = () => undefined;
+    vi.mocked(lieferungenFuerArtikel).mockImplementationOnce(() => new Promise((ok) => {
+      liefern = () => ok({ anforderungen: [], posten: [], geliefert: [] });
+    }));
+    zeige();
+    const fenster = await artikelOeffnen();
+    await userEvent.click(handlung({ name: 'Wareneingang' }, fenster));
+    await userEvent.click(within(fenster).getByRole('button', { name: 'Schließen' }));
+    await act(async () => liefern());
+    expect(screen.queryByRole('dialog', { name: /^Wareneingang: / })).toBeNull();
+  });
+
+  /*
+    Gegenprobe: vorher räumte nur das Schließen auf — „Berichtigen“ während des
+    Ladens, und beide Fenster standen übereinander (rot).
+  */
+  it.each([
+    ['Berichtigen', /^Bestand berichtigen: /],
+    ['Im Katalog bearbeiten', null],
+  ])('wer inzwischen „%s“ tippt, bekommt den Wareneingang nicht dazu', async (wort, danach) => {
+    materialien = [material({ id: 'm1', stock: 20 })];
+    let liefern: () => void = () => undefined;
+    vi.mocked(lieferungenFuerArtikel).mockImplementationOnce(() => new Promise((ok) => {
+      liefern = () => ok({ anforderungen: [], posten: [], geliefert: [] });
+    }));
+    zeige();
+    const fenster = await artikelOeffnen();
+    await userEvent.click(handlung({ name: 'Wareneingang' }, fenster));
+    if (danach) {
+      await userEvent.click(within(fenster).getByRole('button', { name: wort }));
+      expect(await screen.findByRole('dialog', { name: danach })).toBeInTheDocument();
+    } else {
+      await userEvent.click(within(fenster).getByRole('button', { name: /^Weitere Aktionen/ }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: wort }));
+    }
+    await act(async () => liefern());
+    expect(screen.queryByRole('dialog', { name: /^Wareneingang: / })).toBeNull();
+  });
+
+  /* Gegenprobe: vorher schlossen ✕, Escape, Schleier und „Abbrechen“ mitten im Anlegen, und der Fehler hatte keinen Ort mehr (rot). */
+  it('„Neue Zählliste“ bleibt offen, solange sie angelegt wird — danach steht der Fehler darin, und sie schließt wieder', async () => {
+    let scheitern: () => void = () => undefined;
+    vi.mocked(inventurAnlegen).mockImplementationOnce(() => new Promise((_ok, weg) => {
+      scheitern = () => weg(new Error('Für diesen Ort steht nichts zum Zählen da.'));
+    }));
+    zeige('/lager?reiter=inventur');
+    await screen.findByText('Hauptlager · Jahresinventur');
+    await userEvent.click(screen.getByRole('button', { name: 'Neue Zählliste' }));
+    const blatt = await screen.findByRole('dialog', { name: 'Neue Zählliste' });
+    const schleier = blatt.parentElement!;
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Zählliste anlegen' }));
+    expect(within(blatt).getByRole('button', { name: 'Abbrechen' })).toBeDisabled();
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Schließen' }));
+    expect(schleier).toHaveAttribute('data-phase', 'offen');
+    await userEvent.keyboard('{Escape}');
+    expect(schleier).toHaveAttribute('data-phase', 'offen');
+    await userEvent.click(schleier);
+    expect(schleier).toHaveAttribute('data-phase', 'offen');
+    await act(async () => scheitern());
+    expect(within(blatt).getByText('Für diesen Ort steht nichts zum Zählen da.')).toBeInTheDocument();
+    await userEvent.click(within(blatt).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Neue Zählliste' })).toBeNull());
+  });
+
+  it('„Neue Zählliste“ öffnet im Blatt — die Liste darunter bleibt, wo sie ist', async () => {
+    zeige('/lager?reiter=inventur');
+    await screen.findByText('Hauptlager · Jahresinventur');
+    await userEvent.click(screen.getByRole('button', { name: 'Neue Zählliste' }));
+    const blatt = await screen.findByRole('dialog', { name: 'Neue Zählliste' });
+    expect(within(blatt).getByRole('button', { name: 'Zählliste anlegen' })).toBeInTheDocument();
+    expect(within(blatt).getByLabelText('Bezeichnung (freiwillig)')).toBeInTheDocument();
   });
 });

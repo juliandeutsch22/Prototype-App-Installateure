@@ -147,17 +147,56 @@ export const zeiten = alsLeer(mit([
 /** Die Buchungen der angemeldeten Person: im gewachsenen Bestand ohne dessen Zeilen — die gehören anderen. */
 export const zeitenEigene = GEWACHSEN ? zeiten.filter((z) => z.companyId !== GEWACHSEN.companyId) : zeiten;
 
+/*
+  MATERIAL IM BÜRO IN JEDEM STAND (`?fall=material`, Paket 16): eine
+  Anforderung je Herkunft und Zustand — beim Großhändler mit 46 Zeichen
+  Namen bestellt und überfällig, heute erwartet, noch zu bestellen, storniert,
+  aus dem Lager bereitgestellt, seit Tagen abholbereit, erledigt. Erst daran
+  zeigt sich, ob ein langer Stempel in der Zeile bleibt.
+*/
+const VOR_TAGEN = (n: number) => Date.now() - n * 86_400_000;
+/** Der Tag `n` Tage nach heute — `tag()` rechnet ab Montag, ein Liefertermin aber ab heute. */
+const abHeute = (n: number) => new Date(Date.parse(`${HEUTE}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const ANFORDERUNGEN_JE_STAND = [
+  { id: 'o11', companyId: 'perl', materialId: 'm2', materialName: 'Thermostatventil Heimeier Eclipse DN15', quantity: 10, einheit: 'Stk', status: 'In Bearbeitung', transactionType: 'order', beschaffung: 'einkauf', supplierId: 'g2', bestelltAm: VOR_TAGEN(6), liefertermin: abHeute(-2), userId: 'u2', userName: 'Anton Berger-Steinmetz', erfasstVon: 'u2', erfasstVonName: 'Anton Berger-Steinmetz', projectNumber: 'B-2026-0147', gebrauchtBis: abHeute(1), createdAt: VOR_TAGEN(7) },
+  { id: 'o12', companyId: 'perl', materialId: 'm1', materialName: 'Kupferrohr 22 mm, Stange 5 m, hart', quantity: 6, einheit: 'Stk', status: 'In Bearbeitung', transactionType: 'order', beschaffung: 'einkauf', supplierId: 'g2', bestelltAm: VOR_TAGEN(2), liefertermin: HEUTE, userId: 'u7', userName: 'Jürgen Fasching', erfasstVon: 'u3', erfasstVonName: 'Michaela Wagner', projectNumber: 'B-2026-0148', createdAt: VOR_TAGEN(3) },
+  { id: 'o13', companyId: 'perl', materialId: null, materialName: 'Pressfitting Kupfer 22 mm, Bogen 90°', quantity: 20, einheit: 'Stk', status: 'In Bearbeitung', transactionType: 'order', beschaffung: 'einkauf', supplierId: null, bestellungStorniertAm: VOR_TAGEN(1), bestellungStornoGrund: 'nicht lieferbar', userId: 'u2', userName: 'Anton Berger-Steinmetz', projectNumber: 'B-2026-0147', createdAt: VOR_TAGEN(5) },
+  { id: 'o14', companyId: 'perl', materialId: 'm2', materialName: 'Thermostatventil Heimeier Eclipse DN15', quantity: 4, einheit: 'Stk', status: 'Abholbereit', transactionType: 'order', beschaffung: 'lager', processed: true, abholbereitSeit: VOR_TAGEN(5), userId: 'u1', userName: 'Max Mustermann', projectNumber: 'B-2026-0148', createdAt: VOR_TAGEN(8) },
+  { id: 'o15', companyId: 'perl', materialId: 'm3', materialName: 'Dichtungsmaterial Sortiment', quantity: 1, einheit: 'Pkg', status: 'Erledigt', transactionType: 'order', beschaffung: 'lager', processed: true, abholbereitSeit: VOR_TAGEN(3), erledigtAm: VOR_TAGEN(2), userId: 'u1', userName: 'Max Mustermann', projectNumber: 'B-2026-0147', createdAt: VOR_TAGEN(4) },
+  { id: 'o16', companyId: 'perl', materialId: 'm2', materialName: 'Thermostatventil Heimeier Eclipse DN15', quantity: 2, einheit: 'Stk', status: 'Erledigt', transactionType: 'order', beschaffung: 'einkauf', supplierId: 'g2', bestelltAm: VOR_TAGEN(12), geliefertAm: VOR_TAGEN(9), lieferschein: 'LS-48213', erledigtAm: VOR_TAGEN(8), userId: 'u2', userName: 'Anton Berger-Steinmetz', projectNumber: 'B-2026-0148', createdAt: VOR_TAGEN(14) },
+];
+
 export const bestellungen = alsLeer([
   { id: 'o1', companyId: 'perl', materialId: 'm1', materialName: 'Kupferrohr 22 mm, Stange 5 m, hart', quantity: 12, einheit: 'Stk', status: 'Offen', transactionType: 'order', userId: 'u2', userName: 'Anton Berger-Steinmetz', projectNumber: 'B-2026-0147', isUrgent: true, note: 'Zufahrt nur bis 10 Uhr', gebrauchtBis: tag(4), createdAt: Date.now() - 3600000 },
   { id: 'o2', companyId: 'perl', materialId: 'm2', materialName: 'Thermostatventil Heimeier Eclipse DN15', quantity: 24, einheit: 'Stk', status: 'In Bearbeitung', transactionType: 'order', userId: 'u1', userName: 'Max Mustermann', projectNumber: 'B-2026-0148', createdAt: Date.now() - 86400000 },
   { id: 'o3', companyId: 'perl', materialId: 'm3', materialName: 'Dichtungsmaterial Sortiment', quantity: 3, einheit: 'Pkg', status: 'Abholbereit', transactionType: 'return', condition: 'unbenutzt', userId: 'u2', userName: 'Anton Berger-Steinmetz', createdAt: Date.now() - 172800000 },
+  ...(FALL.has('material') ? ANFORDERUNGEN_JE_STAND : []),
 ]);
 
 export const materialien = alsLeer([
   { id: 'm1', companyId: 'perl', name: 'Kupferrohr 22 mm, Stange 5 m, hart', category: 'Rohrleitungen', stock: 4, mindestmenge: 10, articleNumber: 'CU-22-5H', unit: 'Stk', verkaufspreis: 38.9, einkaufspreis: 24.1 },
   { id: 'm2', companyId: 'perl', name: 'Thermostatventil Heimeier Eclipse DN15', category: 'Armaturen', stock: 120, articleNumber: 'HEI-ECL-15', unit: 'Stk', verkaufspreis: 42.5, einkaufspreis: 27.8 },
   { id: 'm3', companyId: 'perl', name: 'Dichtungsmaterial Sortiment', category: 'Kleinmaterial', stock: 0, articleNumber: 'DICHT-SORT', unit: 'Pkg', verkaufspreis: 12.4, einkaufspreis: 6.2 },
+  ...(FALL.has('material') ? [
+    { id: 'm4', companyId: 'perl', name: 'Umwälzpumpe Hocheffizienz 25-60, Baulänge 180 mm, mit Isolierschale', category: 'Pumpen und Regelung', stock: 1240.5, mindestmenge: 1000, articleNumber: '4048482753621-DN25-60-180', unit: 'Stk', verkaufspreis: 312.5, einkaufspreis: 198.4 },
+    { id: 'm5', companyId: 'perl', name: 'Pressfitting Kupfer 22 mm, Bogen 90°', category: 'Fittings', stock: 0, articleNumber: '0093-22', unit: 'Stk', verkaufspreis: null, einkaufspreis: null, lagerartikel: false },
+    { id: 'm6', companyId: 'perl', name: 'Eckventil 1/2 Zoll verchromt', category: 'Armaturen', stock: 3, articleNumber: 'EV-12-CR', unit: 'Stk', verkaufspreis: 9.8, einkaufspreis: 5.1, ausgelaufen: true },
+  ] : []),
 ]);
+
+/** Was von einem Artikel noch kommt und zuletzt kam (Dialog „Wareneingang“, M12): die bestellten Zeilen aus `?fall=material`. */
+export const lieferungenFuer = (materialId: string) => {
+  const zeilen = bestellungen.filter((o) => o.materialId === materialId && 'bestelltAm' in o) as (typeof ANFORDERUNGEN_JE_STAND)[number][];
+  return { anforderungen: zeilen.filter((o) => !o.geliefertAm), posten: [], geliefert: zeilen.filter((o) => o.geliefertAm) };
+};
+
+/** Was je Artikel frei ist (`lager_frei`, `lager_liste`): im Fall „material“ ist ein Teil zugesagt. */
+export const lagerStaende = new Map(materialien.map((m) => {
+  const zugesagt = FALL.has('material') ? Math.min(m.stock, m.id === 'm2' ? 14 : m.id === 'm1' ? 4 : 0) : 0;
+  return [m.id, { bestand: m.stock, zugesagt, geplant: 0, frei: m.stock - zugesagt }];
+}));
+/** Die Zahlen über dem Lager: im Fall „material“ mit Knappem und Reserviertem, sonst null. */
+export const lagerZahlen = FALL.has('material') ? { knapp: 2, knappBestand: 2, fehlt: 0, reserviert: 18, reserviertArtikel: 2 } : {};
 
 /** Das Bewegungsprotokoll eines Artikels im Lagerfenster — mit Eingang, Entnahme und Rückgabe (25.12.2026). */
 export const lagerbewegungen = alsLeer([
@@ -397,6 +436,12 @@ export const zaehlliste = {
     ergebnis: null, soll: null, abweichung: null, bestandVorher: null, bestandNachher: null, grund: null,
   })),
 };
+/** Der Reiter „Inventur“: im Fall „material“ eine offene, eine abgegebene und eine gebuchte Liste. */
+export const inventurListen = FALL.has('material') ? [
+  { ...zaehlliste, artikel: 3, gezaehlt: 1, abweichend: null },
+  { ...zaehlliste, id: 'i2', ort: 'lo1', ortName: 'Fahrzeug WN-123XY', bezeichnung: null, imHauptlager: false, vorgezaehltAm: Date.now() - 3_600_000, angelegtVonName: 'Max Mustermann', artikel: 2, gezaehlt: 2, abweichend: null },
+  { ...zaehlliste, id: 'i3', bezeichnung: 'Monatszählung November', zustand: 'gebucht', angelegtAm: Date.now() - 30 * 86_400_000, gebuchtAm: Date.now() - 29 * 86_400_000, gebuchtVonName: 'Franz Hinterleitner', artikel: 48, gezaehlt: 46, abweichend: 3 },
+] : [];
 export const inventurVorschau = {
   stichtag: null, stand: 'vorschau',
   zeilen: zaehlliste.zeilen.map((z) => ({
@@ -409,7 +454,24 @@ export const inventurVorschau = {
 /* Einkauf (D3-C0): ein Großhändler, zwei Zeilen auf der Einkaufsliste — eine zugeordnet, eine noch ohne Großhändler. */
 export const grosshaendler = alsLeer([
   { id: 'g1', companyId: 'perl', name: 'Haustechnik-Großhandel Ostregion GmbH, Filiale Wiener Neustadt', customerNumber: 'KD-88123', contactLine: 'Herr Bauer · 02622 55 66 77', bestellEmail: 'bestellung@beispiel.invalid', active: true },
+  ...(FALL.has('material') ? [
+    // 46 Zeichen: so lang sind Firmennamen wirklich (Vorgabe der Gegenprüfung zu D3-10).
+    { id: 'g2', companyId: 'perl', name: 'Sanitär- und Heizungsgroßhandel Ostregion GmbH', customerNumber: '4711', contactLine: null, bestellEmail: null, active: true },
+  ] : []),
 ]);
+
+/* Lieferantenartikel (M03a): der Preisvergleich eines Artikels und zwei offene Zuordnungen. */
+export const artikelVergleich = {
+  heute: HEUTE, fristTage: 365, basisGrund: null,
+  zeilen: FALL.has('material') ? [
+    { lieferantenartikelId: 'la1', supplierId: 'g1', lieferant: 'Haustechnik-Großhandel Ostregion GmbH, Filiale Wiener Neustadt', lieferantenNr: 'HO-22-5H', bezeichnung: 'CU-Rohr 22x1 hart 5m', einheit: 'Stk', preiseinheit: 1, ean: null, zuordnung: 'automatisch', zuPruefen: false, bestaetigtVon: null, bestaetigtAm: null, ausgelaufen: false, listenpreis: 40, rabattProzent: 39.75, einkaufspreis: 24.1, rabattgruppe: '10', stand: abHeute(-20), verifiziertDurch: 'automatisch', vergleichbar: true, grund: null, veraltet: false, guenstigster: false },
+    { lieferantenartikelId: 'la2', supplierId: 'g2', lieferant: 'Sanitär- und Heizungsgroßhandel Ostregion GmbH', lieferantenNr: '0022-5000', bezeichnung: 'Kupferrohr hart 22 mm', einheit: 'Stk', preiseinheit: 1, ean: null, zuordnung: 'bestaetigt', zuPruefen: false, bestaetigtVon: 'Michaela Wagner', bestaetigtAm: new Date(VOR_TAGEN(20)).toISOString(), ausgelaufen: false, listenpreis: null, rabattProzent: null, einkaufspreis: 22.85, rabattgruppe: null, stand: abHeute(-20), verifiziertDurch: 'bestaetigt', vergleichbar: true, grund: null, veraltet: false, guenstigster: true },
+  ] : [],
+};
+export const offeneLieferantenartikel = FALL.has('material') ? [
+  { id: 'ol1', supplierId: 'g2', lieferant: 'Sanitär- und Heizungsgroßhandel Ostregion GmbH', lieferantenNr: '0093-22-90', bezeichnung: 'Pressbogen Kupfer 22 mm 90 Grad i/i', einheit: 'Stk', ean: null, zuordnung: null, bestaetigtVon: null, bestaetigtAm: null, vorschlaege: [{ materialId: 'm5', name: 'Pressfitting Kupfer 22 mm, Bogen 90°', articleNumber: '0093-22', grund: 'nummer' }] },
+  { id: 'ol2', supplierId: 'g2', lieferant: 'Sanitär- und Heizungsgroßhandel Ostregion GmbH', lieferantenNr: '1188-4', bezeichnung: 'Rohrschelle 22 mm mit Gummieinlage', einheit: 'Pkg', ean: null, zuordnung: 'geloest', bestaetigtVon: 'Michaela Wagner', bestaetigtAm: new Date(VOR_TAGEN(4)).toISOString(), vorschlaege: [] },
+] : [];
 export const einkaufszeilen = alsLeer([
   { id: 'o4', companyId: 'perl', materialId: 'm2', materialName: 'Thermostatventil Heimeier Eclipse DN15', quantity: 10, einheit: 'Stk', status: 'In Bearbeitung', transactionType: 'order', beschaffung: 'einkauf', supplierId: 'g1', userId: 'u6', userName: 'Stefan Gruber', projectNumber: 'B-2026-0147', createdAt: Date.now() - 2 * 86_400_000 },
   { id: 'o5', companyId: 'perl', materialId: null, materialName: 'Pressfitting Kupfer 22 mm, Bogen 90°', quantity: 20, status: 'In Bearbeitung', transactionType: 'order', beschaffung: 'einkauf', supplierId: null, userId: 'u2', userName: 'Anton Berger-Steinmetz', projectNumber: 'B-2026-0148', note: 'Nicht im Katalog', createdAt: Date.now() - 86_400_000 },
@@ -474,3 +536,20 @@ export function annahmeAntwort() {
     default: return { zustand: 'offen', gueltigBis: q.validUntil, stand, pruefsumme: 'vorschau' };
   }
 }
+
+/* Der Katalogimport (`fest/pg/datanorm.ts`): Rabattsätze, Protokoll, Preissprünge — nur im Fall „material“. */
+export const katalogLauf = FALL.has('material') ? {
+  saetze: [{ id: 'rs1', companyId: 'perl', supplierId: 'g2', gruppe: '10', prozent: 39.75 }],
+  laeufe: [
+    { id: 'lauf-o', companyId: 'perl', supplierId: 'g2', dateiname: 'DATANORM_2026_4_Quartal_Ostregion.001', zeichensatz: 'cp850', status: 'offen', bericht: { artikel: 41200, uebernommen: 12400 }, createdAt: VOR_TAGEN(1) },
+    { id: 'lauf-u', companyId: 'perl', supplierId: 'g1', dateiname: 'katalog.001', zeichensatz: 'windows-1252', status: 'uebernommen', bericht: { uebernahme: { angelegt: 1200, geaendert: 38400, ausgelaufen: 85, loeschungOhneArtikel: 0, preise: 39600, ohneRabattsatz: 0, offenZuzuordnen: 1, preisspruenge: 2, schwelle: 20 } }, createdAt: VOR_TAGEN(60), abgeschlossenAm: VOR_TAGEN(60) },
+    { id: 'lauf-v', companyId: 'perl', supplierId: 'g1', dateiname: 'falsche-datei.csv', zeichensatz: 'utf-8', status: 'verworfen', bericht: {}, createdAt: VOR_TAGEN(61), abgeschlossenAm: VOR_TAGEN(61) },
+  ],
+  spruenge: {
+    gesamt: 2, schwelle: 20,
+    zeilen: [
+      { lieferantenartikelId: 'la2', materialId: 'm1', lieferantenNr: '0022-5000', bezeichnung: 'Kupferrohr hart 22 mm', artikel: 'Kupferrohr 22 mm, Stange 5 m, hart', art: 'einkauf', alt: 18.2, neu: 24.1, prozent: 32.4, seit: abHeute(-200) },
+      { lieferantenartikelId: 'la9', materialId: null, lieferantenNr: '1188-4', bezeichnung: 'Rohrschelle 22 mm mit Gummieinlage', artikel: null, art: 'liste', alt: 4.2, neu: 2.9, prozent: -31, seit: abHeute(-90) },
+    ],
+  },
+} : null;

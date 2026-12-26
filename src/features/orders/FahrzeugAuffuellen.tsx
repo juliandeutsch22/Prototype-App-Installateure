@@ -17,6 +17,7 @@ import { menge } from '@/lib/menge';
 import { leseZahl, zahlAlsText } from '@/lib/zahl';
 import { auffuellVorschlag, fehltImFahrzeug, ortName } from './lagerorte';
 import { useKatalogSuche } from './useKatalogSuche';
+import '@/styles/ansicht-zaehlliste.css';
 
 /**
  * FAHRZEUG AUFFÜLLEN (E-B16, Paket 25). Wer im Lager ein Fahrzeug belädt,

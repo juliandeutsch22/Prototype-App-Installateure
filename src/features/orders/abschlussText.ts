@@ -3,7 +3,7 @@ import { fmtMenge } from '@/lib/belegLayout';
 
 /**
  * Die Menge einer Anforderung, wie sie überall steht (M8): mit Komma statt
- * Punkt und mit Einheit, wenn es eine gibt — „×2,5 m“, nicht „×2.5“.
+ * Punkt und mit Einheit, wenn es eine gibt — „2,5 m“, nicht „×2.5“.
  */
 export function mengeText(o: Pick<MaterialOrder, 'quantity'> & { einheit?: string | null }): string {
   return `${fmtMenge(o.quantity)}${o.einheit ? ` ${o.einheit}` : ''}`;
@@ -23,7 +23,7 @@ export function abschlussText(
   o: Pick<MaterialOrder, 'materialName' | 'quantity' | 'beschaffung' | 'geliefertAm' | 'einheit'>,
   herkunft?: 'lager' | 'haendler',
 ): string {
-  const was = `„${o.materialName}“ ×${mengeText(o)}`;
+  const was = `„${o.materialName}“ (${mengeText(o)})`;
   if (herkunft === 'haendler') {
     return `${was} wird als erledigt gebucht. Vom Lagerbestand wird nichts abgezogen — die Ware kam nicht aus dem Lager.`;
   }

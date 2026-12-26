@@ -91,11 +91,11 @@ describe('Zählliste und Protokoll', () => {
   it('das Protokoll: Soll, Gezählt, Abweichung, danach, Ergebnis und eigener Grund — im PDF mit Bindestrich als Minus', () => {
     expect(protokollTabelle(GEBUCHT.zeilen)).toEqual([
       ['A-1', 'Muffe', 'Stk', '4', '5', '+1 Stk', '5', 'Abweichung gebucht'],
-      ['A-2', 'Kabel', 'm', '15', '12,5', '-2,5 m', '11,5', 'Abweichung gebucht · Bruch'],
-      ['A-3', 'Schelle', 'Stk', '6', '6', '', '', 'überholt — danach einzeln inventiert'],
-      ['A-4', 'Band', 'Stk', '', '', '', '', 'nicht gezählt — Bestand unverändert'],
+      ['A-2', 'Kabel', 'm', '15', '12,5', '-2,5 m', '11,5', 'Abweichung gebucht: Bruch'],
+      ['A-3', 'Schelle', 'Stk', '6', '6', '', '', 'Überholt — danach einzeln gezählt'],
+      ['A-4', 'Band', 'Stk', '', '', '', '', 'Nicht gezählt — Bestand unverändert'],
     ]);
-    expect(ergebnisText({ ergebnis: 'gebucht', abweichung: 0 })).toBe('stimmt');
+    expect(ergebnisText({ ergebnis: 'gebucht', abweichung: 0 })).toBe('Stimmt');
   });
 
   it('das Protokoll als CSV: Semikolon, Komma als Dezimalzeichen, der Grund der Liste, wo die Zeile keinen eigenen hat', () => {
@@ -104,7 +104,7 @@ describe('Zählliste und Protokoll', () => {
     expect(zeilen[1]).toBe('Fahrzeug W-1A;je Artikel beim Eintragen;A-1;Muffe;Stk;4;5;1;5;Abweichung gebucht;Inventur 31.12.;Vera;');
     expect(zeilen[2]).toContain(';12,5;-2,5;11,5;Abweichung gebucht;Bruch;');
     // Nicht gebucht: kein Grund, keine Abweichung.
-    expect(zeilen[4]).toBe('Fahrzeug W-1A;je Artikel beim Eintragen;A-4;Band;Stk;;;;;nicht gezählt — Bestand unverändert;;;');
+    expect(zeilen[4]).toBe('Fahrzeug W-1A;je Artikel beim Eintragen;A-4;Band;Stk;;;;;Nicht gezählt — Bestand unverändert;;;');
   });
 
   /* Grenze 38 (Paket 25). GEGENPROBE: ohne die Änderung bleibt die Spalte aus; ohne Preise ist die Datei Wort für Wort die bisherige (Fall darüber). */

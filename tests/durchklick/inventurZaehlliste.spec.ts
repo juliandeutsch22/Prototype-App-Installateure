@@ -52,7 +52,7 @@ test('Handy: Zählliste anlegen, zählen, Abweichungen buchen, Protokoll', async
   await expect(page).toHaveURL(/reiter=inventur/);
   await page.getByRole('button', { name: 'Neue Zählliste' }).click();
   const neu = page.getByRole('dialog', { name: 'Neue Zählliste' });
-  await neu.getByLabel('Warengruppe (optional)').fill(GRUPPE);
+  await neu.getByLabel('Warengruppe (freiwillig)').fill(GRUPPE);
   await neu.getByRole('button', { name: 'Zählliste anlegen' }).click();
   await expect(page.getByText('Zählliste mit 2 Artikeln angelegt.')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('heading', { level: 1, name: 'Zählliste' })).toBeVisible();
@@ -74,15 +74,16 @@ test('Handy: Zählliste anlegen, zählen, Abweichungen buchen, Protokoll', async
   await page.getByRole('button', { name: 'Abweichungen buchen' }).click();
   const pruefen = page.getByRole('dialog', { name: 'Abweichungen buchen' });
   await expect(pruefen.getByText(/2 gezählt: 1 mit Abweichung, 1 stimmen/)).toBeVisible({ timeout: 20_000 });
-  await expect(pruefen.getByText(new RegExp(`${ROHR} · Soll 10, gezählt 8 → −2 Stk · danach 8 Stk`))).toBeVisible();
-  await pruefen.getByLabel(`Grund für ${ROHR} (optional)`).fill('Bruch');
-  await pruefen.getByRole('button', { name: 'Buchen' }).click();
-  await expect(page.getByText(/Inventur gebucht — 1 Abweichung im Bewegungsprotokoll/)).toBeVisible({ timeout: 20_000 });
+  await expect(pruefen.getByText('−2 Stk', { exact: true })).toBeVisible();
+  await expect(pruefen.getByText('Soll 10, gezählt 8, danach 8 Stk', { exact: true })).toBeVisible();
+  await pruefen.getByLabel(`Grund für ${ROHR} (freiwillig)`).fill('Bruch');
+  await pruefen.getByRole('button', { name: 'Buchen', exact: true }).click();
+  await expect(page.getByText(/Zählliste gebucht — 1 Abweichung im Bewegungsprotokoll/)).toBeVisible({ timeout: 20_000 });
 
   // 4. Das Protokoll; Bestand und Bewegungen.
   await expect(page.getByRole('heading', { level: 1, name: 'Inventurprotokoll' })).toBeVisible({ timeout: 20_000 });
-  // Genau der Wert der Zeile: das Fenster davor blendet noch aus und nennt ihn im Satz.
-  await expect(page.getByText('−2 Stk', { exact: true })).toBeVisible();
+  // Der Wert der Protokollzeile: das Fenster davor blendet noch aus und nennt dieselbe Zahl.
+  await expect(page.locator('.zeile-wert').getByText('−2 Stk', { exact: true })).toBeVisible();
   expect(Number((await admin.from('materials').select('stock').eq('id', rohr).single()).data!.stock)).toBe(8);
   expect(Number((await admin.from('materials').select('stock').eq('id', muffe).single()).data!.stock)).toBe(4);
   const { data: bw } = await admin.from('lagerbewegungen').select('material_id, menge, grund').in('material_id', [rohr, muffe]).eq('art', 'inventur');

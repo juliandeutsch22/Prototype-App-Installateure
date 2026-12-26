@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Fensteraktionen from '@/components/Fensteraktionen';
 import { istKnapp, knappGrenze, knappRegelText } from './lagerartikel';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import RowMenu from '@/components/RowMenu';
 import { useAuth } from '@/app/AuthContext';
 import { canProcessOrders, darfKatalogEinspielen } from '@/lib/permissions';
@@ -34,7 +34,6 @@ import FahrzeugAuffuellen from './FahrzeugAuffuellen';
 import BottomSheet from '@/components/BottomSheet';
 import { List, ListRow } from '@/components/ListRow';
 import { Messlatte } from '@/components/Lotwege';
-import Angaben, { Nummer } from '@/components/Angaben';
 import { InputField } from '@/components/Field';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
 import { useToast } from '@/components/Toast';
@@ -44,6 +43,7 @@ import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { ErrorState, EmptyState, SkeletonList } from '@/components/States';
 import MaterialCatalog from './MaterialCatalog';
 import { Bewegungsverlauf, InventurDialog, OrtWahl, UmlagernDialog, WareneingangDialog } from './LagerDialoge';
+import { eingangVorbereiten, type EingangsAngebot } from './wareneingang';
 import LagerorteFenster from './LagerorteFenster';
 import Zaehllisten from './Zaehllisten';
 import { useLagerorte } from './useLagerorte';
@@ -62,12 +62,6 @@ type Filter = 'alle' | 'knapp' | 'fehlt' | 'reserviert';
 
 const darfEinspielenFuer = (user: Parameters<typeof darfKatalogEinspielen>[0] | null | undefined) =>
   user ? darfKatalogEinspielen(user) : false;
-
-/** Kategorie und Artikelnummer unter dem Namen — in jeder Liste und im Fenster gleich. */
-const artikelAngaben = (m: Pick<Material, 'category' | 'articleNumber'>) =>
-  m.category || m.articleNumber
-    ? <Angaben teile={[m.category, m.articleNumber && <>Art.-Nr. <Nummer>{m.articleNumber}</Nummer></>]} />
-    : undefined;
 
 /** Gruppen höchstens 20 Zeilen (Regel 4) — auch die Artikelwahl. */
 const JE_SEITE = 20;
@@ -93,6 +87,7 @@ export default function StockView() {
     Bestand zurück. Ein unbekannter oder nicht erlaubter Wert gilt als Bestand.
   */
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const gewuenscht = params.get('reiter');
   /*
     OFFENE LIEFERANTENARTIKEL (M03a): wie das Einspielen nur für wen
@@ -263,7 +258,7 @@ export default function StockView() {
           setError(null);
           if (!begriff && !ort && filter === 'alle' && gezeigt === JE_SEITE) merken({ liste: l });
         })
-        .catch((e: Error) => { if (!weg) setError(e.message); });
+        .catch((e: unknown) => { if (!weg) setError(grundAus(e, 'Der Bestand konnte nicht geladen werden.')); });
     }, begriff ? 200 : 0);
     return () => {
       weg = true;
@@ -339,7 +334,31 @@ export default function StockView() {
     Inventur mit Grund und das Bewegungsprotokoll je Artikel (M28): der
     Bestand ändert sich nur noch über Bewegungen.
   */
-  const [eingang, setEingang] = useState<WithId<Material> | null>(null);
+  const [eingang, setEingang] = useState<{ artikel: WithId<Material>; angebot: EingangsAngebot } | null>(null);
+  /*
+    DER WARENEINGANG ÖFFNET MIT SEINEM INHALT (25.12.2026): Großhändler und
+    offene Bestellungen werden vorher geholt, solange sagt es der Knopf oder
+    die Zeile der Wahl. Es zählt der letzte Tipp; wer das Fenster darunter
+    inzwischen schließt, bekommt den Dialog nicht nachgereicht.
+  */
+  const [eingangHolt, setEingangHolt] = useState<string | null>(null);
+  /** Zählt die Wege, die erst laden und dann ein Fenster öffnen: nur der letzte darf es noch — sonst stünden zwei offen. */
+  const oeffnenZug = useRef(0);
+  const oeffnenAbbrechen = () => {
+    oeffnenZug.current += 1;
+    setEingangHolt(null);
+    return oeffnenZug.current;
+  };
+  async function eingangOeffnen(m: WithId<Material>) {
+    if (!user) return;
+    const zug = oeffnenAbbrechen();
+    setEingangHolt(m.id);
+    const angebot = await eingangVorbereiten(user.companyId, m.id);
+    if (oeffnenZug.current !== zug) return;
+    setEingangHolt(null);
+    setWahl(null);
+    setEingang({ artikel: m, angebot });
+  }
   const [inventur, setInventur] = useState<WithId<Material> | null>(null);
   /** Umlagern (M04a) — der Artikel; Quelle ist der gewählte Ort. */
   const [umlagern, setUmlagern] = useState<WithId<Material> | null>(null);
@@ -435,6 +454,7 @@ export default function StockView() {
   */
   const [nurHauptlager, setNurHauptlager] = useState(false);
   const mitOrten = async (m: WithId<Material>, weiter: (m: WithId<Material>) => void, ohneZahlenNicht = false) => {
+    const zug = oeffnenAbbrechen();
     setNurHauptlager(false);
     if (!lo.mitWeiteren || !user) {
       weiter(m);
@@ -442,9 +462,11 @@ export default function StockView() {
     }
     try {
       const b = await bestandDesArtikels(user.companyId, m.id);
+      if (oeffnenZug.current !== zug) return;
       setArtikelOrte({ id: m.id, menge: new Map(b.map((z) => [z.lagerortId, Number(z.menge)])) });
       weiter(m);
     } catch {
+      if (oeffnenZug.current !== zug) return;
       if (ohneZahlenNicht) {
         toast.error('Der Bestand an den Lagerorten konnte nicht geladen werden — bitte noch einmal.');
         return;
@@ -467,10 +489,13 @@ export default function StockView() {
     Nummer eines Großhändlers.
   */
   const [zaehllisteNeu, setZaehllisteNeu] = useState(false);
+  const [wahlFehler, setWahlFehler] = useState<string | null>(null);
+  const [wahlRunde, setWahlRunde] = useState(0);
   const [wahlListe, setWahlListe] = useState<{ zeilen: MitNummer<WithId<Material>>[]; treffer: number; imLager: number | null } | null>(null);
   useEffect(() => {
     if (!user || !wahl) {
       setWahlListe(null);
+      setWahlFehler(null);
       return;
     }
     let weg = false;
@@ -487,15 +512,18 @@ export default function StockView() {
             return { zeilen, treffer: l.treffer, imLager: l.imLager };
           });
       holen
-        .then((l) => { if (!weg) setWahlListe(l); })
-        .catch((e: Error) => { if (!weg) toast.error(grundAus(e, wahl === 'eingang' ? 'Der Katalog konnte nicht geladen werden.' : 'Die Lagerartikel konnten nicht geladen werden.')); });
+        .then((l) => {
+          if (weg) return;
+          setWahlListe(l);
+          setWahlFehler(null);
+        })
+        .catch((e: unknown) => { if (!weg) setWahlFehler(grundAus(e, wahl === 'eingang' ? 'Der Katalog konnte nicht geladen werden.' : 'Die Lagerartikel konnten nicht geladen werden.')); });
     }, q ? 200 : 0);
     return () => {
       weg = true;
       clearTimeout(t);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- toast ist stabil
-  }, [user, wahl, wahlSuche, wahlGezeigt, runde]);
+  }, [user, wahl, wahlSuche, wahlGezeigt, runde, wahlRunde, grenze]);
   const wahlTreffer = wahlListe?.zeilen ?? [];
 
   if (!user) return null;
@@ -512,23 +540,26 @@ export default function StockView() {
       <button
         type="button"
         className="wahl-zeile"
+        aria-busy={eingangHolt === m.id || undefined}
         onClick={() => {
+          if (wahl === 'eingang') {
+            void eingangOeffnen(m);
+            return;
+          }
           const w = wahl;
           setWahl(null);
-          if (w === 'inventur') void mitOrten(m, setInventur);
-          else if (w === 'umlagern') void mitOrten(m, setUmlagern, true);
-          else setEingang(m);
+          void (w === 'inventur' ? mitOrten(m, setInventur) : mitOrten(m, setUmlagern, true));
         }}
       >
         <span className="min-w-0">
           {m.name}
           {gefundenUeberText(m) && <span className="block text-meta text-ink-muted">{gefundenUeberText(m)}</span>}
+          {/* Unter dem Namen, nicht rechts daneben: dort nahm der Satz dem Namen am Handy die ganze Breite, er brach Buchstabe für Buchstabe. */}
+          {m.lagerartikel === false && <span className="block text-meta text-ink-muted">Noch nicht im Lager — wird mit dem Eingang geführt</span>}
         </span>
-        <span className="wahl-zeile-info">
-          {m.lagerartikel === false
-            ? 'noch nicht im Lager — wird mit dem Eingang geführt'
-            : `${fmtMenge(m.stock ?? 0)} ${m.unit ?? 'Stk'}`}
-        </span>
+        {eingangHolt === m.id
+          ? <span className="wahl-zeile-info">Öffnet …</span>
+          : m.lagerartikel !== false && <span className="wahl-zeile-info">{fmtMenge(m.stock ?? 0)} {m.unit ?? 'Stk'}</span>}
       </button>
     </li>
   ));
@@ -540,7 +571,7 @@ export default function StockView() {
   };
 
   return (
-    <div className="space-y-3 lg:space-y-5">
+    <div className="lager-seite space-y-3 lg:space-y-5">
       <PageHeader
         title={tab === 'katalog' ? 'Katalog' : tab === 'inventur' ? 'Inventur' : 'Lager'}
         subtitle="Bestände führen und den Materialkatalog pflegen"
@@ -550,7 +581,8 @@ export default function StockView() {
             schon für Anforderungen oder Rüstlisten reserviert ist. Ist eine Mindestmenge gesetzt,
             zeigt die Strecke, wie weit das Freie an sie heranreicht: voll heißt genug, rot heißt
             darunter. Eine Zeile öffnet den Artikel mit Kennzahlen,
-            Bewegungsprotokoll, Wareneingang und Inventur.
+            Bewegungsprotokoll, Wareneingang und „Bestand berichtigen“. Das Protokoll beginnt mit dem
+            30.09.2026; was davor geschah, steht nur im Bestand.
             {' '}„Knapp“ heißt: {knappRegelText(grenze)} — gemeint ist immer das Freie; die Zahl
             stellt die Geschäftsführung unter Einstellungen › Sätze und Kosten ein. „Reserviert“ ist,
             was Anforderungen zugesagt ist oder auf Rüstlisten steht; die Kennzahl zählt die Artikel
@@ -565,16 +597,23 @@ export default function StockView() {
             )}
           </>
         }
-        // Die Hauptaktion gehört zum Reiter: in der Inventur ist es die Zählliste, nicht der Wareneingang.
+        /*
+          Die Hauptaktion gehört zum Reiter: in der Inventur ist es die
+          Zählliste, nicht der Wareneingang. Beim Einspielen und Zuordnen
+          steht der nächste Schritt im Blatt („… Artikel übernehmen“); der
+          Wareneingang bleibt erreichbar, ruft aber nicht genauso laut (D3-13).
+        */
         action={tab === 'inventur'
           ? <Button onClick={() => setZaehllisteNeu(true)}>Neue Zählliste</Button>
-          : <Button onClick={() => wahlOeffnen('eingang')}>Wareneingang</Button>}
+          : <Button variant={tab === 'import' || tab === 'zuordnen' ? 'secondary' : 'primary'} onClick={() => wahlOeffnen('eingang')}>Wareneingang</Button>}
         /*
-          Der Stand steht im Seitenkopf (E24), auch auf dem Reiter „Katalog“:
-          verschwände er dort, sprängen die Reiter beim Wechseln hoch und
-          wieder herunter. „Knapp“ führt von jedem Reiter in den Bestand.
+          DIE KENNZAHLEN GEHÖREN ZUM BESTAND (D3-T12): über Katalog,
+          Zähllisten und Einspielen nahmen sie am Handy das erste Drittel des
+          Bildes für Zahlen, die dort niemand braucht. Der Kopf springt
+          dadurch nicht: die Reiter stehen seit V11 über ihnen, gleich unter
+          dem Titel. „Knapp“ steht auch am Katalog, mit demselben Sprung.
         */
-        stand={
+        stand={tab !== 'bestand' ? undefined :
           <MetricRow>
             {/*
               NACH EINEM LADEFEHLER KEINE GLAUBWÜRDIGEN NULLEN (V10, 13.11.2026):
@@ -629,7 +668,7 @@ export default function StockView() {
           <RowMenu
             about="Lager"
             items={[
-              { label: 'Inventur …', onSelect: () => wahlOeffnen('inventur') },
+              { label: 'Bestand berichtigen …', onSelect: () => wahlOeffnen('inventur') },
               // M04a: mit weiteren Orten — und die Orte selbst pflegt, wer das Lager führt.
               ...(lo.mitWeiteren ? [{ label: 'Umlagern …', onSelect: () => wahlOeffnen('umlagern') }] : []),
               ...(lo.an && canProcessOrders(user.role) ? [{ label: 'Lagerorte …', onSelect: () => setOrteOffen(true) }] : []),
@@ -654,7 +693,7 @@ export default function StockView() {
 
       {/* Bestand, Katalog und Inventur sind Reiter des Bereichs „Lager“ und stehen unter dem Titel (`reiterFuer`, V11). */}
       {/* Im Bestand steht der Fehler in der Liste selbst (unten); auf den anderen Reitern hier. */}
-      {error && tab !== 'bestand' && <ErrorState message={error} onRetry={neuVersuchen} />}
+      {error && (tab === 'katalog' || tab === 'inventur') && <ErrorState message={error} onRetry={neuVersuchen} />}
 
       {tab === 'import' ? (
         // Die Überschrift trägt die Karte des Einspielens selbst; eine zweite darüber stand doppelt (G28).
@@ -730,9 +769,10 @@ export default function StockView() {
                         <ListRow
                           key={m.id}
                           title={m.name}
+                          nummer={m.articleNumber || undefined}
                           onOeffnen={() => setArtikelId(m.id)}
                           ausgewaehlt={artikelId === m.id}
-                          subtitle={artikelAngaben(m)}
+                          subtitle={m.category || undefined}
                           wert={`${fmtMenge(m.amOrt ?? 0)} ${m.unit ?? 'Stk'}`}
                           pfeil
                         />
@@ -756,11 +796,11 @@ export default function StockView() {
                   name="Filter"
                   werte={[
                     { wert: 'alle' as Filter, text: 'Alle' },
-                    { wert: 'knapp' as Filter, text: 'knapp', anzahl: bestandBereit ? lowCount : undefined },
-                    { wert: 'fehlt' as Filter, text: 'fehlt', anzahl: bestandBereit ? fehltCount : undefined },
+                    { wert: 'knapp' as Filter, text: 'Knapp', anzahl: bestandBereit ? lowCount : undefined },
+                    { wert: 'fehlt' as Filter, text: 'Fehlt', anzahl: bestandBereit ? fehltCount : undefined },
                     // M-13: nur, solange er gewählt ist — erreicht wird er über die Kennzahl „Reserviert“.
                     ...(filter === 'reserviert'
-                      ? [{ wert: 'reserviert' as Filter, text: 'reserviert', anzahl: bestandBereit ? reserviertArtikel ?? undefined : undefined }]
+                      ? [{ wert: 'reserviert' as Filter, text: 'Reserviert', anzahl: bestandBereit ? reserviertArtikel ?? undefined : undefined }]
                       : []),
                   ]}
                   wert={filter}
@@ -779,7 +819,7 @@ export default function StockView() {
               {error ? (
                 <div className="px-4 pb-4">
                   <ErrorState
-                    message={`Der Bestand konnte nicht geladen werden. (${error})`}
+                    message={error}
                     onRetry={neuVersuchen}
                   />
                 </div>
@@ -803,7 +843,7 @@ export default function StockView() {
                   {imKatalog === 0
                     ? 'Der Bereich „Katalog“ legt den ersten Eintrag an.'
                     : imLagerZahl === 0
-                      ? 'Noch kein Artikel im Lager geführt. Im Katalog beim Artikel „Im Lager führen“ anhaken.'
+                      ? 'Noch kein Artikel im Lager geführt. Im Katalog beim Artikel „Im Lager führen“ einschalten.'
                       : search.trim()
                         ? `Gesucht wurde „${search.trim()}“ in Name, Kategorie und Artikelnummer.`
                         : filter === 'fehlt'
@@ -831,11 +871,13 @@ export default function StockView() {
                         key={m.id}
                         gestapelt
                         title={m.name}
+                        // Die Artikelnummer als Stempel am Namen wie jede Nummer der App (D3-P6): nach ihr sucht, wer den Lieferschein in der Hand hat.
+                        nummer={m.articleNumber || undefined}
                         onOeffnen={() => setArtikelId(m.id)}
                         ausgewaehlt={artikelId === m.id}
-                        subtitle={artikelAngaben(m)}
+                        subtitle={m.category || undefined}
                         /*
-                          STATUS NUR, WO ETWAS ZU TUN IST (Linie „Lot“, E3): „knapp“
+                          STATUS NUR, WO ETWAS ZU TUN IST (Linie „Lot“, E3): „Knapp“
                           oder „fehlen“. Unter null heisst „fehlen“, nicht „−926
                           frei“ (Launch-Check, K2): mehr angefordert, als im Regal
                           liegt. Aus dem Lager zusagen lässt die Datenbank dann
@@ -846,7 +888,7 @@ export default function StockView() {
                           m.free < 0 ? (
                             <Warnung stufe="dringend">{fmtMenge(-m.free)} {einheit} fehlen</Warnung>
                           ) : low ? (
-                            <Warnung>knapp</Warnung>
+                            <Warnung>Knapp</Warnung>
                           ) : (
                             // Die Spalte bleibt frei, damit die Messlatte in jeder Zeile an derselben Stelle beginnt (R11).
                             <span className="lager-ohne-zustand" aria-hidden="true" />
@@ -911,11 +953,15 @@ export default function StockView() {
       */}
       <BottomSheet
         open={!!artikel && !eingang && !inventur && !umlagern}
-        onClose={() => setArtikelId(null)}
+        onClose={() => {
+          oeffnenAbbrechen();
+          setArtikelId(null);
+        }}
         label="Artikel"
         auchBreit
         titel={artikel?.name ?? 'Artikel'}
-        unterzeile={artikel ? artikelAngaben(artikel) : undefined}
+        stempel={artikel?.articleNumber || undefined}
+        unterzeile={artikel?.category || undefined}
       >
         {artikel && (
           <div className="space-y-5">
@@ -924,39 +970,59 @@ export default function StockView() {
                 <dt>Im Lager</dt>
                 <dd>{fmtMenge(artikel.stock ?? 0)} {artikel.unit ?? 'Stk'}</dd>
               </div>
-              <div className="fenster-zahl">
-                <dt>Reserviert</dt>
-                <dd>{fmtMenge(artikel.reserved)} {artikel.unit ?? 'Stk'}</dd>
-                {artikel.geplant ? (
-                  <p className="fenster-zahl-zusatz">davon {fmtMenge(artikel.geplant)} auf Rüstlisten</p>
-                ) : null}
-              </div>
+              {/* Der Normalfall wird nicht ausgeschrieben (D3-T13): „0 reserviert“ und „Mindestmenge —“ sagten nur, dass es nichts zu sagen gibt. */}
+              {artikel.reserved > 0 && (
+                <div className="fenster-zahl">
+                  <dt>Reserviert</dt>
+                  <dd>{fmtMenge(artikel.reserved)} {artikel.unit ?? 'Stk'}</dd>
+                  {artikel.geplant ? (
+                    <p className="fenster-zahl-zusatz">davon {fmtMenge(artikel.geplant)} auf Rüstlisten</p>
+                  ) : null}
+                </div>
+              )}
               <div className="fenster-zahl">
                 <dt>Frei</dt>
                 <dd className={artikel.free < 0 ? 'text-danger' : undefined}>{fmtMenge(artikel.free)} {artikel.unit ?? 'Stk'}</dd>
               </div>
-              <div className="fenster-zahl">
-                <dt>Mindestmenge</dt>
-                <dd>{artikel.mindestmenge != null ? `${fmtMenge(artikel.mindestmenge)} ${artikel.unit ?? 'Stk'}` : '—'}</dd>
-                {artikel.mindestmenge == null && (
-                  <p className="fenster-zahl-zusatz">
-                    {grenze === null ? 'ohne Mindestmenge keine Warnung' : `knapp ab höchstens ${fmtMenge(grenze)} frei`}
-                  </p>
-                )}
-              </div>
+              {artikel.mindestmenge != null ? (
+                <div className="fenster-zahl">
+                  <dt>Mindestmenge</dt>
+                  <dd>{fmtMenge(artikel.mindestmenge)} {artikel.unit ?? 'Stk'}</dd>
+                </div>
+              ) : grenze !== null && !artikel.ausgelaufen && (
+                <div className="fenster-zahl">
+                  <dt>Knapp</dt>
+                  <dd>ab {fmtMenge(grenze)} {artikel.unit ?? 'Stk'}</dd>
+                </div>
+              )}
             </dl>
 
-            {/* U4: „Wareneingang“ gefüllt, „Inventur“ daneben, das Seltene im ⋯. */}
+            {/* U4: „Wareneingang“ gefüllt, „Berichtigen“ daneben (kurz, damit am Handy beide in eine Zeile passen), das Seltene im ⋯. */}
             <Fensteraktionen
               about={`Artikel ${artikel.name}`}
-              haupt={<Button onClick={() => setEingang(artikel)}>Wareneingang</Button>}
-              zweit={<Button variant="secondary" onClick={() => void mitOrten(artikel, setInventur)}>Inventur</Button>}
+              haupt={<Button loading={eingangHolt === artikel.id} onClick={() => void eingangOeffnen(artikel)}>Wareneingang</Button>}
+              zweit={<Button variant="secondary" onClick={() => void mitOrten(artikel, setInventur)}>Berichtigen</Button>}
               weitere={[
+                /*
+                  NACHBESTELLEN (D3-C13): bestellt wird auf der Einkaufsliste —
+                  hier führt der Weg mit dem Artikel dorthin, statt ihn drüben
+                  noch einmal suchen zu lassen. Ein ausgelaufener wird nicht
+                  mehr nachbestellt (M9).
+                */
+                ...(canProcessOrders(user.role) && !artikel.ausgelaufen ? [{
+                  label: 'Nachbestellen',
+                  onSelect: () => {
+                    // Die Menge rechnet die Einkaufsliste: nur dort steht, was schon unterwegs ist.
+                    const ziel = new URLSearchParams({ reiter: 'einkauf', nachbestellen: artikel.id, frei: String(artikel.free) });
+                    navigate(`/anforderungen?${ziel}`);
+                  },
+                }] : []),
                 ...(lo.mitWeiteren ? [{ label: 'Umlagern', onSelect: () => void mitOrten(artikel, setUmlagern, true) }] : []),
                 {
                   label: 'Im Katalog bearbeiten',
                   // Bearbeitet wird im Katalog — eine zweite Stelle mit denselben Regeln gibt es nicht.
                   onSelect: () => {
+                    oeffnenAbbrechen();
                     setArtikelId(null);
                     setZuBearbeiten(artikel);
                     setTab('katalog');
@@ -1003,16 +1069,20 @@ export default function StockView() {
 
       <BottomSheet
         open={wahl !== null}
-        onClose={() => setWahl(null)}
+        onClose={() => {
+          oeffnenAbbrechen();
+          setWahl(null);
+        }}
         label="Artikel wählen"
         auchBreit
-        titel={wahl === 'inventur' ? 'Inventur: Artikel wählen' : wahl === 'umlagern' ? 'Umlagern: Artikel wählen' : 'Wareneingang: Artikel wählen'}
+        titel={wahl === 'inventur' ? 'Bestand berichtigen: Artikel wählen' : wahl === 'umlagern' ? 'Umlagern: Artikel wählen' : 'Wareneingang: Artikel wählen'}
       >
         <div className="space-y-3">
           <InputField
             id="lager-wahl-suche"
             label="Artikel suchen"
             type="search"
+            tastatur="suche"
             placeholder={wahl === 'eingang' ? 'Name, Art.-Nr., Nummer des Großhändlers oder EAN' : 'Name, Kategorie oder Art.-Nr.'}
             value={wahlSuche}
             onChange={(e) => {
@@ -1020,12 +1090,17 @@ export default function StockView() {
               setWahlGezeigt(JE_SEITE);
             }}
           />
-          {wahlTreffer.length === 0 ? (
+          {wahlFehler ? (
+            <ErrorState message={wahlFehler} onRetry={() => { setWahlFehler(null); setWahlRunde((n) => n + 1); }} />
+          ) : wahlListe === null ? (
+            // Bis zur Antwort Zeilen, kein „Kein Artikel passt“ — und das Fenster steht gleich in seiner Höhe (`useBlattHoehe`).
+            <SkeletonList rows={6} />
+          ) : wahlTreffer.length === 0 ? (
             <p className="text-fliess text-ink-muted">
               {wahl === 'eingang'
                 ? 'Kein Artikel im Katalog passt zur Suche. Neue Artikel legt der Bereich „Katalog“ an.'
                 : wahlListe?.imLager === 0
-                  ? 'Noch kein Artikel im Lager geführt. Im Katalog beim Artikel „Im Lager führen“ anhaken.'
+                  ? 'Noch kein Artikel im Lager geführt. Im Katalog beim Artikel „Im Lager führen“ einschalten.'
                   : 'Kein Lagerartikel passt zur Suche.'}
             </p>
           ) : (
@@ -1045,8 +1120,8 @@ export default function StockView() {
 
       {eingang && (
         <WareneingangDialog
-          companyId={user.companyId}
-          artikel={eingang}
+          artikel={eingang.artikel}
+          angebot={eingang.angebot}
           orte={lo.orte}
           zielorte={weitere}
           ortVorgabe={ort}

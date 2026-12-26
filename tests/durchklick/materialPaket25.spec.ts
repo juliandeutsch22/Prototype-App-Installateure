@@ -174,8 +174,8 @@ test('Der Fahrer zählt vor, das Lager bucht — danach das Fahrzeug nach Bestü
   await lager.goto('/lager?reiter=inventur');
   await lager.getByRole('button', { name: new RegExp(KENNZEICHEN) }).or(lager.getByRole('link', { name: new RegExp(KENNZEICHEN) })).first().click();
   await lager.getByRole('button', { name: 'Abweichungen buchen' }).click();
-  await lager.getByRole('dialog', { name: 'Abweichungen buchen' }).getByRole('button', { name: 'Buchen' }).click();
-  await expect(lager.getByText(/Inventur gebucht/)).toBeVisible({ timeout: 20_000 });
+  await lager.getByRole('dialog', { name: 'Abweichungen buchen' }).getByRole('button', { name: 'Buchen', exact: true }).click();
+  await expect(lager.getByText(/Zählliste gebucht/)).toBeVisible({ timeout: 20_000 });
   expect(await imBus()).toBe(3);
 
   // Bestückung festlegen und auffüllen.
@@ -192,7 +192,7 @@ test('Der Fahrer zählt vor, das Lager bucht — danach das Fahrzeug nach Bestü
   await fenster.getByRole('button', { name: /^Fehlt/ }).click();
   await expect(fenster.getByRole('textbox', { name: `${ARTIKEL.name}: umlagern in m` })).toHaveValue('5');
   await lager.screenshot(bild('auffuellen'));
-  await fenster.getByRole('button', { name: 'Umlagern' }).click();
+  await fenster.getByRole('button', { name: 'Umlagern', exact: true }).click();
   await expect(fenster).toBeHidden({ timeout: 15_000 });
   await expect(lager.getByText('Vollständig bestückt.')).toBeVisible();
   expect(await imBus()).toBe(8);

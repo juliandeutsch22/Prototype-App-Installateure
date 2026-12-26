@@ -47,7 +47,7 @@ export default defineConfig({
     },
     {
       name: 'webkit-premium',
-      testMatch: ['premium.spec.ts', 'interaktionen.spec.ts', 'bewegungen.spec.ts', 'marke.spec.ts', 'fokusForm.spec.ts'],
+      testMatch: ['premium.spec.ts', 'interaktionen.spec.ts', 'bewegungen.spec.ts', 'marke.spec.ts', 'fokusForm.spec.ts', 'material.spec.ts'],
       use: { ...devices['iPhone 13'] },
     },
   ],

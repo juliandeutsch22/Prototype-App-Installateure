@@ -217,13 +217,14 @@ describe('Zählliste (F14)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Abweichungen buchen' });
     expect(await within(dialog).findByText(/2 gezählt: 1 mit Abweichung, 1 stimmen/)).toBeInTheDocument();
     expect(within(dialog).getByText(/1 nicht gezählt — ihr Bestand bleibt, wie er ist/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Soll 4, gezählt 5 → \+1 Stk · danach 5 Stk/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Soll 4, gezählt 5, danach 5 Stk')).toBeInTheDocument();
+    expect(within(dialog).getByText('+1 Stk')).toBeInTheDocument();
     const grund = within(dialog).getByRole('textbox', { name: /^Grund\s*\*?$/ });
     expect((grund as HTMLInputElement).value).toMatch(/^Inventur Fahrzeug W-1A \d{2}\.\d{2}\.\d{4}$/);
-    await nutzer.type(within(dialog).getByRole('textbox', { name: 'Grund für Muffe (optional)' }), 'Fund unter dem Sitz');
+    await nutzer.type(within(dialog).getByRole('textbox', { name: 'Grund für Muffe (freiwillig)' }), 'Fund unter dem Sitz');
     await nutzer.click(within(dialog).getByRole('button', { name: 'Buchen' }));
     expect(buchen).toHaveBeenCalledWith('i1', (grund as HTMLInputElement).value, { z1: 'Fund unter dem Sitz' }, 's1');
-    expect(await screen.findByText(/Inventur gebucht — 1 Abweichung im Bewegungsprotokoll/)).toBeInTheDocument();
+    expect(await screen.findByText(/Zählliste gebucht — 1 Abweichung im Bewegungsprotokoll/)).toBeInTheDocument();
   });
 
   it('ein Konflikt sperrt das Buchen und nennt den Artikel', async () => {
@@ -263,7 +264,7 @@ describe('Zählliste (F14)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Inventurprotokoll' })).toBeInTheDocument();
     expect(screen.getByText('+1 Stk')).toBeInTheDocument();
     expect(screen.getByText(/Soll 4 · gezählt 5/)).toBeInTheDocument();
-    expect(screen.getByText('nicht gezählt — Bestand unverändert')).toBeInTheDocument();
+    expect(screen.getByText('Nicht gezählt — Bestand unverändert')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Abweichungen buchen' })).toBeNull();
   });
 });

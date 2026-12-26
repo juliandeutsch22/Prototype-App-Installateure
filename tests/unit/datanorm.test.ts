@@ -310,7 +310,7 @@ describe('Doppelte Artikelnummern in der Datei (Runde 6, G25)', () => {
     expect(e.artikel.map((a) => a.artikelnummer)).toEqual(['CT-TEST-002', 'CT-TEST-003']);
     expect(e.unverstanden.map((u) => u.zeile)).toEqual([1, 4]);
     expect(e.unverstanden[0].grund).toContain('„CT-TEST-001“ steht in der Datei mehrfach (Zeilen 1, 4)');
-    expect(e.unverstanden[1].inhalt).toContain('1,00 €');
+    expect(e.unverstanden[1].inhalt.replace(/\s/g, ' ')).toContain('€ 1,00');
     expect(befunde(e)).toMatchObject({ artikel: 2, neu: 2, unverstanden: 2 });
   });
 

@@ -292,7 +292,7 @@ describe('Erzeugte Ersatzmodule der Vorschau', () => {
     expect(modul('assignments')).toContain('export const beobachteEinsatzTage = SUB(new Map<string, number>());');
     expect(modul('einsatzMaterial')).toContain('export const getEinsatzMaterial = () => A(D.ruestlisten[0]);');
     expect(modul('materialdeckung')).toContain('export const bestellvorschlaege = () => A([]);');
-    expect(modul('inventur')).toContain('export const inventurListen = () => A([]);');
+    expect(modul('inventur')).toContain('export const inventurListen = () => A(D.inventurListen);');
   });
 });
 

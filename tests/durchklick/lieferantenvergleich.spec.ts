@@ -5,7 +5,7 @@ import { anmelden, keineFehlermeldung } from './helfer';
 /**
  * ZWEI GROSSHÄNDLER, DIESELBE NUMMER (M03a, E01–E03) — der ganze Weg im
  * Browser: zwei Kataloge einspielen, den offenen Lieferantenartikel
- * zuordnen, im Artikelblatt den Vergleich mit „günstigster“ sehen.
+ * zuordnen, im Artikelblatt den Vergleich mit „Günstigster“ sehen.
  *
  * Vorlage ist `katalogEinspielen.spec.ts`. Vor M03a überschrieb der zweite
  * Katalog den Artikel des ersten (Name „Kugelhahn Beta“, Preis 9,00) und es
@@ -39,14 +39,14 @@ async function einspielen(page: Page, lieferant: string, inhalt: string) {
   await expect(page.getByRole('heading', { name: 'Übernommen', exact: true })).toBeVisible({ timeout: 30_000 });
 }
 
-test('Zwei Kataloge mit derselben Nummer: offen, zuordnen, günstigster im Artikelblatt', async ({ page }) => {
+test('Zwei Kataloge mit derselben Nummer: offen, zuordnen, Günstigster im Artikelblatt', async ({ page }) => {
   await anmelden(page, CHEFIN.email);
   await page.goto('/lager');
   await page.getByRole('button', { name: 'Weitere Aktionen für Lager' }).first().click();
   await page.getByRole('menuitem', { name: 'Katalog einspielen' }).click();
 
   await einspielen(page, 'Alpha Großhandel', ALPHA);
-  await page.getByRole('button', { name: 'Weiteren Katalog einspielen' }).click();
+  await page.getByRole('button', { name: 'Weiterer Katalog' }).click();
   await einspielen(page, 'Beta Großhandel', BETA);
 
   // Der zweite hat den Artikel des ersten nicht angefasst — er steht offen.
@@ -77,14 +77,15 @@ test('Zwei Kataloge mit derselben Nummer: offen, zuordnen, günstigster im Artik
   const { data: ek } = await admin.from('material_einkaufspreise').select('einkaufspreis').eq('material_id', stamm![0].id).single();
   expect(ek).toEqual({ einkaufspreis: 9 });
 
-  // Im Artikelblatt: der Vergleich mit „günstigster“.
+  // Im Artikelblatt: der Vergleich mit „Günstigster“.
   await page.locator('nav.bereichs-reiter').getByRole('link', { name: 'Katalog', exact: true }).click();
   await page.locator('#msearch').fill('LV-1');
   await page.getByRole('button', { name: 'Kugelhahn Alpha' }).click();
   const lieferanten = page.getByRole('region', { name: 'Lieferanten' });
-  await expect(lieferanten.getByText('Lieferanten (2)')).toBeVisible();
+  await expect(lieferanten.getByRole('heading', { name: 'Lieferanten' })).toBeVisible();
+  await expect(lieferanten.locator('details')).toHaveCount(2);
   const beta = lieferanten.locator('details', { hasText: 'Beta Großhandel' });
-  await expect(beta.getByText('günstigster')).toBeVisible();
-  await expect(lieferanten.locator('details', { hasText: 'Alpha Großhandel' }).getByText('günstigster')).toHaveCount(0);
+  await expect(beta.getByText('Günstigster')).toBeVisible();
+  await expect(lieferanten.locator('details', { hasText: 'Alpha Großhandel' }).getByText('Günstigster')).toHaveCount(0);
   await keineFehlermeldung(page);
 });

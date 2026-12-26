@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { aufschlagFuer, verkaufspreisVorschlag } from '@/lib/aufschlag';
-import { imLager, istKnapp, knappGrenze, knappRegelText } from '@/features/orders/lagerartikel';
+import { imLager, istKnapp, knappGrenze, knappRegelText, nachbestellMenge } from '@/features/orders/lagerartikel';
 
 /**
  * Testbericht 30.09.2026, Paket 7c — Katalog und Lager getrennt (M30),
@@ -89,5 +89,33 @@ describe('Katalog und Lager', () => {
   it('die Datenbank führt, was Bestand hat, und lässt Bestand nur im Lager zu', () => {
     expect(MIGRATION).toContain('check (lagerartikel or stock = 0)');
     expect(MIGRATION).toMatch(/if new\.stock <> 0 and \(tg_op = 'INSERT' or new\.stock is distinct from old\.stock\) then\s+new\.lagerartikel := true;/);
+  });
+});
+
+/*
+  D3-C13 (Paket 16). Zahl gegen Zahl mit der Datenbank (`app.bestellvorschlag_stand`,
+  `app.bestellmenge`) prüft `tests/supabase/nachbestellMenge.test.ts`.
+  Gegenprobe: ohne den Zulauf schlägt die erste Zeile noch einmal 15 vor, ohne
+  die Rundung stehen 4,5 Stk da (beides rot).
+*/
+describe('Wie viel beim Nachbestellen fehlt', () => {
+  it.each([
+    ['15 stehen schon auf der Liste: nichts fehlt', 5, 15, { sollbestand: 20, mindestmenge: 10, unit: 'Stk' }, null],
+    ['mehr unterwegs als nötig: nichts fehlt', 5, 40, { sollbestand: 20, unit: 'Stk' }, null],
+    ['10 unterwegs: nur der Rest', 5, 10, { sollbestand: 20, unit: 'Stk' }, 5],
+    ['bis zum Sollbestand', 4, 0, { sollbestand: 20, mindestmenge: 10, unit: 'Stk' }, 16],
+    ['ohne ihn bis zur Mindestmenge', 4, 0, { mindestmenge: 10, unit: 'Stk' }, 6],
+    ['mehr zugesagt als da ist', -3, 0, { mindestmenge: 10, unit: 'Stk' }, 13],
+    ['ohne Soll nur, was zugesagt und nicht gedeckt ist', -3, 0, { unit: 'Stk' }, 3],
+    ['ohne Soll und ohne Bedarf keine Vorgabe', 0, 0, { unit: 'Stk' }, null],
+    ['Soll erreicht', 10, 0, { mindestmenge: 10, unit: 'Stk' }, null],
+    ['ganze Verpackungen', 4, 0, { mindestmenge: 10, verpackungseinheit: 25, unit: 'Stk' }, 25],
+    ['ganze Verpackungen für den Rest', 4, 25, { sollbestand: 60, verpackungseinheit: 25, unit: 'Stk' }, 50],
+    ['Stück zählen ganz', 5.5, 0, { mindestmenge: 10, unit: 'Stk' }, 5],
+    ['Meter mit Komma', 5.5, 0, { mindestmenge: 10, unit: 'm' }, 4.5],
+    ['Meter in Verpackungen, ohne Rundungsfehler', 0, 0, { mindestmenge: 0.3, verpackungseinheit: 0.1, unit: 'm' }, 0.3],
+    ['kein Rundungsfehler beim Abziehen', 0.1, 0.2, { mindestmenge: 0.3, unit: 'm' }, null],
+  ])('%s', (_was, frei, zulauf, artikel, menge) => {
+    expect(nachbestellMenge(frei, zulauf, artikel)).toBe(menge);
   });
 });

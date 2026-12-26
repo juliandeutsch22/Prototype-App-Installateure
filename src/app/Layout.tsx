@@ -427,7 +427,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const aktiverBereich = groups.find((b) => b.group === bereichDesPfads(ort.pathname));
   const einspielen = darfKatalogEinspielen(user);
   const reiter = aktiverBereich
-    ? reiterFuer(aktiverBereich, user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle, einspielen, zuordnen: einspielen && zuordnenAn }, ort.search)
+    ? reiterFuer(aktiverBereich, user.role, { wochenplanFuerAlle: !!company?.wochenplanFuerAlle, einspielen, zuordnen: einspielen && zuordnenAn })
     : [];
   const reiterHier = reiter.length > 1 ? aktiverReiter(reiter, ort.pathname, ort.search) : undefined;
   const bereichsKopf = aktiverBereich && aktiverBereich.group !== 'Heute'

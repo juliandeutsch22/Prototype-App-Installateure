@@ -7,15 +7,12 @@ import { quelldateien } from './quelltext';
   Eine Tabelle, eine Feldbeschriftung oder eine große Schrift, die an den
   Bausteinen vorbei gebaut wird, sieht zuerst richtig aus und weicht dann ab
   (V-7, V-8, V-11, V-12). Jeder Wächter vergleicht GENAU: kommt eine Stelle
-  dazu, ist er rot; ist eine berichtigt, muss sie aus der Liste — das Paket
-  der Seite streicht seinen Eintrag.
+  dazu, ist er rot; ist eine berichtigt, muss sie aus der Liste.
 
-  GEWOLLT steht mit Grund da und bleibt. OFFEN nennt das Paket, das die Stelle
-  berichtigt.
+  GEWOLLT steht mit Grund da und bleibt; Offenes gibt es seit Paket 16 keines mehr.
 */
 type Liste = Record<string, string>;
 const GEWOLLT = (grund: string) => `gewollt: ${grund}`;
-const OFFEN = (paket: number, befund: string) => `offen: Paket ${paket} (${befund})`;
 
 /** Je Datei die Zahl der Fundstellen als „Datei ×n“ — eine zweite Stelle in derselben Datei fällt so auch auf. */
 const zaehlen = (muster: RegExp, dateien = quelldateien()) =>
@@ -35,7 +32,6 @@ const ETIKETTEN: Liste = {
   'src/components/Field.tsx ×1': GEWOLLT('der Baustein selbst'),
   'src/features/quotes/AnnahmeLink.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
   'src/features/assignments/KalenderAboKarte.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
-  'src/features/materials/KatalogImport.tsx ×1': OFFEN(16, 'V-11'),
 };
 
 /* Freie Tailwind-Stufen über der Skala (V-7, V-12): Titel haben Klassen (`titel-karte`, `fenster-titel`, Seitenkopf). */

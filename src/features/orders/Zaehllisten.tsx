@@ -7,7 +7,8 @@ import Card from '@/components/Card';
 import { Zustand } from '@/components/Badge';
 import Angaben from '@/components/Angaben';
 import { Messlatte } from '@/components/Lotwege';
-import ConfirmDialog from '@/components/ConfirmDialog';
+import BottomSheet from '@/components/BottomSheet';
+import Button from '@/components/Button';
 import { InputField } from '@/components/Field';
 import { List, ListRow } from '@/components/ListRow';
 import { EmptyState, ErrorState, SkeletonList } from '@/components/States';
@@ -23,7 +24,7 @@ import { zaehlzeitText } from './inventur';
  * „Inventur“: offene Listen mit ihrem Fortschritt, darunter die gebuchten
  * als Protokoll. Eine Zeile öffnet die Liste zum Zählen bzw. das Protokoll.
  *
- * Die Einzelinventur (⋯ → „Inventur …“) bleibt für den einen Artikel, an
+ * Das Berichtigen (⋯ → „Bestand berichtigen …“) bleibt für den einen Artikel, an
  * dem gerade etwas nicht stimmt; die Zählliste ist für den ganzen Ort.
  */
 export default function Zaehllisten({
@@ -44,6 +45,9 @@ export default function Zaehllisten({
   onNeuOffen: (offen: boolean) => void;
 }) {
   const navigate = useNavigate();
+  /** Solange angelegt wird, schließt nichts (P4-05): sonst wäre das Fenster weg und die Fehlermeldung ohne Ort. */
+  const [legtAn, setLegtAn] = useState(false);
+  const schliessen = () => { if (!legtAn) setNeuOffen(false); };
   const [listen, setListen] = useState<Zaehlliste[] | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [versuch, setVersuch] = useState(0);
@@ -75,7 +79,7 @@ export default function Zaehllisten({
         {fehler ? (
           <div className="px-4 pb-4"><ErrorState message={fehler} onRetry={() => setVersuch((n) => n + 1)} /></div>
         ) : listen === null ? (
-          <div className="px-4 pb-4"><SkeletonList rows={2} /></div>
+          <div className="px-4 pb-4"><SkeletonList rows={3} /></div>
         ) : offen.length === 0 ? (
           <EmptyState>Keine offene Zählliste.</EmptyState>
         ) : (
@@ -123,15 +127,22 @@ export default function Zaehllisten({
         </Card>
       )}
 
-      {neuOffen && (
+      {/*
+        EIN FORMULAR, KEINE RÜCKFRAGE: es steht im Fenster wie die übrigen
+        Formulare des Lagers. Als Bestätigungsdialog lag der Fokus auf
+        „Abbrechen“ am Ende — am Handy öffnete es nach unten gerollt.
+      */}
+      <BottomSheet open={neuOffen} onClose={schliessen} label="Neue Zählliste" titel="Neue Zählliste" auchBreit>
         <NeueZaehlliste
           orte={orte}
           mitOrten={mitOrten}
           warengruppen={warengruppen}
-          onAbbrechen={() => setNeuOffen(false)}
+          laeuft={legtAn}
+          onLaeuft={setLegtAn}
+          onAbbrechen={schliessen}
           onAngelegt={(id) => navigate(`/lager/inventur/${id}`)}
         />
-      )}
+      </BottomSheet>
     </>
   );
 }
@@ -144,20 +155,24 @@ function alsIso(lokal: string): string | null {
 }
 
 /**
- * EINE NEUE ZÄHLLISTE: Ort, Umfang, optional Warengruppe und Suchbegriff,
+ * EINE NEUE ZÄHLLISTE: Ort, Umfang, auf Wunsch Warengruppe und Suchbegriff,
  * und wann gezählt wird. Artikel, die am Ort schon auf einer offenen Liste
  * stehen, kommen nicht ein zweites Mal dazu — die Meldung sagt, wie viele.
  */
-export function NeueZaehlliste({
+function NeueZaehlliste({
   orte,
   mitOrten,
   warengruppen,
+  laeuft,
+  onLaeuft: setLaeuft,
   onAbbrechen,
   onAngelegt,
 }: {
   orte: readonly Lagerort[];
   mitOrten: boolean;
   warengruppen: readonly string[];
+  laeuft: boolean;
+  onLaeuft: (laeuft: boolean) => void;
   onAbbrechen: () => void;
   onAngelegt: (id: string) => void;
 }) {
@@ -169,11 +184,25 @@ export function NeueZaehlliste({
   const [bezeichnung, setBezeichnung] = useState('');
   const [mitStichtag, setMitStichtag] = useState(false);
   const [stichtag, setStichtag] = useState('');
+  const [fehler, setFehler] = useState<string | null>(null);
 
   async function anlegen() {
+    if (laeuft) return;
     const iso = mitStichtag ? alsIso(stichtag) : null;
-    if (mitStichtag && !iso) throw new Error('Bitte den Stichtag mit Uhrzeit eintragen.');
-    const r = await inventurAnlegen({ ort, umfang, warengruppe, suche, bezeichnung, stichtag: iso });
+    if (mitStichtag && !iso) {
+      setFehler('Bitte den Stichtag mit Uhrzeit eintragen.');
+      return;
+    }
+    setFehler(null);
+    setLaeuft(true);
+    let r: Awaited<ReturnType<typeof inventurAnlegen>>;
+    try {
+      r = await inventurAnlegen({ ort, umfang, warengruppe, suche, bezeichnung, stichtag: iso });
+    } catch (e) {
+      setFehler(grundAus(e, 'Die Zählliste konnte nicht angelegt werden.'));
+      setLaeuft(false);
+      return;
+    }
     toast.success(
       r.uebersprungen > 0
         ? `Zählliste mit ${r.artikel} Artikeln angelegt — ${r.uebersprungen} stehen schon auf einer offenen Liste für diesen Ort.`
@@ -183,92 +212,94 @@ export function NeueZaehlliste({
   }
 
   return (
-    <ConfirmDialog
-      open
-      title="Neue Zählliste"
-      message="Alle Artikel eines Orts auf einer Liste — gezählt wird am Handy oder auf Papier, gebucht in einem Zug."
-      confirmLabel="Zählliste anlegen"
-      confirmTone="primary"
-      onConfirm={anlegen}
-      onCancel={onAbbrechen}
+    <form
+      className="formular space-y-4"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void anlegen();
+      }}
     >
-      <div className="space-y-4">
-        {mitOrten && (
-          <OrtWahl id="zaehlliste-ort" label="Ort" alle={orte} wahl={weitereOrte(orte)} wert={ort} onChange={setOrt} />
+      {mitOrten && (
+        <OrtWahl id="zaehlliste-ort" label="Ort" alle={orte} wahl={weitereOrte(orte)} wert={ort} onChange={setOrt} />
+      )}
+      <fieldset className="space-y-2">
+        <legend className="section-label">Welche Artikel</legend>
+        <div className="wahl-gruppe">
+          {([
+            ['bestand', 'Was dort im Bestand ist', 'Alle Artikel, die das System an diesem Ort führt'],
+            ['lagerartikel', 'Alle Lagerartikel', 'Auch, was dort laut System fehlt — findet Ware, die nie gebucht wurde'],
+          ] as const).map(([wert, name, zusatz]) => (
+            <label key={wert} className="wahl-option">
+              <input type="radio" name="zaehlliste-umfang" checked={umfang === wert} onChange={() => setUmfang(wert)} />
+              <span className="wahl-text">
+                <span className="wahl-name">{name}</span>
+                <span className="wahl-zusatz">{zusatz}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <InputField
+        id="zaehlliste-warengruppe"
+        label="Warengruppe (freiwillig)"
+        list="zaehlliste-warengruppen"
+        value={warengruppe}
+        onChange={(e) => setWarengruppe(e.target.value)}
+        placeholder="alle Warengruppen"
+      />
+      <datalist id="zaehlliste-warengruppen">
+        {warengruppen.map((w) => <option key={w} value={w} />)}
+      </datalist>
+      <InputField
+        id="zaehlliste-suche"
+        label="Nur Artikel mit (freiwillig)"
+        value={suche}
+        onChange={(e) => setSuche(e.target.value)}
+        placeholder="Name oder Artikelnummer, z. B. Rohr"
+      />
+      <InputField
+        id="zaehlliste-bezeichnung"
+        label="Bezeichnung (freiwillig)"
+        maxLength={120}
+        value={bezeichnung}
+        onChange={(e) => setBezeichnung(e.target.value)}
+        placeholder="z. B. Jahresinventur 2026"
+      />
+      <fieldset className="space-y-2">
+        <legend className="section-label">Verglichen wird mit dem Bestand …</legend>
+        <div className="wahl-gruppe">
+          <label className="wahl-option">
+            <input type="radio" name="zaehlliste-zeit" checked={!mitStichtag} onChange={() => setMitStichtag(false)} />
+            <span className="wahl-text">
+              <span className="wahl-name">beim Zählen</span>
+              <span className="wahl-zusatz">Je Artikel im Augenblick der Eingabe — für das Zählen am Handy</span>
+            </span>
+          </label>
+          <label className="wahl-option">
+            <input type="radio" name="zaehlliste-zeit" checked={mitStichtag} onChange={() => setMitStichtag(true)} />
+            <span className="wahl-text">
+              <span className="wahl-name">zu einem Stichtag</span>
+              <span className="wahl-zusatz">Zählung vor Arbeitsbeginn oder auf Papier, später eingetragen</span>
+            </span>
+          </label>
+        </div>
+        {mitStichtag && (
+          <InputField
+            id="zaehlliste-stichtag"
+            label="Stichtag und Uhrzeit"
+            type="datetime-local"
+            pflicht
+            value={stichtag}
+            onChange={(e) => setStichtag(e.target.value)}
+          />
         )}
-        <fieldset className="space-y-2">
-          <legend className="section-label">Welche Artikel</legend>
-          <div className="wahl-gruppe">
-            {([
-              ['bestand', 'Was dort im Bestand ist', 'Alle Artikel, die das System an diesem Ort führt'],
-              ['lagerartikel', 'Alle Lagerartikel', 'Auch, was dort laut System fehlt — findet Ware, die nie gebucht wurde'],
-            ] as const).map(([wert, name, zusatz]) => (
-              <label key={wert} className="wahl-option">
-                <input type="radio" name="zaehlliste-umfang" checked={umfang === wert} onChange={() => setUmfang(wert)} />
-                <span className="wahl-text">
-                  <span className="wahl-name">{name}</span>
-                  <span className="wahl-zusatz">{zusatz}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <InputField
-          id="zaehlliste-warengruppe"
-          label="Warengruppe (optional)"
-          list="zaehlliste-warengruppen"
-          value={warengruppe}
-          onChange={(e) => setWarengruppe(e.target.value)}
-          placeholder="alle Warengruppen"
-        />
-        <datalist id="zaehlliste-warengruppen">
-          {warengruppen.map((w) => <option key={w} value={w} />)}
-        </datalist>
-        <InputField
-          id="zaehlliste-suche"
-          label="Nur Artikel mit (optional)"
-          value={suche}
-          onChange={(e) => setSuche(e.target.value)}
-          placeholder="Name oder Artikelnummer, z. B. Rohr"
-        />
-        <InputField
-          id="zaehlliste-bezeichnung"
-          label="Bezeichnung (optional)"
-          maxLength={120}
-          value={bezeichnung}
-          onChange={(e) => setBezeichnung(e.target.value)}
-          placeholder="z. B. Jahresinventur 2026"
-        />
-        <fieldset className="space-y-2">
-          <legend className="section-label">Verglichen wird mit dem Bestand …</legend>
-          <div className="wahl-gruppe">
-            <label className="wahl-option">
-              <input type="radio" name="zaehlliste-zeit" checked={!mitStichtag} onChange={() => setMitStichtag(false)} />
-              <span className="wahl-text">
-                <span className="wahl-name">beim Zählen</span>
-                <span className="wahl-zusatz">Je Artikel im Augenblick der Eingabe — für das Zählen am Handy</span>
-              </span>
-            </label>
-            <label className="wahl-option">
-              <input type="radio" name="zaehlliste-zeit" checked={mitStichtag} onChange={() => setMitStichtag(true)} />
-              <span className="wahl-text">
-                <span className="wahl-name">zu einem Stichtag</span>
-                <span className="wahl-zusatz">Zählung vor Arbeitsbeginn oder auf Papier, später eingetragen</span>
-              </span>
-            </label>
-          </div>
-          {mitStichtag && (
-            <InputField
-              id="zaehlliste-stichtag"
-              label="Stichtag und Uhrzeit"
-              type="datetime-local"
-              pflicht
-              value={stichtag}
-              onChange={(e) => setStichtag(e.target.value)}
-            />
-          )}
-        </fieldset>
+      </fieldset>
+      {fehler && <ErrorState message={fehler} />}
+      <div className="fuss-aktionen">
+        <Button type="button" variant="ghost" disabled={laeuft} onClick={onAbbrechen}>Abbrechen</Button>
+        <Button type="submit" loading={laeuft}>Zählliste anlegen</Button>
       </div>
-    </ConfirmDialog>
+    </form>
   );
 }

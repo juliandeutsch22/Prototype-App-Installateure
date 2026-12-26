@@ -1,0 +1,55 @@
+/*
+ * Anforderungen im Büro — von dieser Ansicht eingebunden und mit ihr geladen
+ * (Leistungsbudget, Paket 16): vor dem ersten Bild steht nur, was jede Seite
+ * braucht. Ohne `@layer`, weil Tailwind die Schichten nur aus `index.css`
+ * zusammensetzt. Hier stehen nur Klassen, die es sonst nirgends gibt; ein
+ * Baustein gehört nach lot*.css.
+ */
+/*
+  DREI ZEILEN AM HANDY, SPALTEN DARÜBER (D3-P7): Material und rechts die
+  Menge; Person und Baustelle; der Zustand samt Frist. Eine Notiz steht nur
+  da, wo es sie gibt. Der Großhändler wird am Handy gekürzt statt über die Kante
+  des Blatts zu laufen (D3-10) — der Zustand bleibt eine Zeile, der ganze
+  Name steht im Fenster.
+*/
+.anf-zeile { flex: 1; min-width: 0; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name menge' 'wer wer' 'stand stand' 'dazu dazu'; column-gap: 1rem; align-items: start; }
+.anf-name { grid-area: name; font-size: var(--groesse-inhalt); line-height: 1.5rem; font-weight: var(--gewicht-titel); color: var(--ink-deep); }
+.anf-menge { grid-area: menge; font-size: var(--groesse-inhalt); line-height: 1.5rem; font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; color: var(--ink-deep); }
+.anf-wer { grid-area: wer; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; min-width: 0; font-size: var(--groesse-begleit); line-height: 1.5rem; color: var(--text-muted); }
+.anf-stand { grid-area: stand; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; min-width: 0; font-size: var(--groesse-begleit); line-height: 1.5rem; color: var(--text); }
+.anf-stand > * { min-width: 0; max-width: 100%; }
+.anf-stand .stand { min-height: 1.5rem; }
+.anf-woher { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anf-dazu { grid-area: dazu; min-width: 0; }
+.anf-zusatz { display: block; font-size: var(--groesse-begleit); line-height: 1.5rem; color: var(--text); }
+/*
+  Am Handy steht der Pfeil neben der zweiten Zeile, die Menge darüber am Rand:
+  ein eigener Streifen für ihn nähme jeder Zeile 28 px, und lange Namen brächen um.
+*/
+@media (max-width: 759px) {
+  .anf-seite .arbeitszeile-inhalt { padding-right: 0; }
+  .anf-seite .arbeitszeile-inhalt > .zeile-pfeil { top: 1.5rem; }
+  :is(.anf-wer, .anf-stand, .anf-dazu) { padding-right: 1.75rem; }
+}
+/* Der Platz des Schritts bleibt auch ohne Knopf frei, sonst liefen die Spalten je Zeile auseinander. */
+@media (min-width: 760px) {
+  .anf-seite .arbeitszeile-schritt { width: 6.75rem; }
+  .anf-seite .arbeitszeile:not(:has(> .arbeitszeile-schritt)) > .arbeitszeile-inhalt { padding-right: 7.5rem; }
+}
+/*
+  AM SCHREIBTISCH DER ZUSTAND IN SEINER SPALTE, am großen auch Person und
+  Baustelle. Am Tablet bliebe dem Material dafür zu wenig: es bräche nach
+  jedem zweiten Wort. In der Spalte darf der Großhändler auf eine zweite Zeile.
+*/
+@media (min-width: 1200px) {
+  .anf-zeile { grid-template-columns: minmax(0, 1fr) auto 13rem; grid-template-areas: 'name menge stand' 'wer wer stand' 'dazu dazu stand'; grid-template-rows: auto auto 1fr; }
+  .anf-stand { flex-direction: column; align-items: flex-start; }
+  .anf-woher { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+@media (min-width: 1440px) {
+  .anf-zeile { grid-template-columns: minmax(0, 1fr) 5.5rem 16rem 13rem; grid-template-areas: 'name menge wer stand' 'dazu dazu wer stand'; grid-template-rows: auto 1fr; }
+  .anf-wer { flex-wrap: nowrap; }
+  .anf-person { flex: 1; min-width: 0; }
+}
+/* Solange etwas gewählt ist, gehört der untere Rand der Sammelleiste — der Kreis läge am Handy darauf. */
+@media (max-width: 759px) { .anf-seite:has(> .sammelleiste) .daumen[data-symbol] { display: none; } }

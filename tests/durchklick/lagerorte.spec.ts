@@ -69,14 +69,14 @@ test('Fahrzeug anlegen, umlagern, aus dem Fahrzeug abhaken, Bestand je Ort, Reto
   await chefSeite.goto('/lager');
   await chefSeite.getByRole('button', { name: ARTIKEL.name }).click();
   const blatt = chefSeite.getByRole('dialog', { name: 'Artikel' });
-  // U4: „Wareneingang“ und „Inventur“ als Knöpfe, „Umlagern“ im ⋯ des Artikelfensters.
+  // U4: „Wareneingang“ und „Berichtigen“ als Knöpfe, „Umlagern“ im ⋯ des Artikelfensters.
   await (await imMenue(chefSeite, blatt, 'Umlagern')).click();
   const umlagern = chefSeite.getByRole('dialog', { name: /^Umlagern: / });
   // Gewählt über die Kennung des Ortes: hinter dem Namen steht der Bestand dort („Fahrzeug W-DK1 — 0 m“).
   await umlagern.getByLabel('Nach').selectOption(ort);
   await expect(umlagern.getByLabel('Nach').locator('option:checked')).toHaveText(`Fahrzeug ${KENNZEICHEN} — 0 m`);
   await umlagern.getByLabel(/Menge/).fill('5');
-  await umlagern.getByRole('button', { name: 'Umlagern' }).click();
+  await umlagern.getByRole('button', { name: 'Umlagern', exact: true }).click();
   await expect(chefSeite.getByText(new RegExp(`5 m ${ARTIKEL.name} umgelagert: .+ → Fahrzeug ${KENNZEICHEN}`))).toBeVisible();
   expect([await hauptlager(), await imFahrzeug(ort)]).toEqual([anfang - 5, 5]);
 

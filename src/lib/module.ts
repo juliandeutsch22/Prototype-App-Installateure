@@ -233,7 +233,7 @@ export const MODULE: Modul[] = [
           'Lagerorte und Umlagern im Lager',
           'Fahrzeuge (Einstellungen)',
           'Mein Fahrzeug',
-          'Wahl des Ortes bei Wareneingang, Inventur, Abhaken, Retoure und Abholen',
+          'Wahl des Ortes bei Wareneingang, Zählung, Abhaken, Retoure und Abholen',
         ],
         folgen: [
           'Ware an weiteren Lagerorten und in Fahrzeugen ist dann nicht mehr zu sehen, aber nicht weg: ihre Bestände bleiben und stehen nach dem Wiedereinschalten wieder da. Gebucht wird nur noch im Hauptlager.',

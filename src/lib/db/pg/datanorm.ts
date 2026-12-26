@@ -320,6 +320,52 @@ export async function preisspruenge(
   };
 }
 
+/** Was der Katalog zu einem Artikel dieses Großhändlers heute sagt — für die Vorschau (D3-C8). */
+export interface BisherigerArtikel {
+  /** Einheit des Stammartikels; leer, solange keiner zugeordnet ist. */
+  einheit: string | null;
+  listenpreis: number | null;
+  einkaufspreis: number | null;
+}
+
+/**
+ * Der heutige Stand zu ein paar Nummern eines Großhändlers. Gelesen wird
+ * unter dem Zeilenschutz: wer Kataloge einspielt, sieht auch die Preise
+ * (`darf_einkauf_sehen`). Unbekannte Nummern fehlen in der Antwort.
+ */
+export async function bisherigeArtikel(
+  companyId: string,
+  supplierId: string,
+  nummern: readonly string[],
+  client?: SupabaseClient,
+): Promise<Map<string, BisherigerArtikel>> {
+  const c = derClient(client);
+  const { data: artikel, error } = await c.from('lieferantenartikel')
+    .select('id, lieferanten_nr, material_id')
+    .eq('company_id', companyId).eq('supplier_id', supplierId).in('lieferanten_nr', [...nummern]);
+  if (error) throw new Error(error.message);
+  if (!artikel?.length) return new Map();
+  const [stamm, preise] = await Promise.all([
+    c.from('materials').select('id, unit').eq('company_id', companyId)
+      .in('id', artikel.flatMap((a) => (a.material_id ? [a.material_id as string] : []))),
+    c.from('material_prices').select('lieferantenartikel_id, listenpreis, einkaufspreis').eq('company_id', companyId)
+      .in('lieferantenartikel_id', artikel.map((a) => a.id as string))
+      .order('gueltig_ab', { ascending: false }),
+  ]);
+  if (stamm.error) throw new Error(stamm.error.message);
+  if (preise.error) throw new Error(preise.error.message);
+  const zahl = (v: unknown) => (v == null ? null : Number(v));
+  return new Map(artikel.map((a) => {
+    // Absteigend nach Tag: der erste ist der jüngste.
+    const p = preise.data?.find((x) => x.lieferantenartikel_id === a.id);
+    return [a.lieferanten_nr as string, {
+      einheit: (stamm.data?.find((m) => m.id === a.material_id)?.unit as string | null | undefined) ?? null,
+      listenpreis: zahl(p?.listenpreis),
+      einkaufspreis: zahl(p?.einkaufspreis),
+    }];
+  }));
+}
+
 /** Das Protokoll: wer wann welchen Katalog eingespielt hat. */
 export function laeufe(
   companyId: string,

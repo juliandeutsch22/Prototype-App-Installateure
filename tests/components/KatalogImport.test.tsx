@@ -25,6 +25,7 @@ const lieferantAnlegen = vi.fn();
 let saetze: Array<{ id: string; gruppe: string; prozent: number }> = [];
 const spruenge = vi.fn();
 const laufVerwerfen = vi.fn();
+const bisherige = vi.fn();
 let laeufe: unknown[] = [];
 
 /** Die Reihenfolge der Schreibzugriffe — sie ist hier die eigentliche Regel. */
@@ -55,6 +56,8 @@ vi.mock('@/lib/db/pg/datanorm', () => ({
   },
   laeufe: () => Promise.resolve(laeufe),
   laufVerwerfen: (...a: unknown[]) => laufVerwerfen(...a),
+  // D3-C8: was der Katalog zu den Artikeln der Vorschau heute sagt.
+  bisherigeArtikel: (...a: unknown[]) => bisherige(...a),
   // M03a: die Preissprünge des Laufs, seitenweise.
   preisspruenge: (...a: unknown[]) => spruenge(...a),
 }));
@@ -118,7 +121,7 @@ async function einlesen(inhalt: string) {
   zeige();
   const feld = await screen.findByLabelText('DATANORM-Datei');
   await userEvent.upload(feld, datei(inhalt));
-  return screen.findByText('Probelauf');
+  return screen.findByRole('heading', { name: 'Probelauf' });
 }
 
 beforeEach(() => {
@@ -135,6 +138,7 @@ beforeEach(() => {
   // Ohne Vorgabe gäbe der Bericht `undefined` zurück und die Ansicht stürzte nach dem Test unbehandelt ab.
   spruenge.mockReset().mockResolvedValue({ gesamt: 0, schwelle: 10, zeilen: [] });
   laufVerwerfen.mockReset().mockResolvedValue(undefined);
+  bisherige.mockReset().mockResolvedValue(new Map());
   laeufe = [];
   authWert.company = { id: 'perl', name: 'Perl Installationen' };
 });
@@ -157,8 +161,11 @@ describe('Erst ansehen, dann übernehmen', () => {
     // Vier Artikel tragen Preiskennzeichen 0 (Liste), einer die 1 (netto).
     expect(kennzahl('Artikel erkannt')).toBe('5');
     expect(kennzahl('Nur Listenpreis')).toBe('4');
-    expect(kennzahl('Nicht übernommen')).toBe('0');
-    expect(screen.getByText(/5 neu · 0 Änderungen · 0 Löschsätze/)).toBeInTheDocument();
+    // D3-T20: was null ist, ist der Normalfall und steht nicht da — weder als Kennzahl noch im Satz.
+    expect(screen.queryByText('Nicht übernommen')).toBeNull();
+    expect(screen.queryByText('Ohne Preis')).toBeNull();
+    expect(screen.getByText('5 neu')).toBeInTheDocument();
+    expect(screen.queryByText(/Satzart|weitere Zeile/)).toBeNull();
   });
 
   it('nennt den erkannten Zeichensatz, damit falsche Umlaute erklärbar sind', async () => {
@@ -185,7 +192,7 @@ it('ein zweiter Versuch legt den neuen Großhändler nicht noch einmal an', asyn
     await userEvent.upload(screen.getByLabelText('DATANORM-Datei'), datei(SAUBER));
     await waitFor(() => expect(lieferantAnlegen).toHaveBeenCalledTimes(n));
   }
-  await screen.findByText('Probelauf');
+  await screen.findByRole('heading', { name: 'Probelauf' });
   const [eins, zwei] = lieferantAnlegen.mock.calls.map((c: unknown[]) => c[3]);
   expect(eins).toMatch(/^[0-9a-f-]{36}$/);
   expect(zwei).toBe(eins);
@@ -224,7 +231,7 @@ describe('Rabattsätze', () => {
     saetze = [{ id: 'r1', gruppe: '10', prozent: 37.5 }];
     await einlesen(SAUBER);
     const feld = (await screen.findByLabelText(/Gruppe 10/)) as HTMLInputElement;
-    expect(feld.value).toBe('37.5');
+    expect(feld.value).toBe('37,5');
   });
 
   it('speichert die Sätze VOR dem Lauf — sonst liest ihn die Übernahme nicht', async () => {
@@ -276,7 +283,7 @@ describe('Übernahme in Blöcken (10.10.2026)', () => {
     expect(screen.getByText('2 von 5 übernommen')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Wird übernommen/ })).toBeInTheDocument();
     weiter();
-    expect(await screen.findByText('Übernommen')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Übernommen' })).toBeInTheDocument();
   });
 
   it('M-5: neue Verkaufspreise werden nach der Übernahme vorgeschlagen, nicht im Probelauf', async () => {
@@ -285,7 +292,7 @@ describe('Übernahme in Blöcken (10.10.2026)', () => {
     expect(abweichend).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
     expect(await screen.findByText(/3 kalkulierte Verkaufspreise passen nicht mehr zum Einkauf/)).toBeInTheDocument();
-    expect(screen.getByText('Übernommen')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Übernommen' })).toBeInTheDocument();
   });
 
   it('nach einem Abbruch setzt „Weiter übernehmen“ beim Rest fort — ohne den Katalog neu zu senden', async () => {
@@ -295,7 +302,7 @@ describe('Übernahme in Blöcken (10.10.2026)', () => {
     expect(await screen.findByText(/Was bis hierher übernommen ist, bleibt im Katalog/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Weiter übernehmen' }));
-    expect(await screen.findByText('Übernommen')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Übernommen' })).toBeInTheDocument();
     expect(laufAnlegen).toHaveBeenCalledTimes(1);
     expect(zeilenSchicken).toHaveBeenCalledTimes(1);
     expect(uebernehmen).toHaveBeenCalledTimes(2);
@@ -330,7 +337,7 @@ describe('Übernahme in Blöcken (10.10.2026)', () => {
     await screen.findByText(/Was bis hierher übernommen ist, bleibt im Katalog/);
     await userEvent.click(screen.getByRole('button', { name: 'Verwerfen' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Lauf verwerfen?' })).getByRole('button', { name: 'Verwerfen' }));
-    expect(await screen.findByText(/Der Lauf ließ sich nicht verwerfen: Der Lauf ist nicht mehr offen/)).toBeInTheDocument();
+    expect(await screen.findByText('Der Lauf ist nicht mehr offen')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Weiter übernehmen' })).toBeInTheDocument();
   });
 
@@ -355,10 +362,10 @@ describe('Übernahme in Blöcken (10.10.2026)', () => {
     laufVerwerfen.mockRejectedValueOnce(new Error('Der Lauf ist nicht mehr offen'));
     await einlesen(SAUBER);
     await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
-    expect(await screen.findByText('Übernommen')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Übernommen' })).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Lauf „alt.001“ verwerfen' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Lauf verwerfen?' })).getByRole('button', { name: 'Verwerfen' }));
-    expect(await screen.findByText(/Der Lauf ließ sich nicht verwerfen: Der Lauf ist nicht mehr offen/)).toBeInTheDocument();
+    expect(await screen.findByText('Der Lauf ist nicht mehr offen')).toBeInTheDocument();
   });
 });
 
@@ -371,9 +378,9 @@ describe('Nach der Übernahme', () => {
     await einlesen(SAUBER);
     await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
 
-    expect(await screen.findByText('Übernommen')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Übernommen' })).toBeInTheDocument();
     expect(screen.getByText('Neu angelegt')).toBeInTheDocument();
-    expect(screen.getByText(/4 Artikel stehen mit Listenpreis/)).toBeInTheDocument();
+    expect(screen.getByText(/4 Artikel haben nur einen\s+Listenpreis/)).toBeInTheDocument();
   });
 
   /*
@@ -388,10 +395,9 @@ describe('Nach der Übernahme', () => {
     });
     await einlesen(SAUBER);
     await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
-    await screen.findByText('Übernommen');
+    await screen.findByRole('heading', { name: 'Übernommen' });
     expect(kennzahl('Einheit nicht übernommen')).toBe('1');
-    expect(screen.getByText(/Bei einem Artikel bringt der Katalog eine andere Einheit/)).toBeInTheDocument();
-    expect(screen.getByText('Kupferrohr 22')).toBeInTheDocument();
+    expect(screen.getByText(/Einheit und Einkaufspreis unverändert.*: Kupferrohr 22$/)).toBeInTheDocument();
   });
 
   it('Gleichbleiben: ohne solche Artikel steht davon nichts im Bericht', async () => {
@@ -400,7 +406,7 @@ describe('Nach der Übernahme', () => {
     });
     await einlesen(SAUBER);
     await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
-    await screen.findByText('Übernommen');
+    await screen.findByRole('heading', { name: 'Übernommen' });
     expect(screen.queryByText('Einheit nicht übernommen')).toBeNull();
   });
 
@@ -432,7 +438,7 @@ describe('Nach der Übernahme', () => {
     await einlesen(SAUBER);
     await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
     expect(await screen.findByText(/mehrfach/)).toBeInTheDocument();
-    expect(screen.queryByText('Übernommen')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Übernommen' })).toBeNull();
   });
 });
 
@@ -460,9 +466,9 @@ describe('Bericht: offen zuzuordnen und Preissprünge (M03a)', () => {
     zeige(hin);
     await userEvent.upload(await screen.findByLabelText('DATANORM-Datei'), datei(SAUBER));
     await userEvent.click(await screen.findByRole('button', { name: /Artikel übernehmen/ }));
-    await screen.findByText('Übernommen');
+    await screen.findByRole('heading', { name: 'Übernommen' });
     expect(kennzahl('Offen zuzuordnen')).toBe('2');
-    expect(screen.getByText(/2 Artikel dieses Katalogs tragen eine Nummer/)).toBeInTheDocument();
+    expect(screen.getByText(/2 Artikel sind noch keinem Artikel im Katalog zugeordnet/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Offene zuordnen' }));
     expect(hin).toHaveBeenCalled();
   });
@@ -489,7 +495,7 @@ describe('Bericht: offen zuzuordnen und Preissprünge (M03a)', () => {
     zeige(vi.fn());
     await userEvent.upload(await screen.findByLabelText('DATANORM-Datei'), datei(SAUBER));
     await userEvent.click(await screen.findByRole('button', { name: /Artikel übernehmen/ }));
-    await screen.findByText('Übernommen');
+    await screen.findByRole('heading', { name: 'Übernommen' });
     expect(screen.queryByText('Offen zuzuordnen')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Offene zuordnen' })).toBeNull();
     expect(screen.queryByText(/Preissprünge/)).toBeNull();
@@ -529,5 +535,85 @@ describe('Die Dateiauswahl in der Gestalt der Linie (E72)', () => {
 
   it('gleich geblieben: die gewählte Datei geht in den Probelauf', async () => {
     expect(await einlesen(SAUBER)).toBeInTheDocument();
+  });
+});
+
+/*
+  DER WEG UND DIE VORSCHAU (Durchsicht 23.11.2026, Paket 16: D3-12, D3-C8,
+  D3-P11, D3-T20). Gegenprobe: am Stand davor gibt es weder eine Schrittzeile
+  noch „Einheit weicht ab“, die Knöpfe stehen außerhalb jedes Blatts und die
+  Satzarten als „andere Satzarten (T 1, W 1)“ offen in der Zählzeile.
+*/
+describe('Der Weg vom Einlesen bis zum Übernehmen (Paket 16)', () => {
+  const jetzt = () => within(screen.getByRole('list', { name: 'Katalog einspielen' })).getAllByRole('listitem')
+    .find((l) => l.getAttribute('aria-current') === 'step' || l.querySelector('[aria-current="step"]'))?.textContent;
+
+  it('die Schrittzeile steht in jedem Schritt und nennt, wo man ist', async () => {
+    zeige();
+    await screen.findByLabelText('DATANORM-Datei');
+    expect(jetzt()).toMatch(/Datei/);
+    await userEvent.upload(screen.getByLabelText('DATANORM-Datei'), datei(SAUBER));
+    await screen.findByRole('heading', { name: 'Probelauf' });
+    expect(jetzt()).toMatch(/Probelauf/);
+    await userEvent.click(screen.getByRole('button', { name: /Artikel übernehmen/ }));
+    await screen.findByRole('heading', { name: 'Übernommen' });
+    expect(within(screen.getByRole('list', { name: 'Katalog einspielen' })).getAllByRole('listitem')).toHaveLength(3);
+    expect(jetzt()).toBeUndefined();
+  });
+
+  it('der Abschluss steht im Blatt der Vorschau, die Hauptaktion zuletzt', async () => {
+    await einlesen(SAUBER);
+    const blatt = screen.getByRole('heading', { name: 'Vorschau' }).closest('.karte') as HTMLElement;
+    const knoepfe = within(blatt).getAllByRole('button').map((k) => k.textContent);
+    expect(knoepfe.slice(-2)).toEqual(['Verwerfen', '5 Artikel übernehmen']);
+  });
+
+  it('ohne einen einzigen Artikel steht er im Blatt des Probelaufs — verwerfen geht immer', async () => {
+    await einlesen('V;20092026;HTI Großhandel;EUR');
+    const blatt = screen.getByRole('heading', { name: 'Probelauf' }).closest('.karte') as HTMLElement;
+    expect(within(blatt).getByRole('button', { name: 'Verwerfen' })).toBeEnabled();
+    expect(within(blatt).getByRole('button', { name: /Artikel übernehmen/ })).toBeDisabled();
+  });
+
+  it('die Vorschau sagt, was heute im Katalog steht, und warnt bei einer anderen Einheit', async () => {
+    bisherige.mockResolvedValue(new Map([
+      ['A1', { einheit: 'm', listenpreis: 21, einkaufspreis: 12 }],
+      ['A2', { einheit: 'Stück', listenpreis: null, einkaufspreis: 9 }],
+    ]));
+    await einlesen(SAUBER);
+    expect(bisherige).toHaveBeenCalledWith('perl', 'hti', ['A1', 'A2', 'A3', 'A4', 'A5']);
+    // Liste wird mit Liste verglichen: bei A2 gibt es keinen, der Einkaufspreis steht nicht an seiner Stelle.
+    expect(screen.getAllByText(/bisher € /).map((e) => e.textContent?.replace(/\s/g, ' '))).toEqual(['bisher € 21,00']);
+    // „Stück“ und „Stk“ sind dieselbe Einheit.
+    expect(screen.getAllByText(/Einheit weicht ab/)).toHaveLength(1);
+    expect(screen.getByText(/Einheit weicht ab, bisher m/)).toBeInTheDocument();
+  });
+
+  it('ohne den Vergleich bleibt die Vorschau, wie die Datei sie gibt', async () => {
+    bisherige.mockRejectedValue(new Error('Failed to fetch'));
+    await einlesen(SAUBER);
+    expect(screen.getByRole('button', { name: /5 Artikel übernehmen/ })).toBeEnabled();
+    expect(screen.queryByText(/bisher|Failed/)).toBeNull();
+  });
+
+  it('nicht gelesene Zeilen stehen hinter einem Knopf, mit ihrem Namen', async () => {
+    await einlesen([SAUBER, 'T;N;1;Langtext', 'W;N;1;Rohre'].join('\n'));
+    expect(screen.queryByText(/Langtexte/)).toBeNull();
+    const knopf = screen.getByRole('button', { name: '2 weitere Zeilen der Datei anzeigen' });
+    expect(knopf).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(knopf);
+    expect(screen.getByText(/Langtexte \(T\) 1/)).toBeInTheDocument();
+  });
+
+  it('gefüllt ist nach der Übernahme, was offen ist — sonst nichts', async () => {
+    uebernehmen.mockResolvedValue({ angelegt: 1, geaendert: 0, ausgelaufen: 0, loeschungOhneArtikel: 0, preise: 1, ohneRabattsatz: 0, offenZuzuordnen: 1 });
+    zeige(vi.fn());
+    await userEvent.upload(await screen.findByLabelText('DATANORM-Datei'), datei(SAUBER));
+    await userEvent.click(await screen.findByRole('button', { name: /Artikel übernehmen/ }));
+    expect(await screen.findByRole('button', { name: 'Offene zuordnen' })).toHaveClass('bg-brand');
+    expect(screen.getByRole('button', { name: 'Weiterer Katalog' })).not.toHaveClass('bg-brand');
+    // Was null ist, steht nicht im Bericht.
+    expect(screen.queryByText('Ausgelaufen')).toBeNull();
+    expect(screen.queryByText('Ohne Einkaufspreis')).toBeNull();
   });
 });
