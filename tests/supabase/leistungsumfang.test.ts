@@ -12,7 +12,7 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
-import { admin, ANON, API, betriebAnlegen, konto, type Konto } from './helfer';
+import { admin, ANON, API, betriebAnlegen, konto, ohneKennungen, type Konto } from './helfer';
 
 const BETRIEB = 'leistungsumfang';
 const FREMD = 'leistungsumfang-fremd';
@@ -86,7 +86,7 @@ describe('Vereinbarter Umfang (A-10)', () => {
         { art: 'position', label: 'Waschtisch', menge: 2, einheit: 'Stk', arbeitszeit: false, materialId: null },
         { art: 'position', label: 'Montage', menge: 6, einheit: 'h', arbeitszeit: true, materialId: null },
       ]);
-      expect(JSON.stringify(u)).not.toMatch(/312|625|468|1093|1311|4\.500|preis|netto|rabatt/i);
+      expect(ohneKennungen(u)).not.toMatch(/312|625|468|1093|1311|4\.500|preis|netto|rabatt/i);
     }
   });
 
