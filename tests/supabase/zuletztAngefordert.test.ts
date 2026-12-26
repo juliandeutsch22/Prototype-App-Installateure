@@ -8,6 +8,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { admin, betriebAnlegen, einblickBeginnen, konto, plattformkonto, type Konto } from './helfer';
+import { inPortionen } from './portionen';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 import { zuletztAngefordert } from '@/lib/db/pg/materialOrders';
 import { zuletztAngefordert as alteRegel } from '../faelle/zuletztAngefordert';
@@ -51,9 +52,10 @@ beforeAll(async () => {
     zeile(kollege, 11, { project_number: 'ALT-1', created_at: vor(0.5) }),
     zeile(kollege, 11, { project_number: 'NUR-KOLLEGE', created_at: vor(0.4) }),
   ];
-  const { data: da, error: e2 } = await admin.from('material_orders').insert(zeilen, { defaultToNull: false }).select('*');
+  await inPortionen('material_orders', zeilen);
+  const { data: da, error: e2 } = await admin.from('material_orders').select('*').eq('user_id', monteur.uid);
   if (e2) throw e2;
-  eigene = (da as Record<string, unknown>[]).filter((z) => z.user_id === monteur.uid).map((z) => ({
+  eigene = (da as Record<string, unknown>[]).map((z) => ({
     transactionType: z.transaction_type, materialId: z.material_id, projectNumber: z.project_number, quantity: Number(z.quantity), createdAt: Date.parse(z.created_at as string),
   }) as unknown as MaterialOrder);
 }, 120_000);

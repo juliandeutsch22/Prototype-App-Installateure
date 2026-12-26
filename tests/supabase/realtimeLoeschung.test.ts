@@ -84,6 +84,26 @@ async function aufEreignis(liste: Ereignis[], id: string, ms = 15_000): Promise<
   return false;
 }
 
+/**
+ * Wartet, bis der Kanal wirklich zustellt: Probelöschungen, bis eine ankommt.
+ *
+ * `SUBSCRIBED` heißt nicht, dass die Datenbank schon meldet, und eine feste
+ * Wartezeit reicht nicht: Am 26.12.2026 lief dem Realtime-Dienst des Stapels
+ * unter Last die Abfrage in sein Zeitlimit (`PoolingReplicationError`). Er
+ * setzte neu auf, und die Löschung aus den Sekunden davor war verloren — die
+ * Prüfung wurde rot, ohne dass es an der Betriebsgrenze lag.
+ */
+async function zustellungAbwarten(liste: Ereignis[]): Promise<void> {
+  for (let i = 0; i < 20; i += 1) {
+    const { data, error } = await admin.from('materials').insert({ company_id: BETRIEB, name: 'Anlaufprobe' }).select('id').single();
+    expect(error).toBeNull();
+    const id = (data as { id: string }).id;
+    expect((await admin.from('materials').delete().eq('id', id)).error).toBeNull();
+    if (await aufEreignis(liste, id, 3000)) return;
+  }
+  throw new Error('Realtime stellt nach 60 s noch keine Löschung zu — der Dienst steht, nicht die Betriebsgrenze.');
+}
+
 describe('Realtime: Löschereignisse bleiben im Betrieb', () => {
   it('ein fremdes Konto bekommt die Löschung eines Artikels weder ohne Filter noch mit fremdem Filter', async () => {
     const eigenGefiltert = await hoeren(eigen, 'materials', `company_id=eq.${BETRIEB}`);
@@ -92,8 +112,7 @@ describe('Realtime: Löschereignisse bleiben im Betrieb', () => {
     const fremdMitFremdemFilter = await hoeren(fremd, 'materials', `company_id=eq.${BETRIEB}`);
     const fremdGefiltert = await hoeren(fremd, 'materials', `company_id=eq.${FREMD}`);
     expect(fremdGefiltert.abgewiesen, 'Das Abo des fremden Betriebs auf sich selbst wurde abgewiesen').toBe(false);
-    // `SUBSCRIBED` heißt nicht, dass die Datenbank schon meldet (abonnements.test.ts).
-    await warte(2500);
+    await zustellungAbwarten(eigenGefiltert);
 
     const { data, error } = await admin
       .from('materials')
@@ -113,7 +132,7 @@ describe('Realtime: Löschereignisse bleiben im Betrieb', () => {
     expect(fremdOhne.map((e) => e.old?.id), 'Löschung kam ohne Filter beim fremden Betrieb an').not.toContain(id);
     expect(fremdMitFremdemFilter.map((e) => e.old?.id), 'Löschung kam mit dem Filter auf den fremden Betrieb an').not.toContain(id);
     expect(fremdGefiltert.map((e) => e.old?.id)).not.toContain(id);
-  }, 60_000);
+  }, 120_000);
 
   /*
     DIE TÜR, NICHT NUR DAS ERGEBNIS. Dass oben nichts ankommt, könnte auch an
