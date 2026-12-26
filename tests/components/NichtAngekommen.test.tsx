@@ -120,7 +120,7 @@ describe('Nicht angekommen', () => {
     await nutzer.click(within(karte).getByText('Familie Keller'));
     const fenster = await screen.findByRole('dialog');
     expect(fenster).toHaveTextContent('Grund: Ein Schein im Zustand Verworfen');
-    expect(fenster).toHaveTextContent('2× Dichtung Stk');
+    expect(fenster).toHaveTextContent('Dichtung, 2 Stk');
     expect(fenster).toHaveTextContent('Im Keller');
     expect(within(fenster).getByAltText('Unterschrift Kunde: Frau Keller')).toBeInTheDocument();
     // Bleibt gleich (Altdaten, K-7): ohne Prüfsumme vom Gerät kein „unverändert erneut senden“ — und das Fenster sagt warum.
@@ -133,7 +133,7 @@ describe('Nicht angekommen', () => {
     const nutzer = userEvent.setup();
     zeige();
     await nutzer.click(await screen.findByText('Familie Keller'));
-    await nutzer.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'PDF' }));
+    await nutzer.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'PDF laden' }));
     await waitFor(() => expect(buildWorkSheetPdf).toHaveBeenCalledTimes(1));
     const [schein, , kopie] = buildWorkSheetPdf.mock.calls[0] as [WorkSheet, unknown, { grund: string }];
     expect(kopie).toEqual({ grund: 'Ein Schein im Zustand Verworfen lässt sich nicht mehr ändern' });
@@ -171,7 +171,7 @@ describe('Nicht angekommen', () => {
     await nutzer.click(await screen.findByText('Familie Keller'));
     const fenster = await screen.findByRole('dialog');
     expect(within(fenster).queryByRole('button', { name: 'Entwurf wieder aufnehmen' })).toBeNull();
-    expect(within(fenster).getByRole('button', { name: 'PDF' })).toBeInTheDocument();
+    expect(within(fenster).getByRole('button', { name: 'PDF laden' })).toBeInTheDocument();
   });
 
   it('„Vom Gerät löschen“ fragt nach und nimmt ihn dann weg', async () => {
@@ -257,7 +257,7 @@ describe('Fälle im Klärfach des Betriebs (K-6)', () => {
     const fenster = await screen.findByRole('dialog');
     expect(fenster).toHaveTextContent('im Klärfach des Betriebs seit');
     expect(within(fenster).queryByRole('button', { name: /erneut senden|wieder aufnehmen/i })).toBeNull();
-    expect(within(fenster).getByRole('button', { name: 'PDF' })).toBeInTheDocument();
+    expect(within(fenster).getByRole('button', { name: 'PDF laden' })).toBeInTheDocument();
     await nutzer.click(within(fenster).getByRole('button', { name: /Weitere Aktionen/ }));
     expect(screen.queryByRole('menuitem', { name: 'Vom Gerät löschen' })).toBeNull();
     await nutzer.click(await screen.findByRole('menuitem', { name: 'Als erledigt ablegen' }));
@@ -338,7 +338,7 @@ describe('Fälle im Klärfach des Betriebs (K-6)', () => {
     const nutzer = userEvent.setup();
     zeige();
     await nutzer.click(await screen.findByText('Familie Keller'));
-    await nutzer.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'PDF' }));
+    await nutzer.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'PDF laden' }));
     await waitFor(async () => expect((await gesicherteScheine('m1'))[0].pdfAusgegebenAm).toBeGreaterThan(0));
   });
 });

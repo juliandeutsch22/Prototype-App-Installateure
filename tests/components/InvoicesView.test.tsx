@@ -2696,6 +2696,29 @@ describe('Zu verrechnen — gebuchte Stunden', () => {
     expect(handlung({ name: 'Positionen zusammenstellen' })).toBeEnabled();
   });
 
+  /* „Anzahlung stellen“ am angenommenen Angebot (A-12, Paket 18). Gegenprobe: ohne die Art in der Adresse steht „Rechnung (ganze Leistung)“. */
+  it('wählt die Anzahlung vor, wenn die Adresse sie nennt — nur mit Rechnungsarten', async () => {
+    const vorher = authWert.company;
+    (authWert as { company: unknown }).company = { ...(vorher as object), rechnungsarten: true };
+    try {
+      const { unmount } = zeige('/invoices?neu=2026-042&art=anzahlung');
+      expect(await screen.findByRole('combobox', { name: 'Art der Rechnung' })).toHaveValue('anzahlung');
+      await waitFor(() => expect(screen.getByRole<HTMLSelectElement>('combobox', { name: /Baustelle/ }).value).toBe('2026-042'));
+      expect(handlung({ name: 'Anzahlung vorbereiten' })).toBeInTheDocument();
+      unmount();
+      // Bleibt gleich: ohne die Angabe ist es die gewöhnliche Rechnung.
+      zeige('/invoices?neu=2026-042');
+      expect(await screen.findByRole('combobox', { name: 'Art der Rechnung' })).toHaveValue('einzel');
+    } finally {
+      (authWert as { company: unknown }).company = vorher;
+    }
+    document.body.innerHTML = '';
+    // Arbeitet der Betrieb nicht mit Rechnungsarten, zählt die Angabe nicht.
+    zeige('/invoices?neu=2026-042&art=anzahlung');
+    expect(await waitFor(() => handlung({ name: 'Positionen zusammenstellen' }))).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Art der Rechnung' })).toBeNull();
+  });
+
   /*
     DIE KARTEN ERSCHEINEN ALS GANZES (Analyse 10.10.2026): solange die
     Stunden fehlen, schiebt sich „Zu verrechnen“ nicht

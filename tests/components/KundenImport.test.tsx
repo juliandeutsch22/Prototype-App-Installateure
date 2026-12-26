@@ -131,7 +131,9 @@ describe('Konditionen beim Einlesen (G-11)', () => {
     zeige();
     await nutzer.upload(screen.getByLabelText('CSV-Datei'), datei(
       'Name;Zahlungsziel;Skonto;Skontofrist;Nachlass\nBauträger;60;3;14;5\nFalsch;400;;;\n'));
-    expect(await screen.findByText(/Zahlungsziel 60 Tage · Skonto 3\s%\s?in 14 Tagen · Nachlass 5\s%/)).toBeInTheDocument();
+    // Je Angabe ein eigener Text, höchstens ein Mittelpunkt je Zeile (`Angaben`).
+    const zeile = (await screen.findByText('Bauträger')).closest('li');
+    for (const angabe of [/Zahlungsziel 60 Tage/, /Skonto 3\s%\s?in 14 Tagen/, /Nachlass 5\s%/]) expect(zeile).toHaveTextContent(angabe);
     expect(screen.getByText('Zeile 3: Das Zahlungsziel geht von 0 bis 365 Tagen.')).toBeInTheDocument();
     expect(screen.getByText(/Skontofrist → Skontofrist/)).toBeInTheDocument();
     await nutzer.click(screen.getByRole('button', { name: '1 Kunden übernehmen' }));

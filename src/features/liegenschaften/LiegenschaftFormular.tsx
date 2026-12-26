@@ -1,12 +1,15 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { liegenschaftAendern, liegenschaftAnlegen, type LiegenschaftEingabe } from '@/lib/db/liegenschaften';
 import type { Liegenschaft } from '@/types';
 import AdressteileFelder from '@/components/AdressteileFelder';
 import Button from '@/components/Button';
-import { InputField, TextareaField } from '@/components/Field';
+import { InputField, Pflichthinweis, TextareaField } from '@/components/Field';
+import Fensteraktionen from '@/components/Fensteraktionen';
+import FormularFenster from '@/components/FormularFenster';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
+import { useFensterEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import { liegenschaftFehler } from './liegenschaftText';
 import Schalter from '@/components/Schalter';
 
@@ -18,17 +21,19 @@ import Schalter from '@/components/Schalter';
 export default function LiegenschaftFormular({
   companyId,
   liegenschaft,
+  offen,
   onGespeichert,
-  onAbbrechen,
+  onSchliessen,
 }: {
   companyId: string;
+  offen: boolean;
   /** Zum Ändern; ohne sie wird angelegt. */
   liegenschaft?: Liegenschaft;
   onGespeichert: (id: string) => void;
-  onAbbrechen: () => void;
+  onSchliessen: () => void;
 }) {
   const toast = useToast();
-  const [f, setF] = useState({
+  const { wert: f, setzen: setF, geaendert, verwerfen } = useFensterEntwurf('neue-liegenschaft', {
     bezeichnung: liegenschaft?.bezeichnung ?? '',
     strasse: liegenschaft?.strasse ?? '',
     plz: liegenschaft?.plz ?? '',
@@ -36,26 +41,31 @@ export default function LiegenschaftFormular({
     land: liegenschaft?.land ?? 'AT',
     notiz: liegenschaft?.notiz ?? '',
     aktiv: liegenschaft?.aktiv !== false,
-  });
+    /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`) — gehört zum Entwurf. */
+    versuch: undefined as Versuch | undefined,
+  }, !liegenschaft);
   const [fehler, setFehler] = useState<string | null>(null);
   const [speichert, setSpeichert] = useState(false);
-  /** Trifft beim zweiten Versuch den Eintrag des ersten (siehe `anlegen`); jedes Öffnen beginnt neu. */
-  const kennung = useRef(crypto.randomUUID());
 
   async function speichern(e: FormEvent) {
     e.preventDefault();
     const falsch = liegenschaftFehler(f);
     setFehler(falsch);
     if (falsch) return;
-    const daten: LiegenschaftEingabe = { ...f };
+    const { versuch: bisher, ...daten }: LiegenschaftEingabe & { versuch?: Versuch } = f;
     setSpeichert(true);
     try {
       if (liegenschaft) {
         await liegenschaftAendern(liegenschaft.id, daten);
+        onSchliessen();
         toast.success('Liegenschaft gespeichert');
         onGespeichert(liegenschaft.id);
       } else {
-        const id = await liegenschaftAnlegen(companyId, daten, kennung.current);
+        const versuch = versuchFuer(bisher, f.bezeichnung.trim());
+        setF({ ...f, versuch });
+        const id = await liegenschaftAnlegen(companyId, daten, versuch.kennung);
+        verwerfen();
+        onSchliessen();
         toast.success('Liegenschaft angelegt');
         onGespeichert(id);
       }
@@ -67,6 +77,9 @@ export default function LiegenschaftFormular({
   }
 
   return (
+    <FormularFenster open={offen} titel={liegenschaft ? 'Liegenschaft bearbeiten' : 'Neue Liegenschaft'} art={liegenschaft ? 'bearbeiten' : 'neu'}
+      geaendert={geaendert} speichert={speichert} onSchliessen={onSchliessen} onVerwerfen={() => { verwerfen(); setFehler(null); }}>
+    {(abbrechen) => (
     <form onSubmit={(e) => void speichern(e)} className="formular flex flex-col gap-4"
       aria-label={liegenschaft ? 'Liegenschaft ändern' : 'Liegenschaft anlegen'} noValidate>
       <InputField id="liegenschaft-bezeichnung" label="Bezeichnung" pflicht maxLength={200}
@@ -80,14 +93,13 @@ export default function LiegenschaftFormular({
         <Schalter id="liegenschaft-aktiv" label="Aktiv (inaktive stehen nicht mehr zur Wahl)"
           an={f.aktiv} onChange={(wert) => setF({ ...f, aktiv: wert })} />
       )}
+      <Pflichthinweis />
       {fehler && <ErrorState message={fehler} />}
-      {/* Der Fensterfuß wie überall (E72, R7): Linie darüber, Abbrechen gerahmt, die Hauptaktion zuletzt. */}
-      <div className="planung-fuss mt-0">
-        <div className="planung-fuss-knoepfe">
-          <Button type="button" variant="secondary" onClick={onAbbrechen} disabled={speichert}>Abbrechen</Button>
-          <Button type="submit" loading={speichert}>{liegenschaft ? 'Änderung speichern' : 'Liegenschaft anlegen'}</Button>
-        </div>
-      </div>
+      <Fensteraktionen fest about={liegenschaft ? `Liegenschaft ${liegenschaft.bezeichnung}` : 'Neue Liegenschaft'}
+        zweit={<Button type="button" variant="secondary" onClick={abbrechen} disabled={speichert}>Abbrechen</Button>}
+        haupt={<Button type="submit" loading={speichert}>{liegenschaft ? 'Speichern' : 'Liegenschaft anlegen'}</Button>} />
     </form>
+    )}
+    </FormularFenster>
   );
 }

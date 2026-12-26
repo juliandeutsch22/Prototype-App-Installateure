@@ -34,10 +34,21 @@ for (const [breite, soll] of [[390, 16], [834, 24], [1440, 24]] as const) {
 
   test(`D2-A5: „Weitere Kunden laden“ beginnt auf der Flucht — ${breite} px (vorher ab dem Tablet 16)`, async ({ page }) => {
     await oeffnen(page, '/customers', breite, { extra: '&bestand=gewachsen' });
+    // Seit D2-B11 ein Weg am Listenende: erst das Geladene aufklappen, dann nachladen.
+    await page.getByRole('button', { name: /^und \d+ weitere anzeigen$/ }).click();
     const abstand = await page.getByRole('button', { name: 'Weitere Kunden laden' }).evaluate((k) => Math.round(k.getBoundingClientRect().left - k.closest('.karte')!.getBoundingClientRect().left));
     expect(abstand).toBe(soll);
   });
 }
+
+test('das Zeichen vor einer zweizeiligen Anschrift bleibt so groß wie das vor der Telefonnummer (vorher 13 px)', async ({ page }) => {
+  await oeffnen(page, '/customers/k1', 1440);
+  const breiten = await page.locator('.akten-kontext .link-kontakt').evaluateAll((l) => l.map((a) => ({
+    zeichen: Math.round(a.querySelector('svg')!.getBoundingClientRect().width),
+  })));
+  expect(breiten.length).toBeGreaterThan(2);
+  expect(breiten.map((b) => b.zeichen)).toEqual(breiten.map(() => 16));
+});
 
 test('D2-A5: die Auswahl „Top“ der Liegenschaft steht über ihren Zeilen (vorher 8 px davor)', async ({ page }) => {
   await oeffnen(page, '/liegenschaften/l1', 1440, { rolle: G, extra: '&module=kunden.liegenschaften' });
@@ -82,7 +93,7 @@ for (const breite of [390, 834]) {
   test(`D2-A1: ein Knopf im Kartenkopf liegt nie auf dem Titel — ${breite} px (vorher 10 px darüber)`, async ({ page }) => {
     await oeffnen(page, '/admin-projects/p1', breite, { rolle: G });
     await reiter(page, 'Scheine');
-    const knopf = page.locator('.karte-kopf').getByRole('link', { name: 'Handwerksschein schreiben' });
+    const knopf = page.locator('.karte-kopf').getByRole('link', { name: 'Schein schreiben' });
     await expect(knopf).toBeVisible();
     const lage = await knopf.evaluate((k) => {
       const t = k.closest('.karte-kopf')!.querySelector('.titel-karte')!.getBoundingClientRect();

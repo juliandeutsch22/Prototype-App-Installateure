@@ -1937,5 +1937,334 @@
     "text": "Änderung speichern|Termin anlegen",
     "seit": "2026-11-29",
     "grund": "D2-B4 (25.12.2026): derselbe Knopf heißt beim Ändern „Speichern“ wie überall; „Termin anlegen“ bleibt. Kürzer bleibt der Fuß auch am kleinsten Handy eine Zeile."
+  },
+  {
+    "datei": "src/features/customers/CustomersView.tsx",
+    "art": "beschriftung",
+    "text": "„{…}“ bearbeiten|Neuen Kunden anlegen",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "D2-B2/D2-B3 (Paket 18): zwei Fenster statt eines — „Neuen Kunden anlegen“ (`FormularFenster`) und „Kunde bearbeiten“ aus `KundeFormular`, dasselbe wie in der Akte."
+  },
+  {
+    "datei": "src/features/customers/CustomersView.tsx",
+    "art": "beschriftung",
+    "text": "Notiz",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "V-11 (Paket 18): die Notiz ist mehrzeilig wie in der Akte — `TextareaField` in `KundeFormular`."
+  },
+  {
+    "datei": "src/features/customers/CustomersView.tsx",
+    "art": "beschriftung",
+    "text": "Vorschau wird erstellt …",
+    "ziel": "LoadingState",
+    "seit": "2026-11-29",
+    "grund": "E-F9 (Paket 18): Platzhalterzeilen (`SkeletonList`) halten den Platz der Vorschau, statt dass sie nachspringt."
+  },
+  {
+    "datei": "src/features/customers/CustomersView.tsx",
+    "art": "knopf",
+    "text": "Änderungen speichern|Kunde anlegen",
+    "seit": "2026-11-29",
+    "grund": "D2-B2/D2-B4 (Paket 18): „Kunde anlegen“ im Fenster „Neuen Kunden anlegen“, Ändern endet mit „Speichern“ in `KundeFormular`."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Aktiv — erscheint in den Auswahlfeldern",
+    "ziel": "Schalter",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): der Schalter „Aktiv“ steht im gemeinsamen Formular `KundeFormular`, Akte und Liste nutzen dasselbe."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Ansprechpartner",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "E-Mail",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Kundennummer (freiwillig)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Name",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Telefon",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "beschriftung",
+    "text": "Unsere Lieferantennummer bei diesem Kunden (freiwillig)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): das Feld steht einmal in `KundeFormular`; Akte und Kundenliste öffnen dasselbe Formular mit allen Feldern."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "hinweis",
+    "text": "Angaben prüfen — trotzdem speichern?",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "D2-B2 (Paket 18): die Rückfrage steht einmal in `KundeFormular` und gilt für Akte und Liste."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "knopf",
+    "text": "Nur die jüngsten zeigen|Alle {…} zeigen",
+    "seit": "2026-11-29",
+    "grund": "D2-C4 (Paket 18): der Knopf ist da; an der Ladegrenze von 500 heißt er „Mehr zeigen“, weil „Alle 500“ nicht stimmte."
+  },
+  {
+    "datei": "src/features/customers/KundenakteView.tsx",
+    "art": "verweis",
+    "text": "{…} · {…}",
+    "ziel": "/eingaenge/{…}",
+    "seit": "2026-11-29",
+    "grund": "D2-P9 (Paket 18): der Verweis ist da; die Nummer steht als Stempel in der Belegzeile statt vor dem Anliegen."
+  },
+  {
+    "datei": "src/features/liegenschaften/BeteiligterFormular.tsx",
+    "art": "knopf",
+    "text": "Änderung speichern|Beteiligten eintragen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Beteiligten eintragen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftFormular.tsx",
+    "art": "knopf",
+    "text": "Änderung speichern|Liegenschaft anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Liegenschaft anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/liegenschaften/TopFormular.tsx",
+    "art": "knopf",
+    "text": "Änderung speichern|Top anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Top anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftenView.tsx",
+    "art": "beschriftung",
+    "text": "Neue Liegenschaft",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster, im Formular selbst (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+    "art": "beschriftung",
+    "text": "Beteiligten ändern|Beteiligten eintragen",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster, im Formular selbst (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+    "art": "beschriftung",
+    "text": "Liegenschaft bearbeiten",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster, im Formular selbst (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+    "art": "beschriftung",
+    "text": "Top ändern|Top anlegen",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster, im Formular selbst (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/projects/AdminProjectsView.tsx",
+    "art": "beschriftung",
+    "text": "Neue Baustelle",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster in BaustelleNeu.tsx (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/projects/AdminProjectsView.tsx",
+    "art": "knopf",
+    "text": "Anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Baustelle anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/projects/AdminProjectsView.tsx",
+    "art": "eintrag",
+    "text": "Schein nachtragen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Schein schreiben“, an derselben Stelle (D2-B6)"
+  },
+  {
+    "datei": "src/features/projects/BaustellenakteView.tsx",
+    "art": "verweis",
+    "text": "Handwerksschein schreiben",
+    "ziel": "/worksheet?projekt={…}",
+    "seit": "2026-11-29",
+    "grund": "heißt „Schein schreiben“, an derselben Stelle (D2-B6)"
+  },
+  {
+    "datei": "src/features/worksheets/WorkSheetsListView.tsx",
+    "art": "knopf",
+    "text": "PDF",
+    "seit": "2026-11-29",
+    "grund": "heißt „PDF laden“, an derselben Stelle (D2-B5)"
+  },
+  {
+    "datei": "src/features/auftragseingang/EingaengeView.tsx",
+    "art": "beschriftung",
+    "text": "Neuer Eingang",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster in EingangFormular.tsx (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/auftragseingang/EingangView.tsx",
+    "art": "beschriftung",
+    "text": "Eingang bearbeiten",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster in EingangFormular.tsx (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/auftragseingang/EingangFormular.tsx",
+    "art": "knopf",
+    "text": "Änderung speichern|Eingang erfassen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Eingang anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/auftragseingang/EingangFormular.tsx",
+    "art": "name",
+    "text": "Eingang ändern|Eingang erfassen",
+    "ziel": "form",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Eingang anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/quotes/QuotesView.tsx",
+    "art": "beschriftung",
+    "text": "Nachtrag zu Baustelle (optional)",
+    "ziel": "BaustellenSuche",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Feld heißt „Nachtrag zu Baustelle (freiwillig)“ (D2-B11)"
+  },
+  {
+    "datei": "src/features/quotes/QuotesView.tsx",
+    "art": "knopf",
+    "text": "Änderungen speichern|Angebot anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Angebot anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx",
+    "art": "knopf",
+    "text": "Als PDF",
+    "seit": "2026-11-29",
+    "grund": "heißt „PDF laden“, an derselben Stelle (D2-B5)"
+  },
+  {
+    "datei": "src/features/quotes/AngebotView.tsx",
+    "art": "knopf",
+    "text": "PDF herunterladen",
+    "seit": "2026-11-29",
+    "grund": "heißt „PDF laden“, an derselben Stelle (D2-B5)"
+  },
+  {
+    "datei": "src/features/quotes/AngebotView.tsx",
+    "art": "verweis",
+    "text": "Aus Eingang {…}",
+    "ziel": "/eingaenge/{…}",
+    "seit": "2026-11-29",
+    "grund": "derselbe Verweis, die Nummer steht ohne Umbruch (D2-A17)"
+  },
+  {
+    "datei": "src/features/maintenance/WartungenView.tsx",
+    "art": "beschriftung",
+    "text": "Baustelle (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "dieselbe Angabe heißt „Baustelle (freiwillig)“ und wird aus den Baustellen gewählt statt getippt (D2-B11)"
+  },
+  {
+    "datei": "src/features/maintenance/WartungenView.tsx",
+    "art": "beschriftung",
+    "text": "Preis je Wartung netto (€)",
+    "ziel": "ZahlWertFeld",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Feld in WartungFormular.tsx, das Eurozeichen steht als Einheit im Feld (E-F3)"
+  },
+  {
+    "datei": "src/features/maintenance/WartungenView.tsx",
+    "art": "beschriftung",
+    "text": "Standort (leer = Kundenadresse)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Feld heißt „Standort“, der Hinweis steht als Platzhalter darin (D2-B11)"
+  },
+  {
+    "datei": "src/features/maintenance/WartungenView.tsx",
+    "art": "beschriftung",
+    "text": "Wartung ändern|Neue Wartung",
+    "ziel": "BottomSheet",
+    "seit": "2026-11-29",
+    "grund": "dasselbe Fenster über FormularFenster in WartungFormular.tsx (D2-B3, E-F11)"
+  },
+  {
+    "datei": "src/features/maintenance/WartungenView.tsx",
+    "art": "knopf",
+    "text": "Speichert …|Speichern",
+    "seit": "2026-11-29",
+    "grund": "heißt „Speichern“ bzw. „Wartung anlegen“, an derselben Stelle (D2-B4)"
+  },
+  {
+    "datei": "src/features/maintenance/WartungenView.tsx",
+    "art": "hinweis",
+    "text": "Baustelle für diese Wartung anlegen?",
+    "ziel": "ConfirmDialog",
+    "seit": "2026-11-29",
+    "grund": "dieselbe Rückfrage heißt „Wartung einplanen“ (D2-C6)"
+  },
+  {
+    "datei": "src/features/maintenance/WartungenView.tsx",
+    "art": "eintrag",
+    "text": "Baustelle anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Einplanen“, an derselben Stelle (D2-C6)"
+  },
+  {
+    "datei": "src/features/maintenance/WartungenView.tsx",
+    "art": "knopf",
+    "text": "Baustelle anlegen",
+    "seit": "2026-11-29",
+    "grund": "heißt „Einplanen“, an derselben Stelle (D2-C6)"
   }
 ]

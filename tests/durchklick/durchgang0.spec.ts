@@ -92,7 +92,7 @@ test('Wartung: am Handy anlegen, der nächste Termin folgt aus dem letzten, die 
     const erwartet = new Date(`${iso}T12:00:00Z`);
     erwartet.setUTCFullYear(erwartet.getUTCFullYear() + 1);
     await expect(page.getByLabel(/Nächster Termin/)).toHaveValue(erwartet.toISOString().slice(0, 10));
-    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: 'Wartung anlegen' }).click();
     await expect(page.getByText(/Seit \d+ Tagen überfällig/).first()).toBeVisible({ timeout: 15_000 });
     const { data } = await admin.from('wartungen').select('anlage, intervall_monate').eq('company_id', BETRIEB).eq('anlage', ANLAGE);
     expect(data).toEqual([{ anlage: ANLAGE, intervall_monate: 12 }]);

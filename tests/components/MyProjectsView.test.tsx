@@ -225,7 +225,7 @@ describe('Die Pläne der Baustelle', () => {
     baustellen = [baustelle()];
     plaeneScheitern = true;
     zeichne();
-    expect(await screen.findByText(/Die Pläne konnte nicht geladen werden/)).toBeInTheDocument();
+    expect(await screen.findByText(/Die Pläne konnten nicht geladen werden/)).toBeInTheDocument();
   });
 });
 

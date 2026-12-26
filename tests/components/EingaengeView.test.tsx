@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from '@/components/Toast';
 import type { Auftragseingang, EingangStand } from '@/types';
+import { zwischenspeicherFuer } from '@/lib/liveSpeicher';
 
 /**
  * DIE LISTE „AUFTRAGSEINGANG“ (M02b): Reiter offen, übernommen, abgelehnt
@@ -60,6 +61,9 @@ const zeige = (start = '/eingaenge') => render(
 );
 
 beforeEach(() => {
+  // Der Entwurf überlebt den Seitenwechsel — zwischen den Prüfungen soll er das nicht.
+  zwischenspeicherFuer(null, null);
+  zwischenspeicherFuer('v1', 'perl');
   rolle = 'Verwaltung';
   seiten = {
     offen: [[
@@ -84,12 +88,16 @@ describe('Die Liste', () => {
     // Die ganze Zeile ist der Verweis; ihr Inhalt steht im Listeneintrag.
     const [eins, zwei] = zeilen.map((z) => z.closest('li') as HTMLElement);
     expect(eins).toHaveTextContent('EG-2026-0001');
-    expect(eins).toHaveTextContent(/Anliegen 1 Hauptplatz 1, 8010 Graz\s· Telefon/);
+    expect(eins).toHaveTextContent(/Anliegen 1 Hauptplatz 1, 8010 Graz/);
+    // D2-T3: die Quelle entscheidet in der Liste nichts — außer mit der Nummer des Auftraggebers, nach der gesucht wird.
+    expect(eins).not.toHaveTextContent('Telefon');
     expect(eins).toHaveTextContent('Notfall');
     expect(zwei).toHaveTextContent('Dringend');
     expect(zwei).toHaveTextContent('Versicherung SCH-77');
-    // Tag und Uhrzeit des Eingangs stehen an jeder Zeile (V11: rechts statt am Ende der Begleitzeile).
-    expect(eins).toHaveTextContent(/\d\d:00/);
+    // Der Tag steht an jeder Zeile; die Uhrzeit nur am selben Tag (D2-T3, `eingangText.test.ts`).
+    expect(eins).toHaveTextContent('07.11.');
+    expect(eins).not.toHaveTextContent(/\d\d:00/);
+    expect(screen.getByRole('group', { name: 'Offene Eingänge' })).toContainElement(eins);
     // „Offen“ sagt der Reiter; an der Zeile steht nur, was zuerst dran ist (V11).
     expect(zeilen[2].closest('li')).not.toHaveTextContent('Offen');
     expect(listEingaenge).toHaveBeenCalledWith('perl', { stand: 'offen', suche: '' });
@@ -138,7 +146,32 @@ describe('Die Liste', () => {
     zeige();
     await nutzer.click(await screen.findByRole('button', { name: 'Neuer Eingang' }));
     const fenster = await screen.findByRole('dialog', { name: 'Neuer Eingang' });
-    expect(within(fenster).getByRole('form', { name: 'Eingang erfassen' })).toBeInTheDocument();
+    expect(within(fenster).getByRole('form', { name: 'Eingang anlegen' })).toBeInTheDocument();
+  });
+
+  /*
+    D2-B3, E-F11. GEGENPROBE (gesehen, am Code von vorher): Escape verlor das Anliegen, das Feld war leer.
+  */
+  it('wegklicken verliert nichts: der Entwurf steht wieder da und lässt sich verwerfen; „Abbrechen“ verwirft', async () => {
+    const nutzer = userEvent.setup();
+    zeige();
+    const oeffnen = async () => {
+      await nutzer.click(await screen.findByRole('button', { name: 'Neuer Eingang' }));
+      return screen.findByRole('dialog', { name: 'Neuer Eingang' });
+    };
+    let fenster = await oeffnen();
+    await nutzer.type(within(fenster).getByLabelText(/^Anliegen/), 'Therme tropft');
+    await nutzer.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fenster = await oeffnen();
+    expect(within(fenster).getByLabelText(/^Anliegen/)).toHaveValue('Therme tropft');
+    await nutzer.click(within(fenster).getByRole('button', { name: 'Entwurf verwerfen' }));
+    expect(within(fenster).getByLabelText(/^Anliegen/)).toHaveValue('');
+    await nutzer.type(within(fenster).getByLabelText(/^Anliegen/), 'Anders');
+    await nutzer.click(within(fenster).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fenster = await oeffnen();
+    expect(within(fenster).getByLabelText(/^Anliegen/)).toHaveValue('');
   });
 
   it('jede Rolle des Büros erfasst; die Liste zeigt sich auch der Buchhaltung', async () => {

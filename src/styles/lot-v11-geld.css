@@ -147,14 +147,8 @@
     .kunde-belege .akten-belegpfeil { grid-column: 3; grid-row: 1 / 3; }
   }
 
-  /* Beleglisten der Akte: Stand mit seinem Zeichen, der Betrag rechts in einer Flucht. */
-  .kunde-beleg-stand { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0 1.5rem; font-size: var(--groesse-begleit); color: var(--text-muted); }
-  .kunde-beleg-betrag { min-width: 9.5rem; text-align: right; white-space: nowrap; font-family: var(--schrift-zahl); font-variant-numeric: tabular-nums; }
-
-  @media (max-width: 759px) {
-    /* In der zweiten Zeile links der Stand, rechts der Betrag — er stand sonst mitten in der Zeile. */
-    .kunde-beleg-stand { flex: 1 1 100%; justify-content: space-between; }
-  }
+  /* Ihr Fenster ist offen: derselbe Ton und dieselbe Kontur wie jede ausgewählte Zeile, bis an den Rand des Blatts. */
+  button.akten-belegzeile[aria-current='true'] { width: calc(100% + 1.5rem); margin-inline: -0.75rem; padding-inline: 0.75rem; border-radius: var(--radius-sm); background: var(--auswahl); box-shadow: inset 0 0 0 1px var(--auswahl-kontur); }
   /* „Noch kein Eingang.“ ist eine Zeile, kein Blatt voll Luft. */
   .inhalt .akte-kunde .akten-spalte > .karte:not(.karte .karte):has(> .karte-koerper > .leer-satz) > .karte-koerper { padding-bottom: 12px; }
   .akte-kunde .akten-spalte .karte-koerper > .leer-satz { padding-block: 0; }

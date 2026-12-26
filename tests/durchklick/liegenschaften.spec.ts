@@ -146,7 +146,7 @@ test('Modul ein, Liegenschaft mit Tops und Hausverwaltung, Baustelle für Top 2 
   await expect(form.getByRole('button', { name: 'Anderen Kunden wählen' })).toBeVisible();
   await vorschlaege.getByRole('button', { name: 'Anschrift der Liegenschaft als Baustellenadresse übernehmen' }).click();
   await expect(form.getByLabel('Baustellenadresse')).toHaveValue('Probegasse 12, 1050 Wien');
-  await form.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  await form.getByRole('button', { name: 'Baustelle anlegen', exact: true }).click();
 
   const { data: top2 } = await admin.from('liegenschaft_tops').select('id').eq('liegenschaft_id', haus!.id).eq('bezeichnung', 'Top 2').single();
   await expect.poll(async () => (await admin.from('projects').select('id').eq('liegenschaft_id', haus!.id)).data?.length ?? 0, { timeout: 20_000 }).toBe(1);
@@ -180,7 +180,7 @@ test('Modul ein, Liegenschaft mit Tops und Hausverwaltung, Baustelle für Top 2 
   await expect(eingang.getByLabel('Ort des Einsatzes')).toHaveValue('Probegasse 12, 1050 Wien', { timeout: 20_000 });
   await eingang.getByRole('region', { name: 'Vorschläge aus der Liegenschaft' }).getByRole('button', { name: `${HV} als Kunde übernehmen` }).click({ timeout: 20_000 });
   await eingang.getByLabel('Anliegen').fill('Steigleitung undicht');
-  await eingang.getByRole('button', { name: 'Eingang erfassen' }).click();
+  await eingang.getByRole('button', { name: 'Eingang anlegen' }).click();
   await expect(chefin).toHaveURL(/\/eingaenge\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   expect((await admin.from('auftragseingaenge').select('kunde_name, ort, anliegen').eq('liegenschaft_id', haus!.id)).data)
     .toEqual([{ kunde_name: HV, ort: 'Probegasse 12, 1050 Wien', anliegen: 'Steigleitung undicht' }]);

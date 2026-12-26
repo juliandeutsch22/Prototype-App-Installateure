@@ -45,7 +45,7 @@ describe('mitAussteller', () => {
 
   it('kennt genau die Felder, die die Datenbank festhält', () => {
     expect([...AUSSTELLER_FELDER].sort()).toEqual([
-      'addressLine', 'bankName', 'bic', 'companyRegister', 'contactLine', 'firmenbuchgericht', 'iban', 'land',
+      'addressLine', 'angebotEinleitung', 'angebotSchluss', 'bankName', 'bic', 'companyRegister', 'contactLine', 'firmenbuchgericht', 'iban', 'land',
       'logoUrl', 'name', 'ort', 'plz', 'strasse', 'vatId',
     ]);
   });

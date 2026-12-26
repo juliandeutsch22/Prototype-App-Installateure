@@ -254,6 +254,8 @@ export interface AngebotKurz {
   customerName?: string;
   address?: string;
   notes?: string;
+  /** A-8: fehlt bei Angeboten ohne Bedingungen und bei Links von vorher. */
+  bedingungen?: string | null;
   vatRate?: number;
   discountAmount?: number;
   subtotalNetto?: number;
@@ -480,6 +482,7 @@ export function mailInhalt(d: MailDaten): MailInhalt {
     { art: 'abstand' },
     { art: 'absatz', text: summenText(a) },
     ...(a.notes?.trim() ? [{ art: 'ueberschrift' as const, text: 'Anmerkungen' }, { art: 'absatz' as const, text: a.notes }] : []),
+    ...(a.bedingungen?.trim() ? [{ art: 'ueberschrift' as const, text: 'Bedingungen' }, { art: 'absatz' as const, text: a.bedingungen }] : []),
     { art: 'ueberschrift', text: 'Nachweis der Annahme' },
     {
       art: 'absatz',

@@ -100,6 +100,7 @@ export default function PageHeader({
   action,
   mehr,
   hilfe,
+  hilfeZu,
   stand,
   stempel,
   stempelZusatz,
@@ -121,6 +122,8 @@ export default function PageHeader({
   mehr?: ReactNode;
   /** Einleitung für „Hilfe zu dieser Seite“, vor den gesammelten Erklärungen. */
   hilfe?: ReactNode;
+  /** Wovon die Hilfe handelt, wenn der Titel ein Name ist („Kundenakte“); sonst der Titel (D2-B11). */
+  hilfeZu?: string;
   /** Der Stand der Seite — eine `MetricRow` (oder ihr Platzhalter); wird zum Schriftfeld. */
   stand?: ReactNode;
   /** Nummernstempel neben dem Titel — bei Akten (PR-, AN-, RE-Nummer). */
@@ -190,7 +193,7 @@ export default function PageHeader({
             {stempelZusatz && <span className="plankopf-zusatz">{stempelZusatz}</span>}
           </div>
           <div className="seitenkopf-rechts">
-            <SeitenHilfeKnopf seite={title} einleitung={hilfe} beschreibung={beschreibung} />
+            <SeitenHilfeKnopf seite={hilfeZu ?? title} einleitung={hilfe} beschreibung={beschreibung} />
             {mehr}
             {nebenAktion}
             {action && !mitWort && (

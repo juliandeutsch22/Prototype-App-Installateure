@@ -22,6 +22,8 @@ export {
   topAendern,
   topAnlegen,
   topLoeschen,
+  zaehleBaustellenDerLiegenschaft,
+  zaehleWartungenDerLiegenschaft,
 } from './pg/liegenschaften';
 export type {
   BeteiligterEingabe,

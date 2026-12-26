@@ -14,10 +14,15 @@ import { TeilFehler } from '@/components/States';
 
 describe('Teilfehler-Hinweis', () => {
   it('sagt, WAS fehlt — nicht nur, dass etwas fehlt', () => {
-    render(<TeilFehler was="Die Baustellen" />);
+    render(<TeilFehler was="die Baustellen" mehrzahl />);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Die Baustellen konnte nicht geladen werden.',
+      'Die Baustellen konnten nicht geladen werden.',
     );
+  });
+
+  it('Einzahl bleibt Einzahl', () => {
+    render(<TeilFehler was="Der Bestand" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Der Bestand konnte nicht geladen werden.');
   });
 
   it('meldet sich als Warnung, damit Screenreader sie ansagen', () => {

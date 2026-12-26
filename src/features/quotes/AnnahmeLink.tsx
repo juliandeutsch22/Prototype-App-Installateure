@@ -5,6 +5,7 @@ import Button from '@/components/Button';
 import Card from '@/components/Card';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Hinweiszeile from '@/components/Hinweiszeile';
+import InfoHint from '@/components/InfoHint';
 import { InputField, SelectField } from '@/components/Field';
 import { Zustand, type Stand } from '@/components/Badge';
 import { useToast } from '@/components/Toast';
@@ -191,10 +192,20 @@ export function AnnahmeLinkDialog({
             if (bereit) void erzeugen();
           }}
         >
-          <p className="text-fliess text-ink">
-            Der Kunde sieht das Angebot unter dem Link, kann es als PDF speichern und mit seiner Unterschrift annehmen
-            oder ablehnen. Nimmt er an, entsteht die Baustelle wie beim Annehmen hier.
-          </p>
+          {/*
+            OFFEN STEHT, WAS MAN ENTSCHEIDET (D2-T14, U9): mit dem Link gibt der
+            Betrieb die Annahme aus der Hand. Was der Kunde dort sieht, kennt man
+            ab dem zweiten Mal — das steht hinter dem „i“.
+          */}
+          <div className="flex flex-wrap items-center gap-x-2">
+            <p className="text-fliess text-ink">
+              {angebot.projectNumber ? 'Nimmt der Kunde an, gilt das sofort — ohne Rückfrage.' : 'Nimmt der Kunde an, entsteht die Baustelle — ohne Rückfrage.'}
+            </p>
+            <InfoHint about="Annahme-Link">
+              Der Kunde sieht das Angebot unter dem Link, kann es als PDF speichern und mit seiner Unterschrift annehmen
+              oder ablehnen.
+            </InfoHint>
+          </div>
           {angebot.status === 'Entwurf' && (
             <Hinweiszeile>
               <p>Der Entwurf gilt damit als versendet und lässt sich nicht mehr bearbeiten.</p>
@@ -281,7 +292,7 @@ export function AnnahmeLinkDialog({
           </div>
           {fehler && <p role="alert" className="text-meta text-danger">{fehler}</p>}
           <div className="fuss-aktionen">
-            <Button type="button" variant="ghost" onClick={schliessen}>Abbrechen</Button>
+            <Button type="button" variant="secondary" onClick={schliessen}>Abbrechen</Button>
             <Button type="submit" loading={laeuft} disabled={!bereit}>Link erzeugen</Button>
           </div>
         </form>
@@ -346,7 +357,7 @@ export function AnnahmeLinkAbschnitt({
         {!modulAn && (
           <Hinweiszeile stufe="warn">
             <p>
-              Die Annahme per Link ist ausgeschaltet (Einstellungen → Module). Solange sieht der Kunde dieselbe Meldung
+              Die Annahme per Link ist ausgeschaltet (Einstellungen › Module). Solange sieht der Kunde dieselbe Meldung
               wie bei einem ungültigen Link.
             </p>
           </Hinweiszeile>

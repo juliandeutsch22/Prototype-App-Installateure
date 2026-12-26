@@ -228,6 +228,8 @@ describe('Die Kontur der Blätter liegt zwischen Blatt und Seite (S1)', () => {
       '.planung-fuss', // Fuß der Formulare in Fenster und Blatt von unten
       '.ue-kopfzeile', '.mw-kopfzeile', // Köpfe der Listen der Mitarbeiterübersicht (Blatt)
       '.pf-fuss', // Fuß im Personenfenster
+      '.angebot-brutto[data-klebt]', // Summe unter dem Angebotsformular (Blatt, D2-I4)
+      '.editor-sprung', // Abschnitte im Fenster „Baustelle bearbeiten“ (D2-I13)
     ];
     const niedrig = schwebende().filter((s) => s.z <= ebene('--ebene-blattkontur')).map((s) => s.selektor);
     expect([...new Set(niedrig)].sort()).toEqual([...IM_BLATT].sort());

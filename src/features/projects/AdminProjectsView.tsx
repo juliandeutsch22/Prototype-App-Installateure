@@ -1,12 +1,9 @@
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useNeuAusAdresse } from '@/lib/useNeuAusAdresse';
 import { isGF } from '@/lib/permissions';
 import OhneUmbruch from '@/components/OhneUmbruch';
-import BottomSheet from '@/components/BottomSheet';
-import Fensteraktionen from '@/components/Fensteraktionen';
 import Abschnitt from '@/components/Abschnitt';
 import { Listenleiste, MehrAnzeigen, Segmente } from '@/components/LotBausteine';
-import Hinweiszeile from '@/components/Hinweiszeile';
 import Adressfilter from '@/components/Adressfilter';
 import { BAUSTELLEN_FILTER, bekannt as bekannterWert, type BaustellenFilter } from '@/features/dashboard/start/ziele';
 import {
@@ -19,32 +16,26 @@ import Metric, { MetricRow } from '@/components/Metric';
 import { ZIEL } from '@/features/dashboard/start/ziele';
 import { stundenDerBaustellen } from '@/lib/db/timeEntries';
 import { baustellenOhneEinsatz } from '@/lib/db/assignments';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/app/AuthContext';
 import { useBeiAktualisieren } from '@/lib/aktualisieren';
-import BetriebsurlaubHinweis from './BetriebsurlaubHinweis';
 import {
   baustellenListe,
   baustellenBudgetLage,
   baustellenBeobachten,
   type BaustellenListe,
-  createProject,
-  deleteProject,
   searchProjects,
-  reserveProjectNumber,
-  baustelleVerwendung,
 } from '@/lib/db/projects';
-import { aufzaehlen, loeschWeg, type LoeschWeg } from './baustelleVerwendung';
 import BaustelleAbschliessen from './BaustelleAbschliessen';
-import { neuFuerLaden, neuFuerLesen, ohneNeuFuer } from '@/features/customers/neuFuer';
+import { neuFuerLaden, neuFuerLesen, ohneNeuFuer, zurueckZurAkte, type NeuFuer, type NeuFuerDaten } from '@/features/customers/neuFuer';
+import BaustelleLoeschen from './BaustelleLoeschen';
+import BaustelleNeu from './BaustelleNeu';
 import { listUsers } from '@/lib/db/users';
 import { schluessel, useGemerkt } from '@/lib/zwischenspeicher';
 import { useModul } from '@/lib/useModule';
 import type { WithId } from '@/lib/db/core';
-import type { Abrechnungsart, Project, AppUser } from '@/types';
+import type { Project, AppUser } from '@/types';
 import Card from '@/components/Card';
-import KundenAuswahl from '@/components/KundenAuswahl';
-import { useKunde } from '@/features/customers/useKundenFuer';
 import Button from '@/components/Button';
 import { Zustand } from '@/components/Badge';
 import { Messlatte } from '@/components/Lotwege';
@@ -54,57 +45,13 @@ import { mapsUrl, telUrl } from '@/lib/kontakt';
 import { useAmHandy } from '@/lib/breiten';
 import PageHeader from '@/components/PageHeader';
 import RowMenu from '@/components/RowMenu';
-import { praefixeVon } from '@/lib/praefixe';
-import { useBaustellenVorschlag } from './useBaustellenVorschlag';
-import ConfirmDialog from '@/components/ConfirmDialog';
 import { List, ListRow } from '@/components/ListRow';
-import { InputField, SelectField, TextareaField, FormGrid, Pflichthinweis } from '@/components/Field';
-import PersonPicker from '@/components/PersonPicker';
-import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { fmtStd, fmtStunden, todayStr } from '@/lib/time';
-import ZahlFeld from '@/components/ZahlFeld';
-import AdresseFeld from '@/components/AdresseFeld';
 import { baustellenTitel } from '@/lib/baustellenTitel';
-import { ABRECHNUNGSARTEN } from '@/lib/abrechnung';
-import { stammdatenFehler, stundenbudgetAus } from './baustellenEntwurf';
-import LiegenschaftAuswahl from '@/features/liegenschaften/LiegenschaftAuswahl';
-import LiegenschaftVorschlaege from '@/features/liegenschaften/LiegenschaftVorschlaege';
-import type { Customer, Liegenschaft } from '@/types';
 import { akteVorbereiten } from '@/lib/akteVorbereiten';
 import Schalter from '@/components/Schalter';
-
-const empty = {
-  projectNumber: '',
-  customerId: '',
-  customerName: '',
-  /** Freiwilliger Name der Baustelle (G4). */
-  bezeichnung: '',
-  address: '',
-  status: 'Aktiv' as Project['status'],
-  /** Wie in der Akte (G5): leer heisst „nicht festgelegt", gilt als Regie. */
-  billingMode: '' as '' | Abrechnungsart,
-  /** Kalkuliertes Stundenbudget — Grundlage der Ampel in der Projektauswertung. */
-  estimatedHours: '',
-  description: '',
-  startDate: '',
-  endDate: '',
-  contactName: '',
-  contactPhone: '',
-  /** Liegenschaft und Top (M02c) — freiwillig, nur mit der Unterfähigkeit. */
-  liegenschaftId: '',
-  topId: '',
-};
-
-
-/** Baustellen-Verwaltung: CRUD + Mitarbeiterzuordnung (GF/Admin). */
-/**
- * Wie viele Baustellen die Verwaltungsliste laedt.
- *
- * Baustellen wachsen langsamer als Zeiteintraege, aber sie wachsen: bei
- * zweihundert Auftraegen im Jahr sind es nach zehn Jahren zweitausend.
- */
 
 /** Höchstens so viele Zeilen je Gruppe, dann „und N weitere“ (Linie „Lot“, Regel 4). */
 const JE_GRUPPE = 20;
@@ -149,9 +96,8 @@ function TeamKurz({ namen }: { namen: string[] }) {
 
 export default function AdminProjectsView() {
   const amHandy = useAmHandy();
-  const { user, company } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
-  const toast = useToast();
   /*
     DIE LISTE AUS DER DATENBANK (Durchsicht 15.11.2026, Budget B3): je
     Statusgruppe die Zahl und so viele Zeilen, wie gezeigt werden — über ALLE
@@ -175,7 +121,6 @@ export default function AdminProjectsView() {
   );
   const [users, setUsers] = useState<AppUser[]>(() => belegschaftGemerkt?.users ?? []);
   const [belegschaftDa, setBelegschaftDa] = useState(() => belegschaftGemerkt?.users !== undefined);
-  const [error, setError] = useState<string | null>(null);
   /*
     DER LADEFEHLER DER LISTE GEHÖRT AN DIE LISTE (wie bei den Kunden). Er
     teilte sich `error` mit dem Formular und stand nur dort, im zugeklappten
@@ -184,12 +129,6 @@ export default function AdminProjectsView() {
   const [listenFehler, setListenFehler] = useState<string | null>(null);
   /** Ein Nebenladevorgang ist ausgefallen — die Baustellenliste steht trotzdem. */
   const [nebenFehler, setNebenFehler] = useState<string | null>(null);
-  const [form, setForm] = useState(empty);
-  /** Der gewählte Kunde — aus der Suche, beim Bearbeiten einzeln nachgeladen (Ladezeit, 19.10.2026). */
-  const [kunde, setKunde] = useKunde(user?.companyId, form.customerId);
-  const [assigned, setAssigned] = useState<string[]>([]);
-  const [managers, setManagers] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
   /*
     LISTE ZUERST — gemessen, nicht geschätzt. Am Telefon begann „Alle
     Baustellen" bei 1590 px, also knapp DREI Bildschirme unter der Kante, und
@@ -198,40 +137,13 @@ export default function AdminProjectsView() {
 
     Knopf in der Kopfzeile, das Formular im Seitenfenster (Linie „Lot“,
     Regel 8): die Liste bleibt daneben stehen, statt nach unten zu rutschen.
-    Wer das Fenster nur wegklickt, findet seine Eingaben beim nächsten Öffnen
-    wieder; verworfen wird erst mit „Abbrechen“.
   */
   const [formOffen, setFormOffen] = useState(false);
   // „Neue Baustelle“ aus „Suchen oder springen“ (F15): `?neu` öffnet das Formular, wie der Knopf.
-  useNeuAusAdresse(() => setFormOffen(true), !!user && isGF(user.role));
+  useNeuAusAdresse(() => neuOeffnen(), !!user && isGF(user.role));
   const [toDelete, setToDelete] = useState<WithId<Project> | null>(null);
   /** Geführt abschließen (A11) — aus dem Zeilenmenü und aus dem Löschdialog. */
   const [zuSchliessen, setZuSchliessen] = useState<WithId<Project> | null>(null);
-  /*
-    WAS IM WEG STEHT, BEVOR GEFRAGT WIRD (A1). Der Dialog sagte „wird
-    entfernt“ und scheiterte danach mit „an ihr hängen schon Buchungen,
-    Scheine, Rechnungen oder Pläne“ — auch bei einer leeren Baustelle, an der
-    nur ihr angenommenes Angebot hing. Jetzt nennt er vorher den wahren Grund
-    und den Weg, aus der Zählung der Datenbank (`baustelle_verwendung`).
-  */
-  const [loeschLage, setLoeschLage] = useState<{ id: string; weg: LoeschWeg } | 'laedt' | 'fehler' | null>(null);
-  useEffect(() => {
-    if (!toDelete) {
-      setLoeschLage(null);
-      return;
-    }
-    let weg = false;
-    setLoeschLage('laedt');
-    baustelleVerwendung(toDelete.id)
-      .then((v) => { if (!weg) setLoeschLage({ id: toDelete.id, weg: loeschWeg(v) }); })
-      .catch(() => { if (!weg) setLoeschLage('fehler'); });
-    return () => {
-      weg = true;
-    };
-  }, [toDelete]);
-  const loeschWegJetzt = loeschLage && typeof loeschLage === 'object' && toDelete && loeschLage.id === toDelete.id
-    ? loeschLage.weg
-    : null;
   /**
    * Ein Tiefenlink auf eine Baustelle setzt Suche UND Filter.
    *
@@ -247,36 +159,25 @@ export default function AdminProjectsView() {
   */
   const neuFuer = neuFuerLesen(suchparameter);
   const neuFuerSchluessel = neuFuer ? JSON.stringify(neuFuer) : null;
+  /** Was die Akte mitgab; bleibt nach dem Schließen, solange das Fenster hinausfährt. */
+  const [fuer, setFuer] = useState<(NeuFuerDaten & { top?: string; von: NeuFuer }) | null>(null);
   useEffect(() => {
     if (!neuFuer || !user) return;
     let weg = false;
-    void (async () => {
-      const v = await neuFuerLaden(user.companyId, neuFuer);
+    void neuFuerLaden(user.companyId, neuFuer).then((v) => {
       if (weg) return;
-      naechste.current = { kennung: crypto.randomUUID(), nummer: null };
-      setForm({
-        ...empty,
-        customerId: v.kunde?.id ?? '',
-        customerName: v.kunde?.name ?? '',
-        address: v.ort,
-        liegenschaftId: v.liegenschaft?.id ?? '',
-        topId: v.liegenschaft ? neuFuer.top ?? '' : '',
-      });
-      // Aus der Liegenschaftsakte ist sie schon gewählt — ihre Vorschläge gehören dann auch gleich dazu (A-11).
-      setLiegenschaft(v.liegenschaft);
+      setFuer({ ...v, top: neuFuer.top, von: neuFuer });
       setFormOffen(true);
       setSuchparameter(ohneNeuFuer(suchparameter), { replace: true });
-    })();
+    });
     return () => {
       weg = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [neuFuerSchluessel, user]);
+  const neuOeffnen = () => { setFuer(null); setFormOffen(true); };
   // Der Schein-Verweis verschwindet mit seinem Modul.
   const scheineAn = useModul('scheine');
-  const liegenschaftenAn = useModul('kunden.liegenschaften');
-  /** Die gewählte Liegenschaft — für die Vorschläge (M02c). */
-  const [liegenschaft, setLiegenschaft] = useState<Liegenschaft | null>(null);
   const gesuchteBaustelle = suchparameter.get('baustelle') ?? '';
   /*
     DIE AUSWAHL STEHT IN DER ADRESSE (Protokoll 7.5): als Lesezeichen
@@ -333,47 +234,6 @@ export default function AdminProjectsView() {
   const adressFilter = bekannterWert(BAUSTELLEN_FILTER, suchparameter.get('filter'));
   const [lage, setLage] = useState<{ art: BaustellenFilter; nummern: Set<string> } | null>(null);
   const [nurMeine, setNurMeine] = useState(false);
-  /**
-   * Auf eine Baustelle gehören Monteure, nicht Büro und nicht Leitung.
-   * Vorher stand hier die ungefilterte Nutzerliste — Administrator,
-   * Geschäftsführung und Buchhaltung erschienen als anhakbare Mitarbeiter.
-   * Die Einsatzplanung filtert längst so; hier war es schlicht vergessen.
-   * Deaktivierte Konten fallen ebenfalls raus, sonst ließe sich jemand
-   * einplanen, der sich gar nicht mehr anmelden kann.
-   */
-  const staff = useMemo(
-    () =>
-      users
-        .filter(
-          (u) =>
-            (u.role === 'Mitarbeiter' && u.active !== false) ||
-            // Wer bereits zugeordnet IST, bleibt sichtbar — auch wenn er
-            // inzwischen eine andere Rolle hat oder deaktiviert wurde.
-            // Sonst hinge er unsichtbar an der Baustelle und ließe sich
-            // nicht mehr abwählen.
-            assigned.includes(u.uid),
-        )
-        .sort((a, b) => a.name.localeCompare(b.name, 'de')),
-    [users, assigned],
-  );
-
-  /**
-   * Verantwortliche Projektleitung. Die Geschaeftsfuehrung steht mit zur
-   * Wahl: in kleinen Betrieben faehrt sie selbst hinaus, und eine Baustelle
-   * ohne Zustaendigen kann keine Eilzustellung melden.
-   */
-  const leads = useMemo(
-    () =>
-      users
-        .filter(
-          (u) =>
-            ((u.role === 'Projektleiter' || u.role === 'Geschäftsführung') && u.active !== false) ||
-            managers.includes(u.uid),
-        )
-        .sort((a, b) => a.name.localeCompare(b.name, 'de')),
-    [users, managers],
-  );
-
   useEffect(() => {
     if (!user) return;
     // Ohne Hinweis blieben Team- und Kundenauswahl einfach leer, und die
@@ -394,136 +254,7 @@ export default function AdminProjectsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- belegschaftMerken hängt nur am Benutzer
   }, [user]);
 
-  /*
-    DIESES FORMULAR LEGT NUR NOCH AN. Geändert wird in der Akte der
-    Baustelle (`/admin-projects/:id`) — dort, wo die Baustelle auch steht. Vorher
-    sprang „Bearbeiten" hierher nach oben, und wer fertig war, suchte die
-    Baustelle in der Liste wieder.
-  */
-  /**
-   * Die Kennung der nächsten Baustelle und die Nummer, die der Zähler für sie
-   * vergeben hat. Ein zweiter Versuch nach verlorener Antwort nimmt beide
-   * wieder — sonst stünde dieselbe Baustelle mit der nächsten Nummer noch
-   * einmal da.
-   */
-  const naechste = useRef<{ kennung: string; nummer: string | null }>({ kennung: crypto.randomUUID(), nummer: null });
-  function reset() {
-    naechste.current = { kennung: crypto.randomUUID(), nummer: null };
-    setForm(empty);
-    setAssigned([]);
-    setManagers([]);
-    setLiegenschaft(null);
-  }
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!user) return;
-    const falsch = stammdatenFehler(form);
-    if (falsch) {
-      setError(falsch);
-      return;
-    }
-    setSaving(true);
-    setError(null);
-    const nummer = form.projectNumber.trim();
-    // Die Nummer, an der es scheitern kann — nach dem Zähler dessen Nummer.
-    let versucht = nummer;
-    try {
-      const data = {
-        ...form,
-        projectNumber: nummer,
-        bezeichnung: form.bezeichnung.trim() || undefined,
-        // Leer heisst „nicht festgelegt" — keine leere Zeichenkette in die Daten.
-        billingMode: form.billingMode || undefined,
-        // Leeres Feld heißt "kein Budget" — dann bleibt die Ampel der
-        // Projektauswertung bewusst aus, statt 0 h anzunehmen.
-        estimatedHours: stundenbudgetAus(form.estimatedHours),
-        assignedEmployees: assigned,
-        projectManagers: managers,
-        // Ohne Liegenschaft (oder ohne die Unterfähigkeit) bleibt die Spalte leer — wie bisher.
-        liegenschaftId: liegenschaftenAn && form.liegenschaftId ? form.liegenschaftId : undefined,
-        topId: liegenschaftenAn && form.liegenschaftId && form.topId ? form.topId : undefined,
-      };
-      /*
-        WER DIE NUMMER STEHEN LIESS, BEKOMMT DIE VERBINDLICHE AUS DEM ZÄHLER.
-        Wer eine eigene getippt hat, behält sie — manche Betriebe führen die
-        Nummer des Bauträgers oder des Architekten, und ein Pflichtschema
-        nähme ihnen das weg. Der Zähler wird dann gar nicht erst angefasst.
-      */
-      if (nummer === nummernVorschlag) {
-        const vergeben = naechste.current.nummer ?? await reserveProjectNumber(user.companyId, {
-          seedFrom: 0, // Den Anfangsstand liest die Datenbank selbst.
-          praefix: vorsaetze.baustelle,
-        });
-        // `null` heisst „kein Zähler verfügbar" — dann gilt der Vorschlag.
-        naechste.current.nummer = data.projectNumber = versucht = vergeben ?? nummer;
-      }
-      await createProject(user.companyId, data, naechste.current.kennung);
-      reset();
-      setFormOffen(false);
-      toast.success('Baustelle angelegt');
-    } catch (err) {
-      // Schon vergeben: der nächste Versuch holt eine neue Nummer.
-      if (/duplicate key/i.test((err as Error).message)) naechste.current.nummer = null;
-      setError(
-        grundAus(err, 'Die Baustelle konnte nicht gespeichert werden.', {
-          doppelt: `Die Nummer ${versucht} ist schon vergeben — bitte eine andere eintragen.`,
-        }),
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  /**
-   * Der Vorschlag für die nächste Baustellennummer.
-   *
-   * GERECHNET WIRD ÖRTLICH, VERGEBEN WIRD SERVERSEITIG — dasselbe Vorgehen
-   * wie bei den Rechnungen, und aus demselben Grund: würde beim Öffnen der
-   * Maske eine Nummer aus dem Zähler gezogen, verbrauchte jedes Abbrechen
-   * eine. Nach zehn Versuchen stünde die erste Baustelle auf der Elf.
-   *
-   * Der Vorschlag darf und wird veralten, sobald jemand anderes gleichzeitig
-   * anlegt; verbindlich wird die Nummer erst beim Speichern.
-   */
-  const vorsaetze = praefixeVon(company);
-  // Das Jahr vom Server, wie die Vergabe (Befund aus G12); ohne Verbindung das des Geräts.
   const projektNummern = useMemo(() => liste?.neuesteNummern ?? [], [liste]);
-  const { vorschlag: nummernVorschlag, vomServer: vorschlagVomServer } =
-    useBaustellenVorschlag(projektNummern, vorsaetze.baustelle);
-
-  /*
-    DER VORSCHLAG GEHÖRT IN DEN ZUSTAND, NICHT IN DIE ANZEIGE.
-
-    Hier stand kurz `value={form.projectNumber || nummernVorschlag}`. Das sieht
-    richtig aus und ist es nicht: das Feld wird kontrolliert gezeichnet, im
-    Zustand steht aber die leere Zeichenkette. Wer dann tippt, bekommt
-    „B-2026-00012026-042" — die Anzeige plus das Getippte. Gefunden hat das
-    `AdminProjectsView.test.tsx`, nicht das Nachdenken.
-
-    Vorbelegt wird nur, solange das Feld leer ist: beim ersten Eintreffen der
-    Liste und nach jedem Speichern. Wer den Vorschlag löscht, um seine eigene
-    Nummer zu tippen, bekommt ihn nicht sofort zurück — die Wirkung hängt am
-    Vorschlag selbst, und der ändert sich erst mit der Liste.
-
-    EIN STEHENGELASSENER VORSCHLAG ZIEHT MIT. Der erste Vorschlag entsteht,
-    bevor die Liste da ist, also aus nichts: „…-0001". Blieb er stehen, als
-    die Liste kam, galt er beim Speichern als eigene Nummer — der Zähler wurde
-    übergangen, und die Baustelle scheiterte an der schon vergebenen 0001
-    (Prüflauf 24.09.2026, F4). Deshalb merkt sich `letzterVorschlag`, was hier
-    eingesetzt wurde; steht genau das noch im Feld, gehört es nicht dem
-    Benutzer und wird ersetzt.
-  */
-  const letzterVorschlag = useRef('');
-  useEffect(() => {
-    // Vorher festhalten: die Funktion in `setForm` läuft erst beim nächsten
-    // Zeichnen, und dann stünde in der Ref schon der neue Vorschlag.
-    const alt = letzterVorschlag.current;
-    letzterVorschlag.current = nummernVorschlag;
-    setForm((f) =>
-      f.projectNumber === '' || f.projectNumber === alt ? { ...f, projectNumber: nummernVorschlag } : f,
-    );
-  }, [nummernVorschlag]);
 
   /**
    * Was der Suchbegriff meint. Eine Baustellennummer geht auf den Server und
@@ -654,7 +385,7 @@ export default function AdminProjectsView() {
           setListe(l);
           setListenFehler(null);
         })
-        .catch((e: Error) => { if (!weg) setListenFehler(e.message); });
+        .catch((e: unknown) => { if (!weg) setListenFehler(grundAus(e, 'Die Baustellen konnten nicht geladen werden.')); });
     }, begriff ? 200 : 0);
     return () => {
       weg = true;
@@ -753,192 +484,7 @@ export default function AdminProjectsView() {
     ].filter(Boolean);
   };
 
-  /** Den Kunden wählen — aus der Suche oder aus einem Vorschlag der Liegenschaft (M02c). */
-  function kundeWaehlen(id: string, k: WithId<Customer> | null) {
-    const vorher = kunde?.address;
-    /*
-      Runde 6, Hinweis 11: dasselbe für den Ansprechpartner — er musste
-      bei jeder Baustelle neu getippt werden. Ein Vorschlag aus der
-      Kundenakte, nur in ein leeres Feld oder statt des vorigen Kunden.
-    */
-    const vorschlag = (feld: string | undefined, vonVorher: string | undefined, neu: string | undefined) =>
-      !feld || feld === (vonVorher ?? '') ? (neu ?? '') : feld;
-    setKunde(k);
-    setForm({
-      ...form,
-      customerId: id,
-      customerName: k?.name ?? form.customerName,
-      // G5: die Anschrift des Kunden als Vorschlag — nur in ein
-      // leeres Feld oder statt des Vorschlags des vorigen Kunden.
-      address: !form.address || form.address === vorher ? (k?.address ?? '') : form.address,
-      contactName: vorschlag(form.contactName, kunde?.contactName, k?.contactName),
-      contactPhone: vorschlag(form.contactPhone, kunde?.contactPhone, k?.contactPhone),
-    });
-  }
-
-  const formular = (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      {/* Einspaltig: das Seitenfenster ist am Tablet 440 px breit, zwei
-          Spalten liessen den Kundennamen im Auswahlfeld abschneiden. */}
-      <FormGrid cols={1}>
-        <InputField
-          id="pnr"
-          label="Projektnummer"
-          value={form.projectNumber}
-          onChange={(e) => setForm({ ...form, projectNumber: e.target.value })}
-          required
-          pflicht
-        />
-        {/*
-          OHNE VERBINDUNG IST DER VORSCHLAG NUR EIN BEISPIEL: Jahr und Zahl kommen
-          dann vom Gerät. Bleibt er stehen, vergibt der Server beim Speichern
-          ohnehin die verbindliche Nummer.
-        */}
-        {!vorschlagVomServer && form.projectNumber === nummernVorschlag && (
-          <p className="-mt-2 text-meta text-ink-muted">
-            Beispiel ohne Verbindung zum Server (Jahr vom Gerät) — die Nummer vergibt der Server beim Speichern.
-          </p>
-        )}
-        {/*
-          Kunde AUSWÄHLEN statt tippen.
-          Vorher war das ein freies Textfeld, und zwei Schreibweisen
-          ergaben zwei Kunden — beide unvollständig. Ist ein Kunde noch
-          nicht angelegt, führt der Hinweis darunter direkt dorthin;
-          ihn hier nebenbei anzulegen würde die Stammdaten wieder
-          verwässern.
-        */}
-        {/*
-          LIEGENSCHAFT UND TOP (M02c) — freiwillig, vor dem Kunden: aus ihren
-          Beteiligten kommen die Vorschläge für Kunde, Adresse und
-          Ansprechpartner. Übernommen wird nur auf Klick.
-        */}
-        {liegenschaftenAn && user && (
-          <>
-            <LiegenschaftAuswahl
-              companyId={user.companyId}
-              idPrefix="pliegenschaft"
-              liegenschaftId={form.liegenschaftId}
-              topId={form.topId}
-              onChange={(w) => {
-                setLiegenschaft(w.liegenschaft);
-                setForm((f) => ({ ...f, liegenschaftId: w.liegenschaftId, topId: w.topId }));
-              }}
-            />
-            <LiegenschaftVorschlaege
-              companyId={user.companyId}
-              liegenschaft={form.liegenschaftId ? liegenschaft : null}
-              topId={form.topId}
-              heute={todayStr()}
-              kundeGewaehlt={form.customerId}
-              adresse={form.address}
-              ansprechpartner={{ name: form.contactName, telefon: form.contactPhone }}
-              onKunde={(k) => kundeWaehlen(k.id, k)}
-              onAdresse={(a) => setForm((f) => ({ ...f, address: a }))}
-              onAnsprechpartner={(a) => setForm((f) => ({ ...f, contactName: a.name, contactPhone: a.telefon }))}
-            />
-          </>
-        )}
-        <KundenAuswahl
-          companyId={user?.companyId ?? ''}
-          id="pcust"
-          value={form.customerId}
-          kunde={kunde}
-          onChange={kundeWaehlen}
-          pflicht
-          required
-        />
-        {/*
-          Altbestand: die Baustelle trägt einen Kundennamen, aber noch
-          keine Verknüpfung. Ohne diesen Hinweis stünde beim Bearbeiten
-          nur „— wählen —", und niemand wüsste, welcher Kunde gemeint war.
-        */}
-        {!form.customerId && form.customerName && (
-          <p className="text-meta text-warning">
-            Bisher als Text hinterlegt: „{form.customerName}". Bitte den passenden Kunden
-            wählen — oder in der{' '}
-            <Link to="/customers" className="link-hinweis-weiter">
-              Kundenverwaltung
-            </Link>{' '}
-            anlegen und die Baustellen übernehmen.
-          </p>
-        )}
-        {/* Ausdrücklich die BAUSTELLENadresse: die Rechnungsadresse steht
-            beim Kunden, und eine Hausverwaltung hat zwanzig Baustellen. */}
-        <InputField id="pbez" label="Bezeichnung (freiwillig)" placeholder="z. B. Bad 2. OG"
-          maxLength={120} value={form.bezeichnung}
-          onChange={(e) => setForm({ ...form, bezeichnung: e.target.value })} />
-        <AdresseFeld id="padr" label="Baustellenadresse" value={form.address}
-          vorschlag={kunde?.address}
-          onChange={(t) => setForm({ ...form, address: t })} />
-        <SelectField id="pstatus" label="Status" value={form.status}
-          onChange={(e) => setForm({ ...form, status: e.target.value as Project['status'] })}>
-          <option>Aktiv</option>
-          <option>Pausiert</option>
-          <option>Abgeschlossen</option>
-        </SelectField>
-        {/* Dieselben Felder wie in der Akte (G5): die Abrechnung gab es nur dort. */}
-        <SelectField id="pabrechnung" label="Abrechnung" value={form.billingMode}
-          onChange={(e) => setForm({ ...form, billingMode: e.target.value as typeof form.billingMode })}>
-          <option value="">— nicht festgelegt (gilt als Regie) —</option>
-          {ABRECHNUNGSARTEN.map((a) => (
-            <option key={a.wert} value={a.wert}>{a.text}</option>
-          ))}
-        </SelectField>
-        <ZahlFeld id="phours" label="Stundenbudget (kalkuliert)"
-          placeholder="z. B. 40" value={form.estimatedHours}
-          onChange={(t) => setForm({ ...form, estimatedHours: t })} />
-        <InputField id="pstart" label="Beginn" type="date" value={form.startDate}
-          onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
-        <InputField id="pend" label="Ende (geplant)" type="date" value={form.endDate}
-          onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
-        <BetriebsurlaubHinweis companyId={user?.companyId} von={form.startDate} bis={form.endDate} />
-        {/* Der Monteur braucht vor Ort vor allem eine Telefonnummer. */}
-        <InputField id="pcontact" label="Ansprechpartner vor Ort" value={form.contactName}
-          onChange={(e) => setForm({ ...form, contactName: e.target.value })} />
-        <InputField id="pphone" label="Telefon vor Ort" type="tel" value={form.contactPhone}
-          onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} />
-      </FormGrid>
-      <TextareaField id="pdesc" label="Beschreibung / Auftragsumfang" value={form.description}
-        onChange={(e) => setForm({ ...form, description: e.target.value })} />
-      <PersonPicker
-        legend="Zugeordnete Mitarbeiter"
-        idPrefix="proj-emp"
-        people={staff.map((u) => ({ uid: u.uid, name: u.name }))}
-        selected={assigned}
-        onChange={setAssigned}
-        emptyHint="Keine aktiven Monteure vorhanden."
-      />
-      <PersonPicker
-        legend="Verantwortliche Projektleitung"
-        idPrefix="proj-lead"
-        people={leads.map((u) => ({ uid: u.uid, name: u.name, hint: u.role }))}
-        selected={managers}
-        onChange={setManagers}
-        emptyHint="Keine Projektleitung angelegt."
-      />
-      {/* Ohne Zustaendige laeuft eine Eilbestellung ins Leere — das gehoert
-          beim Anlegen gesagt, nicht erst, wenn ein Monteur wartet. */}
-      {managers.length === 0 && (
-        <Hinweiszeile stufe="warn">
-          <p>
-            Ohne zugeteilte Projektleitung erreicht eine Eilzustellung für diese Baustelle
-            niemanden. Die Verwaltung wird weiterhin verständigt.
-          </p>
-        </Hinweiszeile>
-      )}
-      <Pflichthinweis />
-      {error && <ErrorState message={error} />}
-      <Fensteraktionen
-        fest
-        about="Neue Baustelle"
-        // Der Weg zurück zur Liste — und der einzige, der das Eingetragene verwirft.
-        zweit={<Button type="button" variant="ghost" onClick={() => { setFormOffen(false); reset(); }}>Abbrechen</Button>}
-        haupt={<Button type="submit" loading={saving}>Anlegen</Button>}
-      />
-    </form>
-  );
-
-  const ersteBaustelle = !loading && !lageFehlt && belegschaftDa && gesamtZahl === 0 && !suche && !error && !listenFehler && !formOffen;
+  const ersteBaustelle = !loading && !lageFehlt && belegschaftDa && gesamtZahl === 0 && !suche && !listenFehler && !formOffen;
 
   return (
     <div className="space-y-3 lg:space-y-5">
@@ -954,13 +500,13 @@ export default function AdminProjectsView() {
             Handwerksscheine, Pläne und Stammdaten — geändert wird dort. Rechts stehen gebuchte
             und budgetierte Stunden. Am Handy findest du „Route“ und „Anrufen“ im „⋯“ der Zeile. Gesucht wird nach
             Nummer, Bezeichnung, Adresse und Kunde, auch unter den abgeschlossenen. Löschen und
-            „Schein nachtragen“ stehen im „⋯“ der Zeile; eine Baustelle mit Buchungen, Scheinen
+            „Schein schreiben“ stehen im „⋯“ der Zeile, löschen lässt sich auch aus der Akte; eine Baustelle mit Buchungen, Scheinen
             oder Plänen lässt sich nicht löschen.
           </>
         }
         action={
           formOffen ? undefined : (
-            <Button onClick={() => setFormOffen(true)}>Neue Baustelle</Button>
+            <Button onClick={neuOeffnen}>Neue Baustelle</Button>
           )
         }
         /*
@@ -1076,7 +622,7 @@ export default function AdminProjectsView() {
               aktionImDaumen={ersteBaustelle}
               action={
                 ersteBaustelle
-                  ? <Button onClick={() => setFormOffen(true)}>Neue Baustelle</Button>
+                  ? <Button onClick={neuOeffnen}>Neue Baustelle</Button>
                   : suche
                     ? <Button variant="secondary" onClick={() => setSuche('')}>Suche zurücksetzen</Button>
                     : undefined
@@ -1195,7 +741,7 @@ export default function AdminProjectsView() {
                           und zwei Verweisen passte das ✕ nicht mehr in die Zeile und
                           rutschte ALLEIN in eine zweite — rechtsbündig, unter einer
                           leeren Lücke. Damit stand ausgerechnet die einzige
-                          unumkehrbare Aktion am auffälligsten da. „Schein nachtragen"
+                          unumkehrbare Aktion am auffälligsten da. „Schein schreiben“
                           ist der Ausnahmefall und steht deshalb mit im Menü.
                         */}
                         <RowMenu
@@ -1206,7 +752,7 @@ export default function AdminProjectsView() {
                             ...(amHandy && p.contactPhone?.trim() ? [{ label: 'Anrufen', href: telUrl(p.contactPhone), onSelect: () => {} }] : []),
                             ...(scheineAn
                               ? [{
-                                  label: 'Schein nachtragen',
+                                  label: 'Schein schreiben',
                                   onSelect: () =>
                                     navigate(`/worksheet?projekt=${encodeURIComponent(p.projectNumber)}`),
                                 }]
@@ -1231,73 +777,15 @@ export default function AdminProjectsView() {
         )}
       </Card>
 
-      {/* Anlegen im Seitenfenster (Linie „Lot“, Regel 8); am Handy ein Blatt von unten. */}
-      <BottomSheet
-        open={formOffen}
-        onClose={() => setFormOffen(false)}
-        label="Neue Baustelle"
-        auchBreit
-        titel="Neue Baustelle"
-      >
-        {formular}
-      </BottomSheet>
+      <BaustelleNeu offen={formOffen} users={users} namenDa={belegschaftDa} nummern={projektNummern} fuer={fuer}
+        onSchliessen={(angelegt) => {
+          setFormOffen(false);
+          if (!angelegt && fuer) zurueckZurAkte(navigate, fuer.von);
+        }} />
 
       <BaustelleAbschliessen projekt={zuSchliessen} onClose={() => setZuSchliessen(null)} />
 
-      <ConfirmDialog
-        open={!!toDelete}
-        title="Baustelle löschen?"
-        message={
-          !toDelete
-            ? ''
-            : !loeschWegJetzt
-              ? loeschLage === 'fehler'
-                ? `${baustellenTitel(toDelete)} (${toDelete.projectNumber}) wird entfernt — sofern nichts an ihr hängt; was daran hängt, ließ sich gerade nicht nachsehen.`
-                : 'Wird nachgesehen, was an der Baustelle hängt …'
-              : loeschWegJetzt.art === 'frei'
-                ? `${baustellenTitel(toDelete)} (${toDelete.projectNumber}) wird entfernt.${loeschWegJetzt.mitgehend.length ? ` Mit ihr gehen ${aufzaehlen(loeschWegJetzt.mitgehend)}.` : ''}`
-                : loeschWegJetzt.art === 'angebot'
-                  ? `An ${toDelete.projectNumber} hängt das angenommene Angebot ${loeschWegJetzt.angebot.nummer}, sonst nichts. Gelöscht wird sie über das Angebot: „Annahme zurücknehmen“ öffnet es wieder und nimmt die Baustelle mit.`
-                  : `An ${toDelete.projectNumber} ${loeschWegJetzt.grund.length === 1 && /^1 /.test(loeschWegJetzt.grund[0]) ? 'hängt' : 'hängen'} ${aufzaehlen(loeschWegJetzt.grund)} — die bleiben nachvollziehbar. Statt sie zu löschen, schließt man sie ab; dann fällt sie aus den Auswahllisten.`
-        }
-        confirmLabel={!loeschWegJetzt || loeschWegJetzt.art === 'frei' ? 'Löschen' : loeschWegJetzt.art === 'angebot' ? 'Zum Angebot' : toDelete?.status === 'Abgeschlossen' ? 'Zur Baustelle' : 'Abschließen …'}
-        confirmTone={!loeschWegJetzt || loeschWegJetzt.art === 'frei' ? 'danger' : 'primary'}
-        gesperrt={loeschLage === 'laedt'}
-        onCancel={() => setToDelete(null)}
-        onConfirm={async () => {
-          const weg = toDelete;
-          if (!weg) return;
-          if (loeschWegJetzt?.art === 'angebot') {
-            setToDelete(null);
-            navigate(`/quotes/${loeschWegJetzt.angebot.id}`);
-            return;
-          }
-          if (loeschWegJetzt?.art === 'abschliessen') {
-            setToDelete(null);
-            // A11: der geführte Abschluss statt eines Auswahlfelds in der Akte.
-            if (weg.status === 'Abgeschlossen') navigate(`/admin-projects/${weg.id}`);
-            else setZuSchliessen(weg);
-            return;
-          }
-          /*
-            SCHEITERN WIRD GESAGT — mit dem Grund. Zwischen Nachsehen und
-            Löschen kann jemand anders etwas gebucht haben; dann bleibt der
-            Dialog offen und nennt neu nachgesehen, was jetzt daran hängt.
-          */
-          try {
-            await deleteProject(weg.id);
-          } catch (e) {
-            const neu = await baustelleVerwendung(weg.id).then(loeschWeg).catch(() => null);
-            if (neu && neu.art !== 'frei') {
-              setLoeschLage({ id: weg.id, weg: neu });
-              throw new Error(`${weg.projectNumber} lässt sich nicht mehr löschen — inzwischen hängt etwas an ihr.`);
-            }
-            throw new Error(grundAus(e, `${weg.projectNumber} konnte nicht gelöscht werden.`));
-          }
-          setToDelete(null);
-          toast.success('Baustelle gelöscht');
-        }}
-      />
+      <BaustelleLoeschen projekt={toDelete} onClose={() => setToDelete(null)} onAbschliessen={setZuSchliessen} />
     </div>
   );
 }

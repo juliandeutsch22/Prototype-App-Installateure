@@ -35,7 +35,6 @@ const ETIKETTEN: Liste = {
   'src/components/Field.tsx ×1': GEWOLLT('der Baustein selbst'),
   'src/features/quotes/AnnahmeLink.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
   'src/features/assignments/KalenderAboKarte.tsx ×1': GEWOLLT('Etikett eines Felds nur zum Kopieren'),
-  'src/features/customers/KundenakteView.tsx ×1': OFFEN(18, 'V-11: „Notiz“'),
   'src/features/materials/KatalogImport.tsx ×1': OFFEN(16, 'V-11'),
 };
 
@@ -49,8 +48,6 @@ const STUFEN: Liste = {
   'src/features/auth/AnmeldeHuelle.tsx ×2': GEWOLLT('der ganze Weg in die App: Seite ohne Seitenkopf, dazu der Satz auf der Bühne'),
   'src/features/muster/MusterView.tsx ×2': GEWOLLT('zeigt die Titelschrift'),
   'src/features/muster/MusterSchreibweise.tsx ×1': GEWOLLT('zeigt die Titelskala: Seite'),
-  'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx ×3': OFFEN(18, 'V-12: Kundenseite der Annahme; dazu seit V11 die große Bruttosumme im ersten Blatt'),
-  'src/features/maintenance/WartungenView.tsx ×1': OFFEN(18, 'V-12: Titel im Wartungsfenster'),
 };
 
 describe('Bausteine statt Handarbeit', () => {

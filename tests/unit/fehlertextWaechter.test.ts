@@ -17,20 +17,14 @@ import { readFileSync } from 'node:fs';
 import { abweichungen, quelldateien, type Bleibt } from './sichtbareTexte';
 
 const HEUTE: Record<string, number> = {
-  'src/features/angebotAnnahme/AngebotAnnahmeSeite.tsx': 3,
   'src/features/assignments/AssignmentsView.tsx': 2,
   'src/features/assignments/useWochenDaten.ts': 1,
-  'src/features/customers/KundenImport.tsx': 2,
-  'src/features/maintenance/WartungenView.tsx': 6,
   'src/features/materials/KatalogImport.tsx': 6,
   'src/features/materials/Lieferantenvergleich.tsx': 1,
   'src/features/materials/OffeneLieferantenartikel.tsx': 1,
   'src/features/orders/AdminOrdersView.tsx': 3,
   'src/features/orders/MaterialCatalog.tsx': 1,
   'src/features/orders/StockView.tsx': 1,
-  'src/features/projects/AdminProjectsView.tsx': 1,
-  'src/features/quotes/QuotesView.tsx': 1,
-  'src/features/worksheets/WorkSheetsListView.tsx': 3,
 };
 
 const BLEIBT: Bleibt = {

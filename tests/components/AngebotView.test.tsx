@@ -72,8 +72,11 @@ const LEER = {
   dokumente: 0, termine: 0, nachrichten: 0, angebote: [] as { id: string; nummer: string; status: string }[],
 };
 let verwendung = LEER;
+/** Der Stand der Baustelle an einem angenommenen Angebot (A-12). */
+const baustelleLaden = vi.fn<(c: string, ids: string[]) => Promise<{ status: string }[]>>(async () => [{ status: 'Aktiv' }]);
 vi.mock('@/lib/db/projects', () => ({
   baustelleVerwendung: vi.fn(async () => verwendung),
+  listProjectsByIds: (c: string, ids: string[]) => baustelleLaden(c, ids),
 }));
 vi.mock('@/lib/db/customers', () => ({
   listCustomersByIds: vi.fn(async () => {
@@ -139,7 +142,7 @@ const authWert = {
     companyId: 'perl',
     docId: 'chef',
   },
-  company: { id: 'perl', name: 'Perl Installationen' } as { id: string; name: string; modules?: Record<string, boolean>; belegMailAntwort?: string },
+  company: { id: 'perl', name: 'Perl Installationen' } as { id: string; name: string; modules?: Record<string, boolean>; belegMailAntwort?: string; rechnungsarten?: boolean },
   loading: false,
   error: null,
   signIn: vi.fn(),
@@ -396,8 +399,8 @@ describe('Ein Angebot ansehen', () => {
   it('warnt, wenn die Bindefrist eines offenen Angebots abgelaufen ist', async () => {
     angebot = { ...ANGEBOT, validUntil: '2020-01-01' };
     zeige();
-    // E72: im Seitenkopf kurz „abgelaufen“ wie in der Liste; der Verlauf sagt es ausführlich.
-    expect(await screen.findByText('abgelaufen')).toBeInTheDocument();
+    // E72: im Seitenkopf kurz „Abgelaufen“; der Verlauf sagt es ausführlich.
+    expect(await screen.findByText('Abgelaufen')).toBeInTheDocument();
     expect(screen.getByText(/Die Bindefrist ist abgelaufen/)).toBeInTheDocument();
   });
 });
@@ -407,7 +410,7 @@ describe('Das PDF', () => {
     const nutzer = userEvent.setup();
     zeige();
     await screen.findByRole('heading', { name: /Positionen \(2\)/ });
-    await nutzer.click(screen.getByRole('button', { name: /PDF herunterladen/ }));
+    await nutzer.click(screen.getByRole('button', { name: /PDF laden/ }));
     expect(pdf).toHaveBeenCalledTimes(1);
     const o = pdf.mock.calls[0][0] as { quote: Quote; kunde: Customer };
     expect(o.quote.quoteNumber).toBe('AN-2026-0007');
@@ -419,7 +422,7 @@ describe('Das PDF', () => {
     const nutzer = userEvent.setup();
     zeige();
     await screen.findByRole('heading', { name: /Positionen \(2\)/ });
-    await nutzer.click(screen.getByRole('button', { name: /PDF herunterladen/ }));
+    await nutzer.click(screen.getByRole('button', { name: /PDF laden/ }));
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
     expect((pdf.mock.calls[0][0] as { company: { bankName?: string } }).company.bankName).toBe('Alte Bank');
   });
@@ -428,7 +431,7 @@ describe('Das PDF', () => {
     kundeScheitert = true;
     zeige();
     expect(await screen.findByText(/Anschrift des Kunden/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /PDF herunterladen/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /PDF laden/ })).toBeDisabled();
   });
 });
 
@@ -529,7 +532,7 @@ describe('Weiter mit dem Angebot', () => {
     zeige();
     expect(await screen.findByText(/verworfen von Paul Projektleiter am 02\.11\.2026/)).toBeInTheDocument();
     expect(screen.getAllByText('Im Papierkorb').length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /PDF herunterladen/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /PDF laden/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Weitere Aktionen/ })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Bearbeiten' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Annehmen|versendet/ })).toBeNull();
@@ -575,7 +578,7 @@ describe('Weiter mit dem Angebot', () => {
     await screen.findByRole('heading', { name: /Positionen \(/ });
     expect(screen.queryByRole('button', { name: /Annehmen/ })).toBeNull();
     // Ansehen und PDF bleiben.
-    expect(screen.getByRole('button', { name: /PDF herunterladen/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /PDF laden/ })).toBeEnabled();
   });
 
   it('lässt die Buchhaltung ansehen, aber nichts ändern', async () => {
@@ -585,7 +588,7 @@ describe('Weiter mit dem Angebot', () => {
     expect(screen.queryByRole('button', { name: /Annehmen/ })).toBeNull();
     // Auch das „⋯“ mit Ablehnen, Kopieren und Löschen gibt es für sie nicht.
     expect(screen.queryByRole('button', { name: /^Weitere Aktionen/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /PDF herunterladen/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /PDF laden/ })).toBeEnabled();
   });
 });
 
@@ -660,7 +663,7 @@ describe('Die Akte auf der Linie „Lot“', () => {
     zeige();
     const lot = await screen.findByRole('list', { name: 'Verlauf des Angebots' });
     expect(within(lot).getByText('Angenommen')).toBeInTheDocument();
-    expect(within(lot).getByText('Baustelle B-2026-0007')).toBeInTheDocument();
+    expect(within(lot).getByText('B-2026-0007').parentElement).toHaveTextContent('Baustelle B-2026-0007');
     expect(lot.querySelector('[aria-current]')).toBeNull();
     expect(within(lot).queryByRole('button')).toBeNull();
   });
@@ -898,7 +901,9 @@ describe('Angaben vor Ort (A8)', () => {
   it('zeigt Ansprechpartner, Dringlichkeit und Wunschtermin — ohne sie keine leeren Zeilen', async () => {
     angebot = { ...ANGEBOT, ansprechpartnerName: 'Frau Huber', ansprechpartnerTelefon: '0664 555', dringlichkeit: 'notfall', wunschtermin: '2026-11-20' };
     const r = zeige();
-    expect(await screen.findByText('Frau Huber · 0664 555')).toBeInTheDocument();
+    // D2-P6: der Name, und die Nummer zum Anrufen.
+    expect((await screen.findByText('Ansprechpartner vor Ort')).nextElementSibling).toHaveTextContent('Frau Huber · 0664 555');
+    expect(screen.getByRole('link', { name: /0664 555/ })).toHaveAttribute('href', expect.stringMatching(/^tel:.*664555$/));
     expect(screen.getByText('Notfall')).toBeInTheDocument();
     expect(screen.getByText('20.11.2026')).toBeInTheDocument();
     r.unmount();
@@ -974,7 +979,7 @@ describe('Mit „Angebote schreiben“ (A-13)', () => {
     expect(await screen.findByRole('button', { name: 'Per Mail senden' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Neue Fassung' })).toBeInTheDocument();
     expect(alles()).not.toMatch(/Annehmen|Annahme-Link/);
-    expect([...document.querySelectorAll('.daumen .bg-brand, .seitenkopf-aktion .bg-brand')].map((x) => x.textContent)).toEqual(['PDF herunterladen']);
+    expect([...document.querySelectorAll('.daumen .bg-brand, .seitenkopf-aktion .bg-brand')].map((x) => x.textContent)).toEqual(['PDF laden']);
   });
 
   it('versendet mit offenem Link: sein Stand steht da, zurückziehen und „Zurück in den Entwurf“ nicht', async () => {
@@ -1025,14 +1030,14 @@ describe('Hauptaktion nach dem Stand', () => {
     ['Frist vorbei', { status: 'Versendet', validUntil: '2020-01-01' }, 'Neue Fassung'],
     ['abgelehnt', { status: 'Abgelehnt' }, 'Neue Fassung'],
     ['angenommen', { status: 'Angenommen', projectId: 'p1', projectNumber: 'B-2026-0007' }, 'Baustelle öffnen'],
-    ['ersetzt', { status: 'Ersetzt' }, 'PDF herunterladen'],
+    ['ersetzt', { status: 'Ersetzt' }, 'PDF laden'],
   ];
   it.each(faelle)('%s', async (_wort, teil, erwartet) => {
     angebot = { ...ANGEBOT, ...teil };
     zeige();
     await waitFor(() => expect(gefuellt()).toEqual([erwartet]));
     // Das PDF bleibt in jedem Stand einen Klick entfernt, und kein Schritt steht zweimal da.
-    const pdfKnopf = screen.getByRole('button', { name: 'PDF herunterladen' });
+    const pdfKnopf = screen.getByRole('button', { name: 'PDF laden' });
     await waitFor(() => expect(pdfKnopf).toBeEnabled());
     expect(screen.getAllByText(erwartet, { selector: 'a, button, button *' })).toHaveLength(1);
   });
@@ -1042,7 +1047,7 @@ describe('Hauptaktion nach dem Stand', () => {
     angebot = { ...ANGEBOT };
     zeige();
     await screen.findByText('Ort der Leistung');
-    expect(gefuellt()).toEqual(['PDF herunterladen']);
+    expect(gefuellt()).toEqual(['PDF laden']);
     rolle.wert = 'Geschäftsführung';
   });
 
@@ -1050,7 +1055,7 @@ describe('Hauptaktion nach dem Stand', () => {
     angebot = { ...ANGEBOT };
     zeige();
     await waitFor(() => expect(gefuellt()).toEqual(['Annehmen → Baustelle']));
-    expect(screen.queryByRole('button', { name: 'PDF herunterladen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'PDF laden' })).toBeNull();
     pdf.mockClear();
     const nutzer = userEvent.setup();
     await nutzer.click(await screen.findByRole('button', { name: /^Weitere Aktionen für Angebot AN-2026-0007/ }));
@@ -1068,5 +1073,80 @@ describe('Hauptaktion nach dem Stand', () => {
     angebot = { ...ANGEBOT };
     zeige();
     expect((await screen.findByText('Kalk. Stunden')).nextElementSibling).toHaveTextContent('16 h');
+  });
+});
+
+/* NACH „ANGENOMMEN“ GEHT ES WEITER (A-12): Einsatz planen, Anzahlung stellen. */
+describe('Schritte an der angenommenen Akte (A-12)', () => {
+  const ANGENOMMEN = { ...ANGEBOT, status: 'Angenommen' as const, projectId: 'p1', projectNumber: 'B-2026-0001', angenommenAm: Date.parse('2026-10-20T08:00:00Z') };
+  const punkt = async () => within(await screen.findByRole('list', { name: 'Verlauf des Angebots' })).getByText('Angenommen').closest('li')!;
+  beforeEach(() => { angebot = ANGENOMMEN; baustelleLaden.mockReset().mockResolvedValue([{ status: 'Aktiv' }]); });
+
+  it('Einsatz planen mit dieser Baustelle, Anzahlung im Formular der Rechnung', async () => {
+    authWert.company = { id: 'perl', name: 'Perl Installationen', rechnungsarten: true };
+    zeige();
+    const p = within(await punkt());
+    expect(await p.findByRole('link', { name: 'Einsatz planen' })).toHaveAttribute('href', '/assignments/tag');
+    expect(p.getByRole('link', { name: 'Anzahlung stellen' })).toHaveAttribute('href', '/invoices?neu=B-2026-0001&art=anzahlung');
+    // Bleibt gleich: „Baustelle öffnen“ ist die eine gefüllte Hauptaktion.
+    expect(screen.getByRole('link', { name: 'Baustelle öffnen' })).toHaveClass('bg-brand');
+    expect(screen.getByRole('link', { name: 'Baustelle öffnen' })).toHaveAttribute('href', '/admin-projects/p1');
+    expect(baustelleLaden).toHaveBeenCalledWith('perl', ['p1']);
+  });
+
+  it('ohne Rechnungsarten keine Anzahlung, ohne Einsatzplanung kein „Einsatz planen“', async () => {
+    zeige();
+    expect(await within(await punkt()).findByRole('link', { name: 'Einsatz planen' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Anzahlung stellen' })).toBeNull();
+    document.body.innerHTML = '';
+    authWert.company = { id: 'perl', name: 'Perl Installationen', rechnungsarten: true, modules: { einsatzplanung: false } };
+    zeige();
+    expect(await within(await punkt()).findByRole('link', { name: 'Anzahlung stellen' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Einsatz planen' })).toBeNull();
+  });
+
+  it('eine abgeschlossene Baustelle wird nicht mehr geplant; lädt ihr Stand nicht, bleiben die Schritte', async () => {
+    baustelleLaden.mockResolvedValue([{ status: 'Abgeschlossen' }]);
+    zeige();
+    expect(await screen.findByText('Die Baustelle ist abgeschlossen.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Einsatz planen' })).toBeNull();
+    document.body.innerHTML = '';
+    baustelleLaden.mockRejectedValue(new Error('kein Netz'));
+    zeige();
+    expect(await within(await punkt()).findByRole('link', { name: 'Einsatz planen' })).toBeInTheDocument();
+  });
+
+  it('bleibt gleich: ein versendetes Angebot fragt keine Baustelle ab und zeigt diese Schritte nicht', async () => {
+    angebot = { ...ANGEBOT };
+    zeige();
+    await screen.findByRole('list', { name: 'Verlauf des Angebots' });
+    expect(baustelleLaden).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: 'Einsatz planen' })).toBeNull();
+  });
+});
+
+describe('Bedingungen und Angaben (A-8, D2-T10)', () => {
+  it('die Bedingungen des Angebots stehen in einer eigenen Karte — ohne sie keine', async () => {
+    angebot = { ...ANGEBOT, bedingungen: '30 % Anzahlung bei Auftrag.\nEs gelten unsere AGB.' };
+    const r = zeige();
+    const karte = (await screen.findByRole('heading', { name: 'Bedingungen' })).closest('section')!;
+    expect(karte).toHaveTextContent('30 % Anzahlung bei Auftrag. Es gelten unsere AGB.');
+    expect(screen.getByRole('link', { name: 'Bedingungen' })).toHaveAttribute('href', '#angebot-bedingungen');
+    r.unmount();
+    angebot = { ...ANGEBOT };
+    zeige();
+    await screen.findByRole('heading', { name: 'Anmerkungen' });
+    expect(screen.queryByRole('heading', { name: 'Bedingungen' })).toBeNull();
+  });
+
+  it('ohne Baustelle keine Zeile „nicht hinterlegt“; mit Nachtrag steht sie da', async () => {
+    const r = zeige();
+    await screen.findByText('Ort der Leistung');
+    expect(screen.queryByText('Baustelle')).toBeNull();
+    expect(screen.queryByText('nicht hinterlegt')).toBeNull();
+    r.unmount();
+    angebot = { ...ANGEBOT, projectId: 'p1', projectNumber: 'B-2026-0001' };
+    zeige();
+    expect((await screen.findByText('Nachtrag zu Baustelle')).nextElementSibling).toHaveTextContent('B-2026-0001');
   });
 });

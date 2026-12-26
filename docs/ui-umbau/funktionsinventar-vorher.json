@@ -2680,7 +2680,7 @@
   "ziel": "BottomSheet"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Ansprechpartner",
   "ziel": "InputField"
@@ -2692,19 +2692,19 @@
   "ziel": "BottomSheet"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "E-Mail",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Kundennummer (freiwillig)",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Name oder Firma",
   "ziel": "InputField"
@@ -2716,13 +2716,13 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Telefon",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "beschriftung",
   "text": "Unsere Lieferantennummer bei diesem Kunden (freiwillig)",
   "ziel": "InputField"
@@ -2759,7 +2759,7 @@
   "text": "Vorlage für den Import herunterladen"
  },
  {
-  "datei": "src/features/customers/CustomersView.tsx",
+  "datei": "src/features/customers/KundeFormular.tsx",
   "art": "hinweis",
   "text": "Angaben prüfen — trotzdem speichern?",
   "ziel": "ConfirmDialog"
@@ -4355,7 +4355,7 @@
   "text": "Wartungen"
  },
  {
-  "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+  "datei": "src/features/liegenschaften/BeteiligterFormular.tsx",
   "art": "eintrag",
   "text": "Entfernen …"
  },
@@ -4365,7 +4365,7 @@
   "text": "Liegenschaft löschen"
  },
  {
-  "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+  "datei": "src/features/liegenschaften/TopFormular.tsx",
   "art": "eintrag",
   "text": "Top löschen …"
  },
@@ -4404,12 +4404,12 @@
   "text": "Bearbeiten"
  },
  {
-  "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+  "datei": "src/features/liegenschaften/TopFormular.tsx",
   "art": "knopf",
   "text": "Beteiligten an diesem Top eintragen"
  },
  {
-  "datei": "src/features/liegenschaften/LiegenschaftView.tsx",
+  "datei": "src/features/liegenschaften/BeteiligterFormular.tsx",
   "art": "knopf",
   "text": "Zum Kunden machen"
  },
@@ -4508,13 +4508,13 @@
   "ziel": "form"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Anlage",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Baujahr",
   "ziel": "ZahlWertFeld"
@@ -4526,7 +4526,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Der {…} war falsch — berichtigen",
   "ziel": "Schalter"
@@ -4538,13 +4538,13 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Hersteller",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Hinweis",
   "ziel": "InputField"
@@ -4556,13 +4556,13 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Intervall",
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Nächster Termin",
   "ziel": "InputField"
@@ -4580,7 +4580,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Seriennummer",
   "ziel": "InputField"
@@ -4592,13 +4592,13 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Typ",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Vereinbarung läuft",
   "ziel": "Schalter"
@@ -4622,7 +4622,7 @@
   "ziel": "BottomSheet"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "beschriftung",
   "text": "Zuletzt gewartet",
   "ziel": "InputField"
@@ -4633,7 +4633,7 @@
   "text": "Baustelle anlegen"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "eintrag",
   "text": "Löschen …"
  },
@@ -4656,7 +4656,7 @@
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/maintenance/WartungenView.tsx",
+  "datei": "src/features/maintenance/WartungFormular.tsx",
   "art": "knopf",
   "text": "Abbrechen"
  },
@@ -8039,7 +8039,7 @@
   "ziel": "Metric"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Abrechnung",
   "ziel": "SelectField"
@@ -8051,37 +8051,37 @@
   "ziel": "Metric"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Ansprechpartner vor Ort",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Baustellenadresse",
   "ziel": "AdresseFeld"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Beginn",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Beschreibung / Auftragsumfang",
   "ziel": "TextareaField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Bezeichnung (freiwillig)",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Ende (geplant)",
   "ziel": "InputField"
@@ -8105,7 +8105,7 @@
   "ziel": "Schalter"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Projektnummer",
   "ziel": "InputField"
@@ -8117,19 +8117,19 @@
   "ziel": "MetricRow"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Status",
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Stundenbudget (kalkuliert)",
   "ziel": "ZahlFeld"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "beschriftung",
   "text": "Telefon vor Ort",
   "ziel": "InputField"
@@ -8156,13 +8156,13 @@
   "text": "Schein nachtragen"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleLoeschen.tsx",
   "art": "hinweis",
   "text": "Baustelle löschen?",
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "knopf",
   "text": "Abbrechen"
  },
@@ -8192,7 +8192,7 @@
   "text": "Baustellen"
  },
  {
-  "datei": "src/features/projects/AdminProjectsView.tsx",
+  "datei": "src/features/projects/BaustelleNeu.tsx",
   "art": "verweis",
   "text": "Kundenverwaltung",
   "ziel": "/customers"
@@ -8875,7 +8875,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Bezeichnung",
   "ziel": "InputField"
@@ -8887,13 +8887,13 @@
   "ziel": "SelectField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Einheit",
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Einzelpreis netto",
   "ziel": "ZahlFeld"
@@ -8911,7 +8911,7 @@
   "ziel": "BottomSheet"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Menge",
   "ziel": "ZahlFeld"
@@ -8929,7 +8929,7 @@
   "ziel": "AdresseFeld"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Rabatt %",
   "ziel": "ZahlFeld"
@@ -8941,13 +8941,13 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Text",
   "ziel": "TextareaField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Titel",
   "ziel": "InputField"
@@ -8959,7 +8959,7 @@
   "ziel": "InputField"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "beschriftung",
   "text": "Zählt als Arbeitszeit ins Stundenbudget",
   "ziel": "Schalter"
@@ -9007,12 +9007,12 @@
   "ziel": "ConfirmDialog"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "↑"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "↓"
  },
@@ -9032,7 +9032,7 @@
   "text": "Annehmen → Baustelle"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "Aus dem Katalog …"
  },
@@ -9057,7 +9057,7 @@
   "text": "Neues Angebot"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "Position hinzufügen"
  },
@@ -9067,12 +9067,12 @@
   "text": "Suche zurücksetzen"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "Text hinzufügen"
  },
  {
-  "datei": "src/features/quotes/QuotesView.tsx",
+  "datei": "src/features/quotes/PositionenEingabe.tsx",
   "art": "knopf",
   "text": "Titel hinzufügen"
  },
@@ -12663,7 +12663,7 @@
   "text": "Abbrechen"
  },
  {
-  "datei": "src/features/worksheets/WorkSheetsListView.tsx",
+  "datei": "src/features/worksheets/ScheinEinzelheiten.tsx",
   "art": "knopf",
   "text": "Neu laden"
  },

@@ -43,9 +43,14 @@ export default function BaustelleNachrichten({ projektId }: { projektId: string 
   }
 
   return (
-    <Card title="Nachrichten" id="b-nachrichten">
-      {fehler ? <TeilFehler was="die Nachrichten" /> : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <Card title="Nachrichten" id="b-nachrichten"
+      // Der Schritt im Kopf wie „Nachtrag anlegen“ und „Schein schreiben“ (D2-A19) — gleich groß, gleich gelegen.
+      action={fehler ? undefined : (
+        <Button variant="secondary" groesse="klein" loading={oeffnet} onClick={() => void oeffnen()}>
+          {stand?.anzahl ? 'Thread öffnen' : 'Nachricht schreiben'}
+        </Button>
+      )}>
+      {fehler ? <TeilFehler was="die Nachrichten" mehrzahl /> : (
           <p className="text-fliess text-ink-muted">
             {stand === null ? 'Wird geladen …'
               : stand.anzahl === 0 ? 'Noch keine Nachricht zu dieser Baustelle.'
@@ -55,10 +60,6 @@ export default function BaustelleNachrichten({ projektId }: { projektId: string 
                   {stand.ungelesen > 0 && <> · <span className="text-ink">{stand.ungelesen} neu</span></>}
                 </>}
           </p>
-          <Button variant="secondary" loading={oeffnet} onClick={() => void oeffnen()}>
-            {stand?.anzahl ? 'Thread öffnen' : 'Nachricht schreiben'}
-          </Button>
-        </div>
       )}
     </Card>
   );

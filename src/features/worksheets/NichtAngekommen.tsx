@@ -18,6 +18,7 @@ import {
 } from '@/lib/scheinSicherung';
 import { klaerfallErledigen, offeneKlaerfaelle, type Klaerfall } from '@/lib/db/pg/scheinKlaerfach';
 import { unveraendertErneutSenden } from '@/lib/db/pg/scheinErneut';
+import { menge } from '@/lib/menge';
 import { grundAus } from '@/lib/fehlerGrund';
 import { datumAT } from '@/lib/datum';
 import { fmtDauer, localDateStr } from '@/lib/time';
@@ -332,7 +333,7 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
                 <h3 className="section-label">Material</h3>
                 <ul className="mt-1 space-y-1">
                   {offenInhalt.material.map((m, i) => (
-                    <li key={i} className="text-fliess text-ink">{m.menge}× {m.name}{m.einheit ? ` ${m.einheit}` : ''}</li>
+                    <li key={i} className="text-fliess text-ink">{m.name}, {menge(m.menge, m.einheit)}</li>
                   ))}
                 </ul>
               </div>
@@ -369,7 +370,7 @@ export default function NichtAngekommen({ uid, darfSchreiben, company }: {
               haupt={darfSchreiben && offenEigen && (offenSendbar
                 ? <Button loading={laeuft} onClick={() => void erneutSenden(offen)}>Unverändert erneut senden</Button>
                 : <Button loading={laeuft} onClick={() => void wiederAufnehmen(offen)}>Entwurf wieder aufnehmen</Button>)}
-              zweit={<Button variant="secondary" loading={laeuft} onClick={() => void pdf(offen)}>PDF</Button>}
+              zweit={<Button variant="secondary" loading={laeuft} onClick={() => void pdf(offen)}>PDF laden</Button>}
               weitere={[
                 ...(offenSendbar ? [{ label: 'Entwurf wieder aufnehmen', onSelect: () => void wiederAufnehmen(offen) }] : []),
                 offen.klaerfallId

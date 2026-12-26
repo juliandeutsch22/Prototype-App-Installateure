@@ -69,8 +69,6 @@ const ZAHL_HEUTE: Record<string, number> = {
   'src/features/orders/MaterialCatalog.tsx': 3,
   'src/features/orders/lagerartikel.ts': 1,
   'src/features/plattform/BasiszinsZentral.tsx': 1,
-  'src/features/quotes/AngebotView.tsx': 1,
-  'src/features/quotes/PositionenTabelle.tsx': 1,
   'src/features/settings/AnnahmeRechtstexte.tsx': 3,
   'src/features/settings/BasiszinsVerlauf.tsx': 1,
   'src/features/settings/KatalogEinstellungenKarte.tsx': 2,
@@ -108,9 +106,6 @@ const TAG_HEUTE: Record<string, number> = {
   'src/features/assignments/planungKopf.ts': 2,
   'src/features/assignments/wochenTermine.ts': 2,
   'src/features/plattform/PlattformView.tsx': 1,
-  'src/features/projects/AkteUeberblick.tsx': 1,
-  'src/features/projects/BaustellenakteView.tsx': 1,
-  'src/features/projects/BetriebsurlaubHinweis.tsx': 1,
   'src/features/settings/FirmendatenView.tsx': 1,
   'src/features/settings/ZweiFaktorKarte.tsx': 1,
   'src/features/termine/terminText.ts': 2,
@@ -127,8 +122,6 @@ const TAG_BLEIBT: Bleibt = {
   'src/features/quotes/angebotPdf.ts': [1, BELEG],
 };
 const DAUER_HEUTE: Record<string, number> = {
-  'src/features/projects/BaustellenUebersicht.tsx': 16,
-  'src/features/projects/abschlussPunkte.ts': 2,
 };
 const DAUER_BLEIBT: Bleibt = {
   'src/features/costing/NachkalkulationDetail.tsx': [3, 'Nachkalkulation: Stunden mal Satz, in Dezimalstunden wie die Kalkulation (E-F3)'],
@@ -137,7 +130,6 @@ const DAUER_BLEIBT: Bleibt = {
 };
 const EURO_HEUTE: Record<string, number> = {
   'src/features/materials/datanorm.ts': 1,
-  'src/features/projects/BaustellenakteView.tsx': 1,
   'src/features/settings/KontenrahmenView.tsx': 1,
   'src/features/settings/SettingsView.tsx': 5,
 };
@@ -151,8 +143,6 @@ const EURO_BLEIBT: Bleibt = {
 const MENGE_HEUTE: Record<string, number> = {
   'src/features/orders/AdminOrdersView.tsx': 6,
   'src/features/orders/abschlussText.ts': 1,
-  'src/features/worksheets/NichtAngekommen.tsx': 1,
-  'src/features/worksheets/WorkSheetsListView.tsx': 1,
 };
 const MENGE_BLEIBT: Bleibt = {
   'src/components/PersonPicker.tsx': [1, 'das Zeichen am Knopf „entfernen“, keine Menge'],
@@ -173,7 +163,10 @@ const MENGE_BLEIBT: Bleibt = {
 /** Das Zeichen hinter der Zahl: „32,00 €“, `{betrag} €`. „78,00 €/h“ bleibt — dort ist es Teil der Einheit. */
 const EURO_DAHINTER = /[\d…]\)? €(?!\/)|^€(?!\s*[\d…−/-])/;
 /** Die Einheit im Eingabefeld (`einheit="€"`, D3-C12) beschriftet das Feld wie vorher „Stufe 1 (€)“ — sie ist kein Betrag im Text. */
-const istEinheit = (n: ts.Node): boolean => ts.isJsxAttribute(n) ? n.name.getText() === 'einheit' : ts.isStringLiteral(n) && !!n.parent && istEinheit(n.parent);
+const istEinheit = (n: ts.Node): boolean => ts.isJsxAttribute(n)
+  ? n.name.getText() === 'einheit'
+  // Auch die gewählte Einheit: `einheit={prozent ? '%' : '€'}`.
+  : (ts.isStringLiteral(n) || ts.isConditionalExpression(n) || ts.isJsxExpression(n)) && !!n.parent && istEinheit(n.parent);
 /** Eine Menge mit Malzeichen statt Einheit: „×12“, „40 × Rohr“, „2× Dichtung“. */
 const MAL = /×/;
 
@@ -234,6 +227,8 @@ describe('Betrag und Menge im Text', () => {
     for (const t of ['€ 32,00', '… €/h', 'Betrag (€)', '78,00 €/h']) expect(EURO_DAHINTER.test(t), t).toBe(false);
     const einheiten = (q: string) => texte('neu.tsx', q).filter((t) => t.text.trim() === '€').map((t) => istEinheit(t.knoten));
     expect(einheiten('export const X = () => <Feld label="Betrag" einheit="€" />;')).toEqual([true]);
+    expect(einheiten("export const X = () => <Feld label='Nachlass' einheit={p ? '%' : '€'} />;")).toEqual([true]);
+    expect(einheiten("export const X = () => <p>{p ? '%' : '€'}</p>;")).toEqual([false]);
     expect(einheiten('export const X = () => <p>{b}€</p>;')).toEqual([false]);
   });
 });

@@ -36,7 +36,7 @@ async function messen(page: Page) {
 */
 const SEITEN = [
   { name: 'Musterseite', pfad: '%2F_muster', bereit: /Ende seit 79 Tagen überschritten/ },
-  { name: 'Baustellenakte', pfad: '%2Fadmin-projects%2Fp1', bereit: /h gebucht von 240 h Budget/ },
+  { name: 'Baustellenakte', pfad: '%2Fadmin-projects%2Fp1', bereit: /Std gebucht von 240 h Budget/ },
 ];
 
 for (const seite of SEITEN) for (const breite of [390, 834, 1440]) {

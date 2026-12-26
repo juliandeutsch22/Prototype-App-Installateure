@@ -599,7 +599,7 @@ function vomEinsteigErreichbar(id: string, meta?: SchnittMeta): boolean {
   return erreichbar.has(id);
 }
 
-const KLEINTEILE = /\/src\/(components\/(Abschnitt|Card|Fensteraktionen|IconButton|InfoHint|KnopfLink|ListRow|StatusBadge|Symbolknoepfe|Wert)\.tsx|features\/nachrichten\/fotoUebergabe\.ts|features\/vacations\/abwesenheitText\.ts|lib\/(betrag|csvZelle|papierkorb|db\/pg\/suche)\.ts)$/;
+const KLEINTEILE = /\/src\/(components\/(Abschnitt|Card|Fensteraktionen|IconButton|InfoHint|KnopfLink|ListRow|StatusBadge|Symbolknoepfe|Wert)\.tsx|features\/nachrichten\/fotoUebergabe\.ts|features\/vacations\/abwesenheitText\.ts|features\/worksheets\/scheinStand\.ts|lib\/(betrag|csvZelle|papierkorb|db\/pg\/suche)\.ts)$/;
 
 /** Zeitkonto, Urlaubsanspruch, Wegzeit und Dienstverhältnisse: dieselben sechs Ansichten brauchen sie. */
 const ZEITREGELN = /\/src\/lib\/(dienstAm|standardZeitfelder|urlaubsregeln|wegzeit|db\/pg\/(urlaubsanspruch|zeitkonto))\.ts$/;
@@ -612,10 +612,12 @@ const GEMEINSAM_GEHOLT: [string, RegExp][] = [
   ['bearbeiten', /\/src\/(components\/(FormularFenster|StandRueckfrage)\.tsx|lib\/standabgleich\.ts)$/],
   // Nach dem Anlegen in die Akte, und „Neu“ aus der Adresse: dieselben Listen brauchen beides (Paket 22).
   ['anlegen', /\/src\/lib\/(akteVorbereiten|useNeuAusAdresse)\.ts$/],
+  // Die Art der Abrechnung und ihre Auswahl: Baustelle, Angebot, Eingang (Paket 18).
+  ['abrechnung', /\/(lib\/abrechnung\.ts|AbrechnungWahl\.tsx)$/],
   // Der vereinbarte Umfang: Akte, Meine Baustellen, Schein (Paket 22).
   ['vereinbart', /\/src\/features\/projects\/(VereinbarterUmfang\.tsx|leistungsumfang\.ts)$/],
-  // Verwerfen und die Frist im Papierkorb: Angebot, Angebotsliste, Papierkorb (Paket 22).
-  ['verwerfen', /\/src\/features\/(papierkorb\/papierkorbText|quotes\/verwerfen)\.ts$/],
+  // Verwerfen, die Frist im Papierkorb und die Texte des Angebots: Angebot, Angebotsliste, Papierkorb (Pakete 22 und 18).
+  ['verwerfen', /\/src\/features\/(papierkorb\/papierkorbText|quotes\/(verwerfen|angebotTexte))\.ts$/],
   // Impressum und Datenschutz: zwei Seiten aus denselben 1,4 KB, sie wechseln untereinander.
   ['recht', /\/src\/features\/recht\/(DatenschutzView|ImpressumView|RechtSeite)\.tsx$/],
   // Stufe im Einsatz und Arten der Planung: die eine liest nur die andere.
@@ -651,8 +653,10 @@ const GEMEINSAM_GEHOLT: [string, RegExp][] = [
  *     Änderung an den Daten der Rechnungen trifft die Bausteine der
  *     Rechnungen, nicht die App.
  *
- * Die Stile bleiben beim Einstieg (eine Datei, wie bisher); ihre Reihenfolge
- * ändert sich damit nicht.
+ * Die Stile der Hülle und der Bausteine bleiben beim Einstieg (eine Datei);
+ * ihre Reihenfolge ändert sich damit nicht. Was nur eine Ansicht braucht,
+ * bindet sie selbst ein (`src/styles/ansicht-*.css`, seit Paket 16) — es kommt
+ * mit ihr und zählt nicht zum ersten Bild.
  */
 export function bausteinSchnitt(id: string, meta?: SchnittMeta): string | undefined {
   if (/\.css($|\?)/.test(id)) return undefined;

@@ -62,7 +62,18 @@ test('im Blatt wischen scrollt das Blatt, nicht die Seite dahinter', async ({ pa
   // … und die Seite dahinter hat sich nicht bewegt.
   expect(await seite()).toBe(start);
 
-  for (let i = 0; i < 4; i++) await wisch(page, cdp, 195, 400, 400);
+  const oben = () => page.evaluate(() => document.querySelector('.fenster-inhalt')!.scrollTop);
+  for (let i = 0; i < 6 && (await oben()) > 0; i++) await wisch(page, cdp, 195, 400, 400);
+  expect(await oben()).toBe(0);
+  /*
+    AM OBEREN RAND WEITER GEZOGEN, UND ZWAR AN EINEM FELD: an freier Stelle
+    zöge dieselbe Bewegung das Blatt gewollt zu, und danach rollte zu Recht
+    die Seite. Eine feste Stelle am Schirm traf mal ein Feld, mal eine
+    Beschriftung — je nachdem, wie hoch das Formular gerade war.
+  */
+  const feld = (await blatt.getByRole('textbox').first().boundingBox())!;
+  for (let i = 0; i < 2; i++) await wisch(page, cdp, feld.x + feld.width / 2, feld.y + feld.height / 2, 400);
+  await expect(blatt).toBeVisible();
   expect(await seite()).toBe(start);
 
   // Geschlossen scrollt die Seite wieder wie gewohnt.

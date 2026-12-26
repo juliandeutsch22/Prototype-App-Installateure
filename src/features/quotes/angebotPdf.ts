@@ -1,3 +1,4 @@
+import type jsPDF from 'jspdf';
 import type { Company, Customer, Quote } from '@/types';
 import {
   belegFestlegen,
@@ -16,6 +17,7 @@ import {
   titel,
 } from '@/lib/belegLayout';
 import { summenZeilen } from '@/features/invoices/summenZeilen';
+import { angebotTexte } from './angebotTexte';
 
 /**
  * Das Angebot als Beleg — im selben Layout wie die Rechnung.
@@ -72,6 +74,26 @@ function empfaengerVon(q: Quote, kunde: AngebotPdfOptionen['kunde']) {
   return { name: q.customerName || kunde?.name, adresse: kunde?.address, uid: kunde?.vatId };
 }
 
+/** Zeile für Zeile, auf der nächsten Seite weiter, wo eine nicht reicht. Gibt die Stelle nach der letzten zurück. */
+function zeilenSetzen(doc: jsPDF, zeilen: string[], y: number): number {
+  for (const z of zeilen) {
+    y = platzFuer(doc, y, 2);
+    doc.text(z, RAND, y);
+    y += 5;
+  }
+  return y;
+}
+
+/** Ein Text mit Überschrift; zusammen auf einer Seite, solange er auf eine passt. */
+function abschnitt(doc: jsPDF, wort: string, text: string | undefined | null, y: number): number {
+  if (!text?.trim()) return y;
+  const zeilen = doc.splitTextToSize(text.trim(), RECHTS - RAND) as string[];
+  y = platzFuer(doc, y, Math.min(zeilen.length * 5 + 7, 200));
+  doc.setFont('helvetica', 'bold').text(wort, RAND, y);
+  doc.setFont('helvetica', 'normal');
+  return zeilenSetzen(doc, zeilen, y + 6) + 5;
+}
+
 export async function buildAngebotPdf(o: AngebotPdfOptionen) {
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
     import('jspdf'),
@@ -104,8 +126,10 @@ export async function buildAngebotPdf(o: AngebotPdfOptionen) {
     doc.text(`Ort der Leistung: ${q.address.trim()}`, RAND, y);
     y += 6;
   }
+  const texte = angebotTexte(company, q);
+  const breite = RECHTS - RAND;
   doc.setFontSize(10).setTextColor(...TINTE);
-  doc.text('Vielen Dank für Ihre Anfrage. Wir bieten Ihnen folgende Leistungen an:', RAND, y + 3);
+  y = zeilenSetzen(doc, doc.splitTextToSize(texte.einleitung, breite) as string[], y + 3) - 8;
 
   positionsTabelle(doc, autoTable, {
     positions: q.positions,
@@ -126,25 +150,16 @@ export async function buildAngebotPdf(o: AngebotPdfOptionen) {
     startY: y + 7,
   });
 
-  const breite = RECHTS - RAND;
   y = nachTabelle(doc);
   doc.setFontSize(9.5).setFont('helvetica', 'normal').setTextColor(...TINTE);
 
-  if (q.notes?.trim()) {
-    const zeilen = doc.splitTextToSize(q.notes.trim(), breite) as string[];
-    y = platzFuer(doc, y, zeilen.length * 5 + 7);
-    doc.setFont('helvetica', 'bold').text('Anmerkungen', RAND, y);
-    doc.setFont('helvetica', 'normal').text(zeilen, RAND, y + 6);
-    y += 6 + zeilen.length * 5 + 5;
-  }
+  y = abschnitt(doc, 'Anmerkungen', q.notes, y);
+  // A-8: was der Kunde mit annimmt — Zahlung, Ausführung, Verweis auf die AGB.
+  y = abschnitt(doc, 'Bedingungen', q.bedingungen, y);
 
-  const schluss = doc.splitTextToSize(
-    `Dieses Angebot ist gültig bis ${fmtDatum(q.validUntil)}. ` +
-      'Wir freuen uns auf Ihren Auftrag.',
-    breite,
-  ) as string[];
+  const schluss = doc.splitTextToSize(texte.schluss, breite) as string[];
   y = platzFuer(doc, y, schluss.length * 5);
-  doc.text(schluss, RAND, y);
+  zeilenSetzen(doc, schluss, y);
 
   fusszeilen(doc, company);
   return doc;

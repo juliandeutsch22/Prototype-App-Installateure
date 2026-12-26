@@ -3,6 +3,7 @@ import type { Project } from '@/types';
 import type { WithId } from '@/lib/db/core';
 import { listLaufendeDesKunden, listProjectsByIds, searchProjects } from '@/lib/db/projects';
 import { baustelleInAuswahl } from '@/lib/baustellenTitel';
+import Angaben from './Angaben';
 import { InputField } from './Field';
 import { List, ListRow } from './ListRow';
 import Button from './Button';
@@ -161,8 +162,8 @@ export default function BaustellenSuche({
                   <ListRow
                     key={p.id}
                     title={baustelleInAuswahl(p)}
-                    subtitle={[p.address, p.status === 'Abgeschlossen' ? hinweisAbgeschlossen : p.status === 'Pausiert' ? 'pausiert' : '']
-                      .filter(Boolean).join(' · ') || undefined}
+                    subtitle={p.address || p.status === 'Abgeschlossen' || p.status === 'Pausiert'
+                      ? <Angaben teile={[p.address, p.status === 'Abgeschlossen' ? hinweisAbgeschlossen : p.status === 'Pausiert' && 'pausiert']} /> : undefined}
                     onOeffnen={() => {
                       setGeladen(p);
                       setBegriff('');

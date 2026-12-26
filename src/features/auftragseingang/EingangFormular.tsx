@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { postenNeuLaden } from '@/app/offenePosten';
 import { eingangAendern, eingangAnlegen, type EingangEingabe } from '@/lib/db/auftragseingaenge';
 import { EINGANG_DRINGLICHKEITEN, EINGANG_QUELLEN, type Auftragseingang, type Customer, type Liegenschaft } from '@/types';
 import type { WithId } from '@/lib/db/core';
-import { listCustomersByIds } from '@/lib/db/customers';
 import KundenAuswahl from '@/components/KundenAuswahl';
 import Button from '@/components/Button';
-import { InputField, SelectField, TextareaField, FormGrid } from '@/components/Field';
+import Fensteraktionen from '@/components/Fensteraktionen';
+import { InputField, Pflichthinweis, SelectField, TextareaField, FormGrid } from '@/components/Field';
+import FormularFenster from '@/components/FormularFenster';
 import { Segmente, WeitereAngaben } from '@/components/LotBausteine';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { useKunde } from '@/features/customers/useKundenFuer';
 import { grundAus } from '@/lib/fehlerGrund';
+import { useFensterEntwurf, versuchFuer, type Versuch } from '@/lib/formularEntwurf';
 import { datumAT } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
 import LiegenschaftAuswahl from '@/features/liegenschaften/LiegenschaftAuswahl';
@@ -61,7 +64,16 @@ function neukundeAnschrift(f: EingangFormularStand): string {
 }
 
 /**
- * EINEN EINGANG ERFASSEN ODER ÄNDERN (M02b, A11).
+ * EINEN EINGANG ANLEGEN ODER ÄNDERN (M02b, A11) — das ganze Fenster.
+ *
+ * DIE FELDER IN DER REIHENFOLGE DES GESPRÄCHS (D2-C1): wer ruft an, worum
+ * geht es, wie eilig ist es. Vorher stand die Quelle vorn und das Anliegen an
+ * neunter Stelle. Die Quelle bleibt Pflicht ohne Vorgabe — eine Vorgabe machte
+ * aus jedem nicht umgestellten Mail-Eingang still „Telefon“ (E-F24).
+ *
+ * Schließen verliert nichts: beim Anlegen bleibt der Entwurf (je Herkunft
+ * einer), beim Ändern fragt das Fenster (D2-B3, E-F11). Der Baustein lebt je
+ * Öffnen (`key` beim Aufrufer) — „eingegangen jetzt“ meint das Öffnen.
  *
  * Pflicht: woher, für wen (ein vorhandener Kunde oder die Angaben zu einem
  * neuen) und worum es geht. Der Ort ist ohne Angabe die Anschrift des
@@ -75,14 +87,16 @@ function neukundeAnschrift(f: EingangFormularStand): string {
  * einen Anruf festhalten.
  */
 export default function EingangFormular({
+  offen = true,
   companyId,
   eingang,
   jetzt = Date.now(),
   mitLiegenschaft = false,
   vorbelegt,
   onGespeichert,
-  onAbbrechen,
+  onSchliessen,
 }: {
+  offen?: boolean;
   companyId: string;
   /** Zum Ändern; ohne ihn wird erfasst. */
   eingang?: Auftragseingang;
@@ -95,63 +109,45 @@ export default function EingangFormular({
    */
   vorbelegt?: { kunde: WithId<Customer> | null; liegenschaft?: Liegenschaft | null; topId?: string; ort: string };
   onGespeichert: (id: string) => void;
-  onAbbrechen: () => void;
+  /** Weggeklickt oder abgebrochen — nach dem Speichern kommt nur `onGespeichert`. */
+  onSchliessen: () => void;
 }) {
   const toast = useToast();
-  const [f, setF] = useState<EingangFormularStand>(() => {
+  const [start] = useState(() => {
     const a = anfang(eingang, jetzt);
-    return !eingang && vorbelegt ? { ...a, customerId: vorbelegt.kunde?.id ?? '', ort: vorbelegt.ort } : a;
+    return {
+      ...a,
+      ...(!eingang && vorbelegt ? { customerId: vorbelegt.kunde?.id ?? '', ort: vorbelegt.ort } : {}),
+      liegenschaftId: eingang?.liegenschaftId ?? vorbelegt?.liegenschaft?.id ?? '',
+      topId: eingang?.topId ?? (vorbelegt?.liegenschaft ? vorbelegt.topId ?? '' : ''),
+      /** Die gewählte Liegenschaft — für die Vorschläge (A-11). Beim Ändern erst, wenn sie neu gewählt wird. */
+      liegenschaft: ((!eingang && vorbelegt?.liegenschaft) || null) as Liegenschaft | null,
+      /** Ein zweiter Versuch nach verlorener Antwort trifft den Eingang des ersten — gehört zum Entwurf. */
+      versuch: undefined as Versuch | undefined,
+    };
   });
-  const [kunde, setKunde] = useState<WithId<Customer> | null>(() => (!eingang && vorbelegt?.kunde) || null);
-  const [ortWahl, setOrtWahl] = useState(() => (!eingang && vorbelegt?.liegenschaft
-    ? { liegenschaftId: vorbelegt.liegenschaft.id, topId: vorbelegt.topId ?? '' }
-    : { liegenschaftId: eingang?.liegenschaftId ?? '', topId: eingang?.topId ?? '' }));
-  /** Die gewählte Liegenschaft — für die Vorschläge (A-11). Beim Ändern erst, wenn sie neu gewählt wird. */
-  const [liegenschaft, setLiegenschaft] = useState<Liegenschaft | null>(() => (!eingang && vorbelegt?.liegenschaft) || null);
+  const { wert: f, setzen: setF, geaendert, verwerfen } = useFensterEntwurf(
+    `neuer-eingang|${vorbelegt?.kunde?.id ?? ''}|${start.liegenschaftId}|${start.topId}`, start, !eingang);
   const [fehler, setFehler] = useState<string | null>(null);
-  /** Die Kennung des neuen Eingangs: ein zweiter Versuch nach verlorener Antwort legt nichts Zweites an. */
-  const kennung = useRef(crypto.randomUUID());
   const [speichert, setSpeichert] = useState(false);
-  const setze = <K extends keyof EingangFormularStand>(k: K, w: EingangFormularStand[K]) => setF((alt) => ({ ...alt, [k]: w }));
+  const setze = <K extends keyof typeof f>(k: K, w: (typeof f)[K]) => setF((alt) => ({ ...alt, [k]: w }));
+  const [kunde, setKunde] = useKunde(companyId, f.customerId);
   /*
     DER ORT FOLGT DEM KUNDEN, SOLANGE NIEMAND IHN ANGEFASST HAT (Durchsicht
-    15.11.2026, A7). `vorschlag` ist die Anschrift, die zuletzt ein Kunde in
-    den Ort gelegt hat. Steht genau sie noch da, ersetzt der nächste Kunde
-    sie. Bisher blieb sie stehen, sobald der Ort nicht leer war: am Telefon
-    Kunde A gewählt, auf B korrigiert — und die Anschrift von A ging als
-    Adresse in Baustelle oder Angebot von B. Was von Hand oder aus der
-    Liegenschaft im Feld steht, ist kein Vorschlag eines Kunden und bleibt.
-    Dieselbe Regel wie im Angebot und in der Baustellenakte (G3, G5).
+    15.11.2026, A7). `vorschlag` ist die Anschrift des gewählten Kunden. Steht
+    genau sie im Ort, ersetzt der nächste Kunde sie. Bisher blieb sie stehen,
+    sobald der Ort nicht leer war: am Telefon Kunde A gewählt, auf B
+    korrigiert — und die Anschrift von A ging als Adresse in Baustelle oder
+    Angebot von B. Was von Hand oder aus der Liegenschaft im Feld steht, ist
+    kein Vorschlag eines Kunden und bleibt. Dieselbe Regel wie im Angebot und
+    in der Baustellenakte (G3, G5).
   */
-  // V3: der vorbelegte Ort ist der Vorschlag des Kunden, solange er dessen Anschrift ist.
-  const [vorschlag, setVorschlag] = useState(() => (!eingang && vorbelegt?.kunde?.address === vorbelegt?.ort ? vorbelegt?.ort ?? '' : ''));
-  /*
-    Beim Ändern steht der Vorschlag des gespeicherten Kunden schon im Ort,
-    aber die Auswahl meldet ihren Kunden erst beim Wechsel. Ohne seine
-    Anschrift hielte der Ort beim Korrigieren des Kunden wieder die alte.
-    `v || …`: hat jemand inzwischen schon gewechselt, gilt dessen Vorschlag.
-  */
-  const gespeicherterKunde = eingang?.customerId;
-  useEffect(() => {
-    if (!gespeicherterKunde) return;
-    let weg = false;
-    listCustomersByIds(companyId, [gespeicherterKunde])
-      .then((rows) => {
-        const anschrift = rows.find((k) => k.id === gespeicherterKunde)?.address ?? '';
-        if (!weg && anschrift) setVorschlag((v) => v || anschrift);
-      })
-      .catch(() => undefined);
-    return () => {
-      weg = true;
-    };
-  }, [companyId, gespeicherterKunde]);
+  const vorschlag = kunde?.address ?? '';
 
   function kundeWaehlen(id: string, k: WithId<Customer> | null) {
-    const anschrift = k?.address ?? '';
     setKunde(k);
     // Ein übernommener Vorschlag ist ein vorhandener Kunde, auch wenn gerade „Neuer Kunde“ offen war.
-    setF((alt) => ({ ...alt, kundeArt: 'vorhanden', customerId: id, ort: !alt.ort.trim() || alt.ort === vorschlag ? anschrift : alt.ort }));
-    setVorschlag(anschrift);
+    setF((alt) => ({ ...alt, kundeArt: 'vorhanden', customerId: id, ort: !alt.ort.trim() || alt.ort === vorschlag ? k?.address ?? '' : alt.ort }));
   }
 
   async function speichern(e: FormEvent) {
@@ -180,7 +176,7 @@ export default function EingangFormular({
       wunschtermin: f.wunschtermin || null,
       eingegangenAm: ausFeldzeit(f.eingegangenAm),
       // M02c: nur, was sich an Liegenschaft und Top geändert hat.
-      ...(mitLiegenschaft ? zuordnungAenderung(ortWahl, eingang) : {}),
+      ...(mitLiegenschaft ? zuordnungAenderung({ liegenschaftId: f.liegenschaftId, topId: f.topId }, eingang) : {}),
     };
     setSpeichert(true);
     try {
@@ -189,10 +185,12 @@ export default function EingangFormular({
         toast.success(`Eingang ${eingang.nummer} gespeichert`);
         onGespeichert(eingang.id);
       } else {
-        const id = await eingangAnlegen(companyId, daten, kennung.current);
-        kennung.current = crypto.randomUUID();
+        const versuch = versuchFuer(f.versuch, neu ? `neu|${f.neukundeName.trim()}` : f.customerId);
+        setze('versuch', versuch);
+        const id = await eingangAnlegen(companyId, daten, versuch.kennung);
+        verwerfen();
         void postenNeuLaden();
-        toast.success('Eingang erfasst');
+        toast.success('Eingang angelegt');
         onGespeichert(id);
       }
     } catch (err) {
@@ -203,28 +201,10 @@ export default function EingangFormular({
   }
 
   return (
-    <form onSubmit={(e) => void speichern(e)} className="formular flex flex-col gap-4" aria-label={eingang ? 'Eingang ändern' : 'Eingang erfassen'} noValidate>
-      <FormGrid>
-        <SelectField id="eingang-quelle" label="Quelle" pflicht value={f.quelle} onChange={(e) => setze('quelle', e.target.value as EingangFormularStand['quelle'])}>
-          <option value="">Bitte wählen</option>
-          {EINGANG_QUELLEN.map((q) => (
-            <option key={q} value={q}>{QUELLE_TEXT[q]}</option>
-          ))}
-        </SelectField>
-        <SelectField id="eingang-dringlichkeit" label="Dringlichkeit" value={f.dringlichkeit} onChange={(e) => setze('dringlichkeit', e.target.value as EingangFormularStand['dringlichkeit'])}>
-          {EINGANG_DRINGLICHKEITEN.map((d) => (
-            <option key={d} value={d}>{DRINGLICHKEIT_TEXT[d]}</option>
-          ))}
-        </SelectField>
-      </FormGrid>
-      <InputField
-        id="eingang-auftraggeber-nummer"
-        label="Auftrags- bzw. Schadensnummer des Auftraggebers"
-        value={f.auftraggeberNummer}
-        maxLength={80}
-        onChange={(e) => setze('auftraggeberNummer', e.target.value)}
-      />
-
+    <FormularFenster open={offen} titel={eingang ? 'Eingang bearbeiten' : 'Neuer Eingang'} stempel={eingang?.nummer} art={eingang ? 'bearbeiten' : 'neu'}
+      geaendert={geaendert} speichert={speichert} onSchliessen={onSchliessen} onVerwerfen={() => { verwerfen(); setFehler(null); }}>
+    {(abbrechen) => (
+    <form onSubmit={(e) => void speichern(e)} className="formular flex flex-col gap-4" aria-label={eingang ? 'Eingang ändern' : 'Eingang anlegen'} noValidate>
       <fieldset className="flex flex-col gap-3">
         <legend className="feld-legende mb-2">Für wen</legend>
         <Segmente
@@ -248,15 +228,16 @@ export default function EingangFormular({
             label="Kunde"
             pflicht
             value={f.customerId}
+            kunde={kunde}
             nurAktive
             onChange={kundeWaehlen}
           />
         ) : (
           <>
-            <InputField id="eingang-neukunde-name" label="Name" pflicht value={f.neukundeName} maxLength={200} onChange={(e) => setze('neukundeName', e.target.value)} />
+            <InputField id="eingang-neukunde-name" label="Name" pflicht tastatur="person" value={f.neukundeName} maxLength={200} onChange={(e) => setze('neukundeName', e.target.value)} />
             <InputField id="eingang-neukunde-strasse" label="Straße" autoComplete="off" value={f.neukundeStrasse} onChange={(e) => setze('neukundeStrasse', e.target.value)} />
             <FormGrid>
-              <InputField id="eingang-neukunde-plz" label="PLZ" inputMode="numeric" value={f.neukundePlz} onChange={(e) => setze('neukundePlz', e.target.value)} />
+              <InputField id="eingang-neukunde-plz" label="PLZ" tastatur="ganz" value={f.neukundePlz} onChange={(e) => setze('neukundePlz', e.target.value)} />
               <InputField id="eingang-neukunde-ort" label="Ort" value={f.neukundeOrt} onChange={(e) => setze('neukundeOrt', e.target.value)} />
               <InputField id="eingang-neukunde-telefon" label="Telefon" type="tel" value={f.neukundeTelefon} onChange={(e) => setze('neukundeTelefon', e.target.value)} />
               <InputField id="eingang-neukunde-email" label="E-Mail" type="email" value={f.neukundeEmail} onChange={(e) => setze('neukundeEmail', e.target.value)} />
@@ -264,25 +245,56 @@ export default function EingangFormular({
           </>
         )}
       </fieldset>
+      <TextareaField
+        id="eingang-anliegen"
+        label="Anliegen"
+        pflicht
+        aria-required
+        rows={4}
+        maxLength={4000}
+        value={f.anliegen}
+        onChange={(e) => setze('anliegen', e.target.value)}
+      />
+      <FormGrid>
+        <SelectField id="eingang-dringlichkeit" label="Dringlichkeit" value={f.dringlichkeit} onChange={(e) => setze('dringlichkeit', e.target.value as EingangFormularStand['dringlichkeit'])}>
+          {EINGANG_DRINGLICHKEITEN.map((d) => (
+            <option key={d} value={d}>{DRINGLICHKEIT_TEXT[d]}</option>
+          ))}
+        </SelectField>
+        <SelectField id="eingang-quelle" label="Quelle" pflicht value={f.quelle} onChange={(e) => setze('quelle', e.target.value as EingangFormularStand['quelle'])}>
+          <option value="">Bitte wählen</option>
+          {EINGANG_QUELLEN.map((q) => (
+            <option key={q} value={q}>{QUELLE_TEXT[q]}</option>
+          ))}
+        </SelectField>
+      </FormGrid>
+      <InputField
+        id="eingang-auftraggeber-nummer"
+        label="Auftrags- bzw. Schadensnummer des Auftraggebers"
+        value={f.auftraggeberNummer}
+        maxLength={80}
+        onChange={(e) => setze('auftraggeberNummer', e.target.value)}
+      />
 
       {mitLiegenschaft && (
         <>
           <LiegenschaftAuswahl
             companyId={companyId}
             idPrefix="eingang-liegenschaft"
-            liegenschaftId={ortWahl.liegenschaftId}
-            topId={ortWahl.topId}
+            liegenschaftId={f.liegenschaftId}
+            topId={f.topId}
             onChange={(w) => {
-              setLiegenschaft(w.liegenschaft);
-              setOrtWahl({ liegenschaftId: w.liegenschaftId, topId: w.topId });
               // Die Anschrift der Liegenschaft als Vorschlag — nur in einen leeren Ort.
-              if (w.liegenschaft?.anschrift) setF((alt) => (alt.ort.trim() ? alt : { ...alt, ort: w.liegenschaft?.anschrift ?? '' }));
+              setF((alt) => ({
+                ...alt, liegenschaft: w.liegenschaft, liegenschaftId: w.liegenschaftId, topId: w.topId,
+                ort: alt.ort.trim() ? alt.ort : w.liegenschaft?.anschrift ?? alt.ort,
+              }));
             }}
           />
           <LiegenschaftVorschlaege
             companyId={companyId}
-            liegenschaft={ortWahl.liegenschaftId ? liegenschaft : null}
-            topId={ortWahl.topId}
+            liegenschaft={f.liegenschaftId ? f.liegenschaft : null}
+            topId={f.topId}
             heute={todayStr()}
             kundeGewaehlt={f.kundeArt === 'vorhanden' ? f.customerId : ''}
             adresse={f.ort}
@@ -303,19 +315,9 @@ export default function EingangFormular({
         onChange={(e) => setze('ort', e.target.value)}
       />
       <FormGrid>
-        <InputField id="eingang-ap-name" label="Ansprechpartner vor Ort" value={f.ansprechpartnerName} onChange={(e) => setze('ansprechpartnerName', e.target.value)} />
+        <InputField id="eingang-ap-name" label="Ansprechpartner vor Ort" tastatur="person" value={f.ansprechpartnerName} onChange={(e) => setze('ansprechpartnerName', e.target.value)} />
         <InputField id="eingang-ap-telefon" label="Telefon vor Ort" type="tel" value={f.ansprechpartnerTelefon} onChange={(e) => setze('ansprechpartnerTelefon', e.target.value)} />
       </FormGrid>
-      <TextareaField
-        id="eingang-anliegen"
-        label="Anliegen"
-        required
-        aria-required
-        rows={4}
-        maxLength={4000}
-        value={f.anliegen}
-        onChange={(e) => setze('anliegen', e.target.value)}
-      />
       <InputField id="eingang-wunschtermin" label="Wunschtermin" type="date" value={f.wunschtermin} onChange={(e) => setze('wunschtermin', e.target.value)} />
 
       {/* Zugeklappt steht der Zeitpunkt österreichisch da (E72): „09.11.2026, 22:24“, nicht ISO. */}
@@ -330,14 +332,15 @@ export default function EingangFormular({
       </WeitereAngaben>
 
       {fehler && <ErrorState message={fehler} />}
-
-      {/* Der Fensterfuß wie überall (E72, R7): Linie darüber, Abbrechen gerahmt, die Hauptaktion zuletzt. */}
-      <div className="planung-fuss mt-0">
-        <div className="planung-fuss-knoepfe">
-          <Button type="button" variant="secondary" onClick={onAbbrechen} disabled={speichert}>Abbrechen</Button>
-          <Button type="submit" loading={speichert}>{eingang ? 'Änderung speichern' : 'Eingang erfassen'}</Button>
-        </div>
-      </div>
+      <Pflichthinweis />
+      <Fensteraktionen
+        fest
+        about={eingang ? `Eingang ${eingang.nummer}` : 'Neuer Eingang'}
+        zweit={<Button type="button" variant="secondary" onClick={abbrechen}>Abbrechen</Button>}
+        haupt={<Button type="submit" loading={speichert}>{eingang ? 'Speichern' : 'Eingang anlegen'}</Button>}
+      />
     </form>
+    )}
+    </FormularFenster>
   );
 }

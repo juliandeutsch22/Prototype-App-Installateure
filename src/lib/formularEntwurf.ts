@@ -27,6 +27,29 @@ beimNutzerwechsel(() => entwuerfe.clear());
 /** Formulardaten sind flach und schlicht — der Text genügt zum Vergleich. */
 const gleich = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const schluesselVon = (name: string) => `${speicherNutzer() ?? ''}|${name}`;
+
+/**
+ * Derselbe Speicher ohne Hook — für ein Formular, das erst beim Öffnen weiß,
+ * welcher Entwurf seiner ist (das Angebot: je Akte, Nachtrag, Fassung, Kopie).
+ */
+export const entwurfLesen = <T>(name: string) => entwuerfe.get(schluesselVon(name)) as T | undefined;
+export const entwurfAblegen = (name: string, wert: unknown) => void entwuerfe.set(schluesselVon(name), wert);
+export const entwurfVerwerfen = (name: string) => void entwuerfe.delete(schluesselVon(name));
+
+/**
+ * EIN VERSUCH ANZULEGEN: die Kennung, unter der schon gesendet wurde, die
+ * dabei vergebene Nummer und `fuer`, wofür (meist der Kunde). Er gehört zum
+ * Entwurf — ein zweiter Versuch nach verlorener Antwort trifft denselben
+ * Eintrag. ABER NUR FÜR DENSELBEN: baut jemand den liegen gebliebenen Entwurf
+ * für einen anderen Kunden um, schriebe dieselbe Kennung den schon angelegten
+ * Eintrag des ersten über. Dann beginnt ein neuer.
+ */
+export interface Versuch { kennung: string; fuer: string; nummer?: string | null }
+export function versuchFuer(bisher: Versuch | undefined, fuer: string): Versuch {
+  return bisher?.fuer === fuer ? bisher : { kennung: crypto.randomUUID(), fuer };
+}
+
 export interface FormularEntwurf<T> {
   wert: T;
   setzen: (neu: SetStateAction<T>) => void;
@@ -38,7 +61,7 @@ export interface FormularEntwurf<T> {
 
 export function useFormularEntwurf<T>(name: string, leer: T): FormularEntwurf<T> {
   const [, neuZeichnen] = useState(0);
-  const schluessel = `${speicherNutzer() ?? ''}|${name}`;
+  const schluessel = schluesselVon(name);
   const wert = entwuerfe.has(schluessel) ? (entwuerfe.get(schluessel) as T) : leer;
 
   // Bewusst ohne Zwischenstand in React: der Speicher ist der eine Stand, auch über den Seitenwechsel.
@@ -55,4 +78,18 @@ export function useFormularEntwurf<T>(name: string, leer: T): FormularEntwurf<T>
   }, [schluessel]);
 
   return { wert, setzen, geaendert: entwuerfe.has(schluessel), verwerfen };
+}
+
+/**
+ * EIN FENSTER FÜR „NEU“ UND „BEARBEITEN“ mit denselben Feldern: beim Anlegen
+ * der Entwurf von oben, beim Ändern der gespeicherte Stand als Anfang — dort
+ * fragt `FormularFenster` beim Schließen, statt einen zweiten Stand zu
+ * behalten. Der Baustein lebt je Öffnen (`key`): der Anfang gilt bis zum
+ * Schließen, auch wenn die Akte dahinter neu lädt.
+ */
+export function useFensterEntwurf<T>(name: string, start: T, neu: boolean): FormularEntwurf<T> {
+  const entwurf = useFormularEntwurf(name, start);
+  const [anfang] = useState(start);
+  const [wert, setWert] = useState(start);
+  return neu ? entwurf : { wert, setzen: setWert, geaendert: !gleich(anfang, wert), verwerfen: () => setWert(anfang) };
 }

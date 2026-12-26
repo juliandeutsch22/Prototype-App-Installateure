@@ -51,6 +51,8 @@ export const ZIEL = {
   rechnungOeffnen: (nummer: string, id: string) => `/invoices?suche=${q(nummer)}&oeffnen=${q(id)}`,
   /** „Neue Rechnung“ mit dieser Baustelle (seit 23.10.2026). */
   rechnungFuer: (baustelle: string) => `/invoices?neu=${q(baustelle)}`,
+  /** Dasselbe als Anzahlung — vom angenommenen Angebot aus (A-12). */
+  anzahlungFuer: (baustelle: string) => `/invoices?neu=${q(baustelle)}&art=anzahlung`,
   scheine: (filter: ScheinFilter) => `/worksheets?filter=${filter}`,
   schein: (id: string) => `/worksheets?markiert=${q(id)}`,
   luecken: (monat?: string) => `/accounting?filter=luecken${monat ? `&monat=${monat}` : ''}`,

@@ -68,7 +68,7 @@ export default function ConfirmDialog({
   const bestaetigtLaeuft = useRef(false);
   const { sichtbar, phase } = useOverlayAnwesenheit(open);
   // Der Satz des Aufrufers, kein Fehlertext — deshalb unter eigenem Namen.
-  const { message: satz, ...gezeigt } = useBeimSchliessen(open, { title, message, children, confirmLabel });
+  const { message: satz, ...gezeigt } = useBeimSchliessen(open, { title, message, children, confirmLabel, nurSchliessen });
   // Tab bleibt im Dialog (Prüflauf 25.09.2026, P4-05). Den Fokus setzt
   // weiterhin `autoFocus` auf „Abbrechen".
   useFokusFalle(dialog, sichtbar);
@@ -154,7 +154,7 @@ export default function ConfirmDialog({
           </div>
         )}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          {nurSchliessen ? (
+          {gezeigt.nurSchliessen ? (
             <Button variant="primary" onClick={onCancel} autoFocus>
               Schließen
             </Button>

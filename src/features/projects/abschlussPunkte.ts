@@ -1,6 +1,6 @@
 import type { AbschlussLage } from '@/lib/db/projects';
 import { datumAT } from '@/lib/datum';
-import { fmtStd } from '@/lib/time';
+import { fmtDauer } from '@/lib/time';
 import { ZIEL } from '@/features/dashboard/start/ziele';
 
 /**
@@ -63,7 +63,7 @@ export function abschlussPunkte(l: AbschlussLage): AbschlussPunkt[] {
     });
   }
   if ((l.unverrechneteMinuten ?? 0) > 0) {
-    punkte.push({ key: 'zeit', text: `${fmtStd(l.unverrechneteMinuten ?? 0)} h Arbeitszeit sind nicht verrechnet`, weg: RECHNUNG_STELLEN });
+    punkte.push({ key: 'zeit', text: `${fmtDauer(l.unverrechneteMinuten ?? 0)} Arbeitszeit sind nicht verrechnet`, weg: RECHNUNG_STELLEN });
   }
   if ((l.unverrechnetesMaterial ?? 0) > 0) {
     punkte.push({
@@ -95,7 +95,7 @@ export function nachSchlussText(l: AbschlussLage): string | null {
   const material = n.material ?? 0;
   const teile = [
     ...(n.scheine > 0 ? [n.scheine === 1 ? 'ein unterschriebener Schein' : `${n.scheine} unterschriebene Scheine`] : []),
-    ...(n.minuten > 0 ? [`${fmtStd(n.minuten)} h Arbeitszeit`] : []),
+    ...(n.minuten > 0 ? [`${fmtDauer(n.minuten)} Arbeitszeit`] : []),
     ...(material > 0 ? [material === 1 ? 'eine Materialausgabe' : `${material} Materialausgaben`] : []),
   ];
   if (teile.length === 0) return null;
