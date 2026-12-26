@@ -4,7 +4,7 @@
  * GEGENPROBE (gesehen): ohne den eindeutigen Index ist der erste Fall rot.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { admin, betriebAnlegen, konto, type Konto } from './helfer';
+import { admin, betriebAnlegen, konto, ohneKennungen, type Konto } from './helfer';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 import { getUserByUid, updateUserProfile } from '@/lib/db/pg/users';
 
@@ -35,7 +35,7 @@ describe('Personalnummer', () => {
   it('sehen Kolleginnen und Kollegen nicht', async () => {
     const { data } = await a.client.rpc('kollegen');
     expect((data as unknown[]).length).toBeGreaterThan(0);
-    expect(JSON.stringify(data)).not.toContain('a17');
+    expect(ohneKennungen(data)).not.toMatch(/a17/i);
     expect((await a.client.from('users').select('personalnummer').eq('id', b.uid)).data).toEqual([]);
     expect((await b.client.from('users').select('personalnummer').eq('id', b.uid)).data).toEqual([{ personalnummer: 'a17' }]);
   });
@@ -43,7 +43,7 @@ describe('Personalnummer', () => {
   it('steht in der Datenauskunft', async () => {
     const { data, error } = await chef.client.rpc('person_auskunft', { p_art: 'mitarbeiter', p_id: b.uid });
     expect(error).toBeNull();
-    expect(JSON.stringify(data)).toContain('a17');
+    expect(ohneKennungen(data)).toContain('a17');
   });
 
   it('bleibt gleich: beliebig viele Personen ohne Nummer, und wer sie nicht mitschickt, ändert sie nicht', async () => {

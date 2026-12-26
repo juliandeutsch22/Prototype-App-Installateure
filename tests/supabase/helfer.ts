@@ -214,3 +214,13 @@ export const mahnInhalt = (stufe: 1 | 2 | 3, datum: string, frist: string, numme
   zeilen: [['Rechnungsbetrag', '100,00 €']] as [string, string][],
   offen: 100, kosten: 0,
 });
+
+/**
+ * Der Text einer Antwort ohne ihre Kennungen — für „das steht nicht darin“.
+ *
+ * Kennungen sind gewürfelt und enthalten jede kurze Folge früher oder später:
+ * Am 26.12.2026 hielt `…-4684-…` die Auslieferung an, weil die Prüfung den
+ * Preis 468 suchte. Bei drei Kennungen und diesen Beträgen trifft das etwa jeden achtzehnten Lauf.
+ */
+export const ohneKennungen = (wert: unknown): string =>
+  JSON.stringify(wert).replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '');
