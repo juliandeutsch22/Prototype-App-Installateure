@@ -63,13 +63,18 @@ test('Baustellenakte am Handy: Angaben als Blatt, Stand neben der Nummer, Titel 
   const zeile = (await angaben.locator('.lage-eintrag').first().boundingBox())!;
   expect(zeile.height).toBeGreaterThanOrEqual(48);
 
-  // Vier Reiter, gleich breit in einer Zeile.
+  /*
+    Vier Reiter, gleich breit in einer Zeile. Verglichen wird der Unterschied,
+    nicht der gerundete Wert: jeder ist 89,5 px breit, und während die Seite
+    hereingleitet, misst der Browser auch 89,49999. Gerundet waren das 89 und
+    90 — rot in der CI (26.12.2026), obwohl die Reiter gleich breit standen.
+  */
   const reiter = page.getByRole('tab');
   await expect(reiter).toHaveCount(4);
-  const breiten = await reiter.evaluateAll((r) => r.map((e) => Math.round(e.getBoundingClientRect().width)));
-  const hoehen = await reiter.evaluateAll((r) => r.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(new Set(breiten).size).toBe(1);
-  expect(new Set(hoehen).size).toBe(1);
+  const kaesten = await reiter.evaluateAll((r) => r.map((e) => { const k = e.getBoundingClientRect(); return { breite: k.width, oben: k.top }; }));
+  const unterschied = (werte: number[]) => Math.max(...werte) - Math.min(...werte);
+  expect(unterschied(kaesten.map((k) => k.breite))).toBeLessThan(0.1);
+  expect(unterschied(kaesten.map((k) => k.oben))).toBeLessThan(0.1);
 
   // Der Titel endet auf einer Rasterlinie (24 px): einzeilig 48 px.
   const h = (await titel.boundingBox())!.height;
