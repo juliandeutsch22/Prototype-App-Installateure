@@ -11,6 +11,15 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
  * Handy zwei Zeilen hoch.
  */
 const oeffnen = async (page: Page, pfad: string, breite: number, hoehe = 900, fall = '') => {
+  /*
+    EIN MITTWOCH, IMMER DERSELBE. Das Handy zeigt vom Wochenplan den heutigen
+    Tag, und der Beispielbetrieb hat Termine nur von Dienstag bis Freitag,
+    Einsätze nur bis Samstag: am Wochenende und am Montag gab es sonst nichts
+    anzutippen (gesehen am 26.12.2026). Im Dezember, weil sein Kalender wie
+    meistens fünf Zeilen hat: mit sechs (November 2026) beginnen die Termine
+    der Tagesansicht erst 24 px unter dem Bild.
+  */
+  await page.clock.setFixedTime(new Date('2026-12-16T10:00:00+01:00'));
   await page.setViewportSize({ width: breite, height: hoehe });
   await page.goto(`./?pfad=${encodeURIComponent(pfad)}&rolle=Administrator${fall && `&fall=${fall}`}`, { waitUntil: 'networkidle' });
   await page.evaluate(() => document.fonts.ready.then(() => true));
