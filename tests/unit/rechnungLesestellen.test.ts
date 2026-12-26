@@ -37,6 +37,7 @@ function ungerechnet(text: string): boolean {
 /** Mit Grund ausgenommen. */
 const AUSNAHMEN: Record<string, string> = {
   unbezahlteKoepfe: 'gibt Zeilen, keine Rechnungen — beide Aufrufer setzen sie über `kopfAlsRechnung` zusammen',
+  koepfeDerBaustellen: 'gibt Zeilen, keine Rechnungen — alle Aufrufer setzen sie über `kopfAlsRechnung` oder `zusammensetzen` zusammen',
   listGarantienEndenIn: 'fragt nur, ob storniert ist; Fälligkeit und Rest lädt sie nicht',
 };
 
@@ -49,14 +50,16 @@ describe('Lesestellen des Rechnungsstands', () => {
   });
 
   it('der Wächter sieht die Lesestellen überhaupt — und die Ausnahme hat ihre Aufrufer', () => {
-    const laden = LESEND.filter((f) => /abfragen<[\s\S]*?>\((?:RECHNUNGEN|'invoices')|rechnungen_des_kunden/.test(f.text)).map((f) => f.name);
+    const laden = LESEND.filter((f) => /abfragen<[\s\S]*?>\((?:RECHNUNGEN|'invoices')|rechnungen_des_kunden|koepfeDerBaustellen\(|listInvoicesForProjects\(/.test(f.text)).map((f) => f.name);
     expect(laden).toEqual(expect.arrayContaining([
       'subscribeRecentInvoiceKoepfe', 'listInvoicesInRange', 'listInvoicesForProject', 'listInvoiceKoepfeForProject', 'listInvoiceKoepfeForCustomer',
       'listGemahntInRange', 'sucheRechnungen', 'rechnungsKoepfeNachNummer', 'rechnungsKoepfeMitGuthaben',
     ]));
     const rufer = LESEND.filter((f) => /unbezahlteKoepfe\(companyId\)/.test(f.text) && f.name !== 'unbezahlteKoepfe');
     expect(rufer.map((f) => f.name).sort()).toEqual(['listUnpaidInvoiceKoepfe', 'listUnpaidInvoices']);
-    for (const f of rufer) expect(f.text).toMatch(/kopfAlsRechnung|zusammensetzen\(/);
+    const jeBaustelle = LESEND.filter((f) => /await koepfeDerBaustellen\(/.test(f.text));
+    expect(jeBaustelle.map((f) => f.name).sort()).toEqual(['listInvoiceKoepfeForProject', 'listInvoicesForProjects']);
+    for (const f of [...rufer, ...jeBaustelle]) expect(f.text).toMatch(/kopfAlsRechnung|zusammensetzen\(/);
   });
 
   it('niemand außerhalb der Datenschicht fragt die Tabelle selbst', () => {

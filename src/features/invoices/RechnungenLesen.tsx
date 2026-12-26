@@ -16,6 +16,7 @@ import { euro } from '@/lib/betrag';
 import { datumAT } from '@/lib/datum';
 import { todayStr } from '@/lib/time';
 import { BEREICHE, rechnungsGruppen, RechnungsGruppe, type Bereich } from './RechnungsListe';
+import { baustellenKurz } from './sammelrechnung';
 import { imArbeitsstand, zahlstandWort } from './zahlstand';
 
 /**
@@ -72,7 +73,7 @@ export default function RechnungenLesen() {
     return (zeilen ?? []).filter(
       (r) =>
         (bereich === 'alle' || (bereich === 'offen') === imArbeitsstand(r))
-        && (!q || [r.invoiceNumber, r.customerName, r.projectNumber].some((v) => v?.toLowerCase().includes(q))),
+        && (!q || [r.invoiceNumber, r.customerName, r.projectNumber, r.weitereBaustellen].some((v) => v?.toLowerCase().includes(q))),
     );
   }, [zeilen, bereich, suche]);
 
@@ -94,7 +95,7 @@ export default function RechnungenLesen() {
           <Angaben
             teile={[
               datumAT(r.invoiceDate),
-              <span key="baustelle" className="whitespace-nowrap">Baustelle {r.projectNumber}</span>,
+              <span key="baustelle" className="whitespace-nowrap">{r.weitereBaustellen ? 'Baustellen' : 'Baustelle'} {baustellenKurz(r)}</span>,
               offen > 0 && offen !== r.totalBrutto && r.paymentStatus !== 'Storniert'
                 && <span key="offen" className="whitespace-nowrap">offen {euro(offen)}</span>,
             ]}

@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import config from '../../playwright.config';
 
 const GELDWEGE = ['rechnungStellen', 'eRechnung', 'pdfAblaeufe', 'kontoauszug', 'belegMail',
-  'einsatzplanUmplanen', 'zweiFaktor', 'angebotLink', 'kundenRechnung'];
+  'einsatzplanUmplanen', 'zweiFaktor', 'angebotLink', 'kundenRechnung', 'rechnungskorrektur', 'sammelrechnung'];
 const DATEIEN = readdirSync(join(__dirname, '..', 'durchklick')).filter((d) => d.endsWith('.spec.ts'));
 
 type Projekt = NonNullable<typeof config.projects>[number];
@@ -31,7 +31,7 @@ function laeuft(p: Projekt, datei: string): boolean {
 }
 
 describe('Browserprojekte: Safari für das Büro und das iPad', () => {
-  it('webkit-buero: alle neun Geldwege in WebKit bei 1.440 px', () => {
+  it('webkit-buero: alle Geldwege in WebKit bei 1.440 px', () => {
     const p = projekt('webkit-buero');
     expect(p, 'Projekt webkit-buero fehlt').toBeDefined();
     expect(browser(p!)).toBe('webkit');

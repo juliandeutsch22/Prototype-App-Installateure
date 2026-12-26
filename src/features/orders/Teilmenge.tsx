@@ -1,5 +1,5 @@
 import ZahlFeld from '@/components/ZahlFeld';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { teilwahl } from './teilmengeWahl';
 
 /** Das Mengenfeld mit dem Satz, was mit dem Rest geschieht. */

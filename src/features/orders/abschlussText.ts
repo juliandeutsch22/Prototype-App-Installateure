@@ -1,5 +1,5 @@
 import type { MaterialOrder } from '@/types';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 
 /**
  * Die Menge einer Anforderung, wie sie überall steht (M8): mit Komma statt

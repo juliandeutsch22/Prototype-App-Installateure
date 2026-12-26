@@ -18,6 +18,7 @@ import {
 } from '@/lib/belegLayout';
 import { zustellungVon } from './empfaenger';
 import { RC_HINWEIS } from './reverseCharge';
+import { alleBaustellen, korrekturPositionen } from './sammelrechnung';
 import { zahlstand } from './zahlstand';
 import type { Company, Invoice, RechnungsArt, Rechnungskorrektur } from '@/types';
 import { euroBetrag } from '@/lib/betrag';
@@ -89,7 +90,7 @@ export async function buildStornoPdf(o: StornoOptionen): Promise<Blob> {
     ['Datum', fmtDatum(datum)],
     [`Zu ${art}`, inv.invoiceNumber],
     [`${art} vom`, fmtDatum(inv.invoiceDate)],
-    ['Baustelle', inv.projectNumber],
+    ...(inv.baustellen?.length ? [] : [['Baustelle', inv.projectNumber] as [string, string]]),
   ];
   if (inv.leistungVon && inv.leistungBis) {
     kopf.push(
@@ -116,6 +117,7 @@ export async function buildStornoPdf(o: StornoOptionen): Promise<Blob> {
       + (storniertAm && storniertAm !== datum ? ` Der Storno wurde am ${fmtDatum(storniertAm)} erfasst.` : ''),
     y,
   );
+  if (inv.baustellen?.length) y = absatz(`Baustellen: ${alleBaustellen(inv)}`, y + 1);
   // Die Bestellnummer der Rechnung, damit der Kunde den Storno derselben Bestellung zuordnet.
   if (inv.bestellnummer?.trim()) {
     y = absatz(`Ihre Bestellnummer: ${inv.bestellnummer.trim()}`, y + 1);
@@ -224,7 +226,7 @@ export async function buildKorrekturPdf(o: KorrekturOptionen): Promise<Blob> {
     ['Datum', fmtDatum(k.datum)],
     [`Zu ${art}`, inv.invoiceNumber],
     [`${art} vom`, fmtDatum(inv.invoiceDate)],
-    ['Baustelle', inv.projectNumber],
+    ...(inv.baustellen?.length ? [] : [['Baustelle', inv.projectNumber] as [string, string]]),
   ];
   if (inv.leistungVon && inv.leistungBis) {
     kopf.push(
@@ -252,12 +254,13 @@ export async function buildKorrekturPdf(o: KorrekturOptionen): Promise<Blob> {
       : `Hiermit berichtigen wir die ${art} ${inv.invoiceNumber} vom ${fmtDatum(inv.invoiceDate)}. Das Entgelt mindert sich wie folgt.`,
     y,
   );
+  if (inv.baustellen?.length) y = absatz(`Baustellen der Rechnung: ${alleBaustellen(inv)}`, y + 1);
   if (inv.bestellnummer?.trim()) y = absatz(`Ihre Bestellnummer: ${inv.bestellnummer.trim()}`, y + 1);
   y = absatz(`Grund: ${k.grund}`, y + 1);
 
   const rc = !!inv.reverseCharge;
   positionsTabelle(doc, autoTable, {
-    positions: k.positionen,
+    positions: korrekturPositionen(k.positionen),
     fuss: [
       ['', '', '', 'Netto', euroBetrag(k.netto)],
       ['', '', '', rc ? 'Umsatzsteuer: Übergang der Steuerschuld' : `USt. ${Math.round(k.vatRate * 100)}%`, rc ? '' : euroBetrag(k.vat)],

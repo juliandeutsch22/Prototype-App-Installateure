@@ -1,4 +1,4 @@
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { einheitNorm, mengeFehler } from '@/lib/einheit';
 import { leseZahl, zahlAlsText, zahlOder } from '@/lib/zahl';
 

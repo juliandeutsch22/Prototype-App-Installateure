@@ -2118,7 +2118,7 @@ zahlt?“ beantwortete die App nicht.
 (Datenschutz: über den Namen allein träfe es Namensvettern; sie lassen sich
 löschen oder zum Kunden machen); keine abweichende Rechnungsanschrift je
 Rechnung (Befund 4: eine Rechnung geht an den Kunden der Baustelle;
-seit 26.12.2026 aufgehoben, E106; Sammelrechnung kommt mit M13); die Akte zeigt je Liste höchstens 100
+seit 26.12.2026 aufgehoben, E106, ebenso die Sammelrechnung, E107); die Akte zeigt je Liste höchstens 100
 Baustellen bzw. Wartungen und sagt es, wenn die Grenze greift.
 
 **Prüfungen.** `liegenschaften.test.ts` (28, darunter das Angebot über alle
@@ -4672,3 +4672,18 @@ die rechtlich verschieden sind: Der Vermieter **schuldet** die Rechnung, die Hau
 - **In den Akten der Beteiligten** steht die Rechnung mit „an …“; offen ist sie nur bei dem, der sie schuldet.
 
 E62 nannte „keine abweichende Rechnungsanschrift“ als Grenze; sie ist damit aufgehoben.
+
+## E107 · Die Sammelrechnung ist eine Rechnung, keine neue Art (26.12.2026)
+
+Eine Hausverwaltung will eine Rechnung über acht Reparaturen, nicht acht (E-F5, A10). Dafür gibt es **keinen eigenen
+Bereich und keinen eigenen Menüpunkt**: Man beginnt eine Rechnung wie immer mit einer Baustelle und nimmt darunter
+weitere dazu.
+
+- **Angeboten wird, was offen ist** und an denselben Empfänger geht, das Jüngste oben. Was nicht dazu kann, steht mit
+  seinem Grund da, statt zu fehlen.
+- **Jede Baustelle ist ein Block** mit Bezeichnung, Leistungszeitraum, Positionen, Nachlass und Summe — in der Vorschau
+  wie auf dem Papier. Was zu einer Baustelle gehört, wird in ihrem Block geändert.
+- **Nimmt man alle weiteren herunter, bleibt eine gewöhnliche Rechnung** mit allem, was schon geändert war.
+- **Je Baustelle bleibt sichtbar, was ihr gehört:** Akte, Nachkalkulation und „nicht verrechnet“ rechnen mit ihrem Teil,
+  die Rechnung selbst und die Buchhaltung mit dem Ganzen.
+- **Eine Korrektur nennt die Baustelle**, deren Betrag sich mindert, und endet an deren Netto.

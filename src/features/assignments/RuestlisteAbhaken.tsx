@@ -6,7 +6,7 @@ import { isGF } from '@/lib/permissions';
 import type { EinsatzMaterial, RuestPosition } from '@/types';
 import { grundAus } from '@/lib/fehlerGrund';
 import { localDateStr, todayStr } from '@/lib/time';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { useToastWennDa } from '@/components/Toast';
 import { Nummer } from '@/components/Angaben';
 import InfoHint from '@/components/InfoHint';

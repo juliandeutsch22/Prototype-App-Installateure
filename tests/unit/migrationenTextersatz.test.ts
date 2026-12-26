@@ -132,6 +132,18 @@ const BEWUSSTE_NEUFASSUNGEN: readonly Neufassung[] = [
     grund:
       'Die Vorgabe der Zustellung wird geleert (E-B9), Neufassung vom Endstand. funktionMussEnthalten.ts hält alle früheren Ersätze samt Bestellungen (20261230070000) fest.',
   },
+  {
+    funktion: 'public.rechnung_ausstellen',
+    migration: '20270302020000_sammelrechnung.sql',
+    grund:
+      'Sperren und Zeitraum je Baustelle (E-F5), Neufassung vom Endstand (pg_get_functiondef). funktionMussEnthalten.ts hält die Fristen aus 20261227070000 fest.',
+  },
+  {
+    funktion: 'public.baustelle_umnummern',
+    migration: '20270302020000_sammelrechnung.sql',
+    grund:
+      'Die Nummer wandert auch auf Sammelrechnungen mit (E-F5), Neufassung vom Endstand. funktionMussEnthalten.ts hält den Abgleich mit dem gelesenen Stand aus 20261229080000 fest.',
+  },
 ];
 
 interface Ereignis {

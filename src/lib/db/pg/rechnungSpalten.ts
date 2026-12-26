@@ -24,5 +24,6 @@ export const KOPF_SPALTEN = [
   'erstellungsversuch', 'storno_bezahlt', 'material_je_ausgabe',
   'mahnkosten_verzicht_am', 'mahnkosten_verzicht_grund',
   'ruecklass_grundlage', 'ruecklass_basis', 'ruecklass_faellig_gestellt',
+  'baustellen', 'weitere_baustellen', 'korrektur_baustellen',
   'korrektur_netto', 'korrektur_vat', 'korrektur_brutto', 'korrektur_nummern',
 ].join(',');

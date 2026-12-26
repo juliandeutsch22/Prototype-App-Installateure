@@ -56,7 +56,6 @@ import RetoureFenster, { type RetoureVorbelegt } from './RetoureFenster';
 import MeinFahrzeug from './MeinFahrzeug';
 import { zahlAlsText, zahlOder } from '@/lib/zahl';
 import { mengeFehler, mengeMitKomma } from '@/lib/einheit';
-import { fmtMenge } from '@/lib/belegLayout';
 import Schalter from '@/components/Schalter';
 
 /** Gruppen höchstens 20 Zeilen (Regel 4), dann „und N weitere anzeigen“. */
@@ -1303,7 +1302,7 @@ function KorbMenge({
         {/* Der Kreis der Zeile (E74, V10): er legt genau eines hinein. */}
         <InDieListe label={`${material.name} in die Liste`} onClick={() => onMenge(material, 1)} />
         {insgesamt > 0 && (
-          <p className="text-meta text-ink-muted" aria-live="polite">{`${fmtMenge(insgesamt)} ${einheit} in der Liste`}</p>
+          <p className="text-meta text-ink-muted" aria-live="polite">{`${mengeAnzeige(insgesamt)} ${einheit} in der Liste`}</p>
         )}
       </div>
     );
@@ -1352,7 +1351,7 @@ function KorbMenge({
         </button>
       </div>
       {insgesamt > imKorb && (
-        <p className="text-meta text-ink-muted" aria-live="polite">{`insgesamt ${fmtMenge(insgesamt)} ${einheit} in der Liste`}</p>
+        <p className="text-meta text-ink-muted" aria-live="polite">{`insgesamt ${mengeAnzeige(insgesamt)} ${einheit} in der Liste`}</p>
       )}
     </div>
   );

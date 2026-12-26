@@ -61,6 +61,8 @@ function texte(): string[] {
     for (const m of text.matchAll(/<TeilFehler\s+was="([^"]+)"/g)) funde.add(m[1]);
     // Der Text wandert über einen Zustand hierher: gesetzt, benannt oder gleich an Ort und Stelle.
     for (const m of text.matchAll(/setNebenFehler\('([^']+)'\)/g)) funde.add(m[1]);
+    // Beim Zusammenstellen einer Rechnung meldet der ausgelagerte Teil (E-F5), die Ansicht setzt.
+    for (const m of text.matchAll(/\bmelde\('([^']+)'\)/g)) funde.add(m[1]);
     for (const m of text.matchAll(/type NebenTeil = ([^;]+);/g)) for (const t of m[1].matchAll(/'([^']+)'/g)) funde.add(t[1]);
     for (const m of text.matchAll(/<TeilFehler was=\{[^}]*\?\? '([^']+)'\}/g)) funde.add(m[1]);
   }

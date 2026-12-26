@@ -5,7 +5,6 @@ import {
 } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
-import { nachtzeitVon } from '@/lib/lohnregeln';
 import {
   subscribeRecentInvoiceKoepfe,
   listInvoicesInRange,
@@ -29,6 +28,8 @@ import {
   zahlstandNeuRechnen,
   rechnungsnummernVorZeitraum,
   rechnungErsetzen,
+  sammelrechnungAuswahl,
+  type SammelBaustelle,
 } from '@/lib/db/invoices';
 import { offenenVersuchLesen, offenenVersuchMerken, offenenVersuchVergessen, type OffenerVersuch } from './offenerVersuch';
 import { leistungsnachweisZeilen } from './leistungsnachweis';
@@ -52,14 +53,14 @@ import { kundenDazu, ohneDoppelte, useKunde, useKundenFuer } from '@/features/cu
 import type { Abgezogene } from './bmdExport';
 import { buchungskonten, type Buchungskonto } from '@/lib/db/konten';
 import { listEntriesForProjects, unverrechneteStunden, type OffeneStunden } from '@/lib/db/timeEntries';
-import { listWorkSheetsForProject } from '@/lib/db/workSheets';
-import { katalogNachIds, katalogNachNamen } from '@/lib/db/materials';
 import { belegFirma } from '@/lib/db/aussteller';
-import { leistungszeitraum, verrechneteScheine } from './materialPositionen';
-import { alsPosition, ausgabenVerknuepfung, materialAbgleich, type Ausgabe, type MaterialVorschlag } from './ausgegebenesMaterial';
-import type { NachgetragenerSchein, OffenerEntwurf, SchonOhneSchein } from './scheinHinweise';
-import { satzName } from '@/lib/einstufung';
-import { ausgegebenesMaterial } from '@/lib/db/materialOrders';
+import { alsPosition, type MaterialVorschlag } from './ausgegebenesMaterial';
+import type { VorschauStand } from './baustelleZusammenstellen';
+import {
+  alleBaustellen, baustellenKurz, belegeDesBlocks, bloecke, gesamtzeitraum, gleicheBaustelle, istSammel, LEERE_BAUSTELLE, nachlassJe, nachweisOhneEntfernte, positionenDerAlten,
+  rabattDerAlten, sammelFehler, teileAus, zeileDazu,
+} from './sammelrechnung';
+import WeitereBaustellen from './WeitereBaustellen';
 import {
   darfMahnen,
   naechsteStufe,
@@ -72,9 +73,7 @@ import { postenNeuLaden } from '@/app/offenePosten';
 import { mahnlauf } from './mahnlauf';
 import {
   unverrechnetZeilen,
-  mitErsatz,
   unverrechneteStundenZeilen,
-  inAbgerechnetemZeitraum,
   nichtVerrechnetJeBaustelle,
   auffaellige,
   AUFFAELLIG_AB_TAGEN,
@@ -83,28 +82,25 @@ import { geltenderSatz, pruefeReverseCharge } from './reverseCharge';
 import { istUnternehmerKunde, uidFehler, uidNormalisieren } from '@/lib/uid';
 import { pruefeEmpfaengerUid } from './empfaengerUid';
 import {
-  assembleInvoice, offeneBelegDaten, recalc, stichtagAbweichung, zeitbuchungenMinuten,
+  recalc, zeitbuchungenMinuten,
   type AssembledInvoice,
 } from './assemble';
 import {
-  abziehbar, alsVorrechnung, gueltigeSchlussrechnung, leistungAusVorrechnungen, mitAbzug, nachEmpfaenger, nachSchlussrechnungText, nachSteuer, pflichtAbzug,
+  abziehbar, alsVorrechnung, leistungAusVorrechnungen, mitAbzug, nachEmpfaenger, nachSteuer, pflichtAbzug,
   schlussNachStorno, teilrechnungenText, gueltigeTeile, hatBelege,
 } from './vorrechnungen';
-import { scheinAbgleich } from './scheinAbgleich';
 import {
-  ohneWartungskennung, wartungAlsVorschauzeile, wartungenDerPositionen, wartungsKennung, wartungsVorschlaege,
+  ohneWartungskennung, wartungAlsVorschauzeile, wartungenDerPositionen,
   type WartungVorschlag,
 } from './wartungPosition';
 import { anschriftZerlegen } from './ebinterface';
-import { wartungenDerBaustelle } from '@/lib/db/wartungen';
-import { ANZAHLUNG_PROZENT_VORGABE, anteilFehler, anzahlungVorschau } from './anzahlung';
-import { listAngenommeneFuerProjekt } from '@/lib/db/quotes';
+import { ANZAHLUNG_PROZENT_VORGABE, anteilFehler } from './anzahlung';
 import { listBasiszinssaetze, type ZentralerBasiszinssatz } from '@/lib/db/basiszins';
 import { discountLabel, istPreiszeile, positionsRabattText, type InvoicePosition } from './totals';
 import { exportVorwahl, exportZeitraum } from './exportZeitraum';
 import { todayStr, localDateStr, fmtDauer, tageWort, tageWortDativ } from '@/lib/time';
 import type { WithId } from '@/lib/db/core';
-import type { Customer, Invoice, LeistungsnachweisZeile, Mahnung, RechnungsArt, RechnungsKopf, Rechnungskorrektur, TimeEntry, WorkSheet, Zahlungseingang } from '@/types';
+import type { Customer, Invoice, InvoiceDiscount, LeistungsnachweisZeile, Mahnung, RechnungsArt, RechnungsKopf, Rechnungskorrektur, TimeEntry, Zahlungseingang } from '@/types';
 import Card from '@/components/Card';
 import Button from '@/components/Button';
 import Metric, { MetricRow } from '@/components/Metric';
@@ -144,6 +140,7 @@ import { mahnungPdfBlob, mahnungPdfLaden, rechnungPdfBlob, rechnungPdfLaden } fr
 const BelegMailDialog = lazy(() => import('@/features/belegMail/BelegMailDialog'));
 const BankgarantieDialog = lazy(() => import('./BankgarantieDialog'));
 // Paket 24: Mahnung zurücknehmen, auf Mahnkosten verzichten — ebenso selten; dafür kam auch der Storno heraus (135,8 KB vorher).
+const SammelAuswahlFenster = lazy(() => import('./SammelAuswahlFenster'));
 const StornoFenster = lazy(() => import('./StornoFenster'));
 const MahnFolgeFenster = lazy(() => import('./MahnFolgeFenster'));
 import {
@@ -166,7 +163,7 @@ import { Masslinie } from '@/components/Planlinie';
 import { Messlatte } from '@/components/Lotwege';
 import { praefixeVon, schemaIm } from '@/lib/praefixe';
 import { darfKundenPflegen, isGF, isTopLevel } from '@/lib/permissions';
-import { List, ListRow } from '@/components/ListRow';
+import { ListRow } from '@/components/ListRow';
 import Hinweiszeile from '@/components/Hinweiszeile';
 import Angaben, { Nummer } from '@/components/Angaben';
 import { Listenleiste, Segmente, WeitereAngaben } from '@/components/LotBausteine';
@@ -177,9 +174,9 @@ import { useToast } from '@/components/Toast';
 import { useAdressSuche } from '@/lib/useAdressSuche';
 import { ErrorState, EmptyState, SkeletonList, TeilFehler } from '@/components/States';
 import { grundAus } from '@/lib/fehlerGrund';
-import { datumAT, datumKurz } from '@/lib/datum';
+import { datumAT } from '@/lib/datum';
 import { cent, euro } from '@/lib/betrag';
-import { menge, prozent } from '@/lib/menge';
+import { prozent } from '@/lib/menge';
 import { ibanFehler } from '@shared/iban';
 import { stornoBelegTag } from './stornoBelegTag';
 import { empfaengerFehler, kundenartFehlt, zustellungFehler, zustellungHeute, zustellungKennung } from './empfaenger';
@@ -210,9 +207,6 @@ const LISTEN_TITEL: Record<string, string> = {
 
 /** Eine angelegte, aber nicht ausgefüllte Zeile: kein Text, kein Betrag. */
 const istLeereZeile = (p: InvoicePosition) => istPreiszeile(p) && !p.label.trim() && p.netto === 0 && p.unitPrice === 0;
-
-/** Der Katalogpreis eines Vorschlags — oder dass keiner gepflegt ist. */
-const jeEinheit = (v: MaterialVorschlag) => (v.preis > 0 ? `${euro(v.preis)} je ${v.einheit}` : 'kein Preis im Katalog');
 
 /** „A“, „A und B“, „A, B und C“ — `Intl.ListFormat` steht nicht in der Zielfassung ES2020. */
 function aufzaehlung(teile: string[]): string {
@@ -259,17 +253,8 @@ export default function InvoicesView() {
     listBasiszinssaetze().then((l) => { if (!weg) setZentralerBasiszins(l); }, () => undefined);
     return () => { weg = true; };
   }, []);
-  /**
-   * Stammt die Vorschau aus der Pauschale? `null`: nein; `''`: ja, aber ohne
-   * angenommenes Angebot; sonst Nummer und Betrag des Angebots.
-   */
-  const [pauschalAus, setPauschalAus] = useState<string | null>(null);
-  /** Stammt die Vorschau aus einer Einheitspreis-Baustelle (M16)? Dann gilt der Hinweis zum Aufmaß. */
-  const [nachAufmass, setNachAufmass] = useState(false);
   /** Anteil vom angenommenen Angebot für eine Anzahlung (M20). */
   const [anzahlungProzent, setAnzahlungProzent] = useState<number | null>(ANZAHLUNG_PROZENT_VORGABE);
-  /** Die letzte Anzahlung entstand ohne angenommenes Angebot — Betrag von Hand. */
-  const [anzahlungOhneAngebot, setAnzahlungOhneAngebot] = useState(false);
   /*
     DIE UNVERRECHNETEN SCHEINE DES BETRIEBS (P3) — über alle, je Baustelle
     der älteste mit der Zahl (L22): die Karte zeigt eine Zeile je Baustelle,
@@ -278,15 +263,6 @@ export default function InvoicesView() {
   */
   const [unverrechnetDB, setUnverrechnetDB] = useState<UnverrechneteBaustelle[] | null>(null);
   const [abdeckungFehler, setAbdeckungFehler] = useState(false);
-  /*
-    DIE SCHEINE DER BAUSTELLE IN DER VORSCHAU, für den Abgleich der Stunden
-    (`scheinAbgleich`) — samt der Frage, welche davon noch offen sind. Vorher
-    nahm der Abgleich die 60 jüngsten Scheine des Betriebs; ein älterer
-    offener Schein der Baustelle fehlte darin (P3).
-  */
-  const [vorschauScheine, setVorschauScheine] = useState<{
-    projectNumber: string; scheine: WithId<WorkSheet>[]; offen: Set<string>;
-  } | null>(null);
   /*
     UNVERRECHNETE STUNDEN DER REGIEBAUSTELLEN (23.10.2026) — die zweite
     Hälfte von „nicht verrechnet“: gebuchte Zeit ohne Schein fiel bisher
@@ -406,6 +382,18 @@ export default function InvoicesView() {
   const [exportFehler, setExportFehler] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ausstellungLaeuft = useRef(false);
+  /*
+    WELCHES ZUSAMMENSTELLEN GILT. Wer währenddessen Baustelle, Art oder
+    Stichtag wechselt, will eine andere Rechnung: was für die vorige noch
+    ankommt, darf nicht mehr in die Vorschau — sie ginge sonst mit fremden
+    Positionen auf die neue Baustelle hinaus.
+  */
+  const zusammenstellung = useRef(0);
+  const vorschauLeeren = () => {
+    zusammenstellung.current += 1;
+    if (!ausstellungLaeuft.current) setBusy(false);
+    setPreview(null);
+  };
   /*
     DER VERSUCH, DESSEN ANTWORT NICHT ANKAM (G2). Solange er nicht geklärt
     ist, entsteht aus dieser Ansicht keine Rechnung — die Klärung läuft von
@@ -635,6 +623,18 @@ export default function InvoicesView() {
   */
   const [abzugFehler, setAbzugFehler] = useState(false);
   const [preview, setPreview] = useState<AssembledInvoice | null>(null);
+  /*
+    MEHRERE BAUSTELLEN AUF EINER RECHNUNG (E-F5). `weitere` kommt zur gewählten
+    dazu und wählt aus, was an `weitereFuer` geht; `sammel` heißt, die Vorschau
+    trägt sie schon. Woraus die Blöcke bestehen, steht an ihren Zeilen
+    (`sammelrechnung.ts`), nicht hier.
+  */
+  const [weitere, setWeitere] = useState<SammelBaustelle[]>([]);
+  const [weitereFuer, setWeitereFuer] = useState<string | undefined>(undefined);
+  const [sammelBis, setSammelBis] = useState('');
+  const [auswahl, setAuswahl] = useState<{ offen: boolean; anfang: SammelBaustelle[] } | null>(null);
+  const [auswahlLaedt, setAuswahlLaedt] = useState(false);
+  const sammel = !!preview && istSammel(preview.positions);
   /**
    * Der Leistungszeitraum, wie er auf die Rechnung kommt.
    *
@@ -642,48 +642,20 @@ export default function InvoicesView() {
    * später gebuchte Nacharbeit soll den Zeitraum nicht verschieben, den der
    * Betrieb dem Kunden gegenüber nennen will.
    */
-  const [leistungVon, setLeistungVon] = useState('');
-  const [leistungBis, setLeistungBis] = useState('');
+  const [vonFeld, setLeistungVon] = useState('');
+  const [bisFeld, setLeistungBis] = useState('');
+  // Auf der Sammelrechnung hat jede Baustelle ihren Zeitraum; die Rechnung umfasst sie alle.
+  const { von: leistungVon, bis: leistungBis } = sammel ? gesamtzeitraum(preview.positions) : { von: vonFeld, bis: bisFeld };
   /*
-    Mit welchem Stichtag die Vorschau entstand (`null` = ohne) und die Tage
-    aller offenen Belege der Baustelle — für den Hinweis, wenn „Leistung bis“
-    nicht mehr zu dem passt, was die Vorschau enthält.
+    WAS DIE VORSCHAU JE BAUSTELLE WEISS — Hinweise und Vorschläge neben den
+    Positionen, auf einer Sammelrechnung mehrmals. `bausteine` ist der
+    nachgeladene Baustein, der sie zusammenstellt und zeigt; er ist da, bevor
+    eine Vorschau dasteht.
   */
-  const [stichtag, setStichtag] = useState<string | null>(null);
-  const [belegDaten, setBelegDaten] = useState<string[]>([]);
-  /*
-    AUSGEGEBENES MATERIAL OHNE SCHEIN (23.10.2026) — Vorschläge zur
-    Vorschau, nur bei Regie. `uebernommen`: welche schon als Position
-    dastehen. `ausgabenFehler`: die Abfrage kam nicht.
-  */
-  const [vorschlaege, setVorschlaege] = useState<MaterialVorschlag[]>([]);
-  const [uebernommen, setUebernommen] = useState<string[]>([]);
-  /** Zurückgegeben, aber schon verrechnet (M7) — der Kunde braucht eine Gutschrift. */
-  const [gutschriften, setGutschriften] = useState<MaterialVorschlag[]>([]);
-  /*
-    DER VEREINBARTE PREIS DER WARTUNG (Testbericht Runde 6, M9) — Vorschläge
-    wie beim Material, übernommen auf Klick. `ohneBelege`: die Vorschau steht,
-    obwohl es nichts Offenes gibt; die Zeile sagt es, statt einer Fehlermeldung
-    ohne Vorschau.
-  */
-  const [wartungVorschlaege, setWartungVorschlaege] = useState<WartungVorschlag[]>([]);
-  const [ohneBelege, setOhneBelege] = useState<string | null>(null);
-  const [ausgabenFehler, setAusgabenFehler] = useState(false);
+  const [staende, setStaende] = useState<VorschauStand[]>([]);
+  const [bausteine, setBausteine] = useState<typeof import('./zusammenstellen') | null>(null);
   /** Der Kunde der Baustelle ließ sich beim Zusammenstellen nicht laden — die Vorschau sagt es. */
   const [kundeFehler, setKundeFehler] = useState(false);
-  /*
-    Zwei Hinweise zum Material der Scheine (24.10.2026): ein Schein im schon
-    abgerechneten Zeitraum, und Entwürfe, deren Material abgezogen ist.
-  */
-  const [nachgetragen, setNachgetragen] = useState<NachgetragenerSchein[]>([]);
-  const [entwuerfe, setEntwuerfe] = useState<OffenerEntwurf[]>([]);
-  /*
-    Material zwischen Teil- und Schlussrechnung (Testbericht Runde 6, M4):
-    was spätere Scheine tragen und deshalb nicht vorgeschlagen ist, und
-    Scheine dieser Rechnung, deren Material eine frühere schon ohne Schein trägt.
-  */
-  const [spaeterGetragen, setSpaeterGetragen] = useState<MaterialVorschlag[]>([]);
-  const [schonOhneSchein, setSchonOhneSchein] = useState<SchonOhneSchein[]>([]);
   /**
    * Bauleistung mit Übergang der Steuerschuld (§ 19 Abs 1a UStG).
    *
@@ -838,6 +810,8 @@ export default function InvoicesView() {
     setRuecklassTag(undefined);
     setRuecklassVon(undefined);
     setTeileDerBaustelle([]);
+    setWeitere([]);
+    setSammelBis('');
     setArtWahl('einzel');
     setAbzugsfaehig([]);
     setGewaehlteAbzuege([]);
@@ -852,7 +826,7 @@ export default function InvoicesView() {
   };
   /** Verwerfen beendet die Rechnung, die gerade entsteht — angelegt ist bis dahin nichts. */
   const vorschauVerwerfen = () => {
-    setPreview(null);
+    vorschauLeeren();
     rechnungsangabenZuruecksetzen();
   };
   /** Die neue Rechnung ersetzt keine mehr — die alte bleibt, wie sie ist (V6). */
@@ -1102,7 +1076,7 @@ export default function InvoicesView() {
       setArtWahl('anzahlung');
       setGewaehlteAbzuege([]);
     }
-    setPreview(null);
+    vorschauLeeren();
     erstellenOeffnen();
     setSuchparameter((alt) => {
       const rest = new URLSearchParams(alt);
@@ -1214,7 +1188,7 @@ export default function InvoicesView() {
       ? basis
       : serverTreffer ??
         basis.filter((i) =>
-          [i.invoiceNumber, i.customerName, i.projectNumber].some((v) =>
+          [i.invoiceNumber, i.customerName, i.projectNumber, i.weitereBaustellen].some((v) =>
             v?.toLowerCase().includes(q),
           ),
         );
@@ -1610,8 +1584,15 @@ export default function InvoicesView() {
     const schluss = (zahlungFuer.art ?? 'einzel') === 'einzel' || zahlungFuer.art === 'schluss';
     if (schluss && zahlungFuer.projectNumber && isGF(user.role)
       && zahlstand({ ...zahlungFuer, bezahltBetrag: bezahltJetzt }).rest <= 0) {
-      const [baustelle] = await listProjectsByNumbers(zahlungFuer.companyId, [zahlungFuer.projectNumber]).catch(() => []);
-      if (baustelle && baustelle.status !== 'Abgeschlossen') {
+      const offen = (await listProjectsByNumbers(zahlungFuer.companyId, alleBaustellen(zahlungFuer).split(', ')).catch(() => []))
+        .filter((p) => p.status !== 'Abgeschlossen');
+      const [baustelle] = offen;
+      // Eine Sammelrechnung schließt nichts allein ab: die Meldung nennt, welche Baustellen noch laufen.
+      if (offen.length > 1) {
+        toast.success(`Zahlung erfasst — ${zahlungFuer.invoiceNumber} ist bezahlt. Noch nicht abgeschlossen: ${offen.map((p) => p.projectNumber).join(', ')}`);
+        return;
+      }
+      if (baustelle) {
         toast.success(`Zahlung erfasst — ${zahlungFuer.invoiceNumber} ist bezahlt`, {
           label: 'Baustelle abschließen',
           onClick: () => navigate(`/admin-projects/${baustelle.id}?abschliessen=1`),
@@ -1683,6 +1664,10 @@ export default function InvoicesView() {
   const empfaengerKennung = empfaengerId || (baustelleDerVorschau?.rechnungAn ? kundeDerVorschau?.id : undefined);
   const zustellungId = (zustellungWahl === undefined ? kundeDerVorschau?.zustellungAn : zustellungWahl) || '';
   const [zustellungPerson, setZustellungPerson] = useKunde(user?.companyId, zustellungId);
+  /** Entsteht (auch nur eine Baustelle) nach Aufwand? Nur dafür gilt der Nachlass des Kunden (G-11). */
+  const giltNachAufwand = (positionen: readonly InvoicePosition[]) => (istSammel(positionen)
+    ? bloecke(positionen).some((b) => b.angabe.nachAufwand)
+    : art !== 'anzahlung' && (baustelleDerVorschau?.billingMode ?? 'Regie') === 'Regie');
   /** Ein anderer Empfänger bringt seine UID, seine Konditionen und seine Zustellung mit. */
   function empfaengerWaehlen(id: string, k: WithId<Customer> | null) {
     if (k) setKunden((alt) => ohneDoppelte([...alt, k]));
@@ -1692,7 +1677,7 @@ export default function InvoicesView() {
     setKundenUid(neu?.vatId?.trim() ?? '');
     setUidInKunden(true);
     // Der Nachlass wechselt nur, wo er unberührt ist: vorbelegt vom bisherigen Empfänger, oder es gab keinen (G-11).
-    const nachAufwand = art !== 'anzahlung' && (baustelleDerVorschau?.billingMode ?? 'Regie') === 'Regie';
+    const nachAufwand = giltNachAufwand(preview?.positions ?? []);
     const vomNeuen = nachlassDesKunden(neu);
     if (nachAufwand && gleicherRabatt(rabatt, nachlassDesKunden(kundeDerVorschau))) {
       nachlassFuer.current = vomNeuen ? projectNumber : '';
@@ -1778,10 +1763,15 @@ export default function InvoicesView() {
     );
   }
 
+  /** Eine Zeile dazu — ans Ende, auf der Sammelrechnung ans Ende ihrer Baustelle. */
+  function dazu(zeile: InvoicePosition, nummer?: string) {
+    setPreview((p) => (p ? recalc(p, zeileDazu(p.positions, zeile, nummer), satz, rabatt) : p));
+  }
+
   /** Einen Vorschlag aus dem ausgegebenen Material als Position übernehmen. */
-  function vorschlagUebernehmen(v: MaterialVorschlag) {
-    setPreview((p) => (p ? recalc(p, [...p.positions, alsPosition(v)], satz, rabatt) : p));
-    setUebernommen((u) => [...u, v.schluessel]);
+  function vorschlagUebernehmen(v: MaterialVorschlag, nummer: string) {
+    dazu(alsPosition(v), nummer);
+    setStaende((alle) => alle.map((s) => (s.projectNumber === nummer ? { ...s, uebernommen: [...s.uebernommen, v.schluessel] } : s)));
   }
 
   /**
@@ -1792,26 +1782,25 @@ export default function InvoicesView() {
    * Die Zeile trägt die Kennung der Wartung (M01e): sie geht mit der Zeile
    * auf die Rechnung und mit ihr wieder weg, wenn jemand sie entfernt.
    */
-  function wartungUebernehmen(v: WartungVorschlag) {
-    setPreview((p) => (p ? recalc(p, [...p.positions, wartungAlsVorschauzeile(v)], satz, rabatt) : p));
-    if (v.am && !leistungVon && !leistungBis) {
-      setLeistungVon(v.am);
-      setLeistungBis(v.am);
+  function wartungUebernehmen(v: WartungVorschlag, nummer: string) {
+    dazu(wartungAlsVorschauzeile(v), nummer);
+    if (!v.am) return;
+    const am = v.am;
+    if (sammel) {
+      setPreview((p) => (p ? {
+        ...p,
+        positions: p.positions.map((z) => (z.baustelle?.projectNumber === nummer && !z.baustelle.von && !z.baustelle.bis
+          ? { ...z, baustelle: { ...z.baustelle, von: am, bis: am } } : z)),
+      } : p));
+    } else if (!leistungVon && !leistungBis) {
+      setLeistungVon(am);
+      setLeistungBis(am);
     }
   }
 
   /** Eigene Zeile anlegen — leer oder als vorbereitete Pauschale. */
-  function neuePos(label = '', qty = 1, unit = 'Stk') {
-    setPreview((p) =>
-      p
-        ? recalc(
-            p,
-            [...p.positions, { label, qty, unit, unitPrice: 0, netto: 0 }],
-            satz,
-            rabatt,
-          )
-        : p,
-    );
+  function neuePos(label = '', qty = 1, unit = 'Stk', nummer?: string) {
+    dazu({ label, qty, unit, unitPrice: 0, netto: 0 }, nummer);
   }
 
   /*
@@ -1822,21 +1811,30 @@ export default function InvoicesView() {
     Zeile schon etwas trägt — sonst legte jedes Enter noch eine leere an.
   */
   const positionenRef = useRef<HTMLTableSectionElement>(null);
-  const neueZeileFokus = useRef(false);
+  /** In welchen Block die neue Zeile kam — `''` heißt: ans Ende der Rechnung. */
+  const neueZeileFokus = useRef<string | null>(null);
+  const bloeckeDerVorschau = useMemo(() => (sammel ? bloecke(preview.positions) : []), [sammel, preview]);
   function naechstePosition(e: ReactKeyboardEvent<HTMLTableSectionElement>) {
     if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.nativeEvent.isComposing || !preview) return;
     const feld = e.target as HTMLElement;
-    const letzte = preview.positions[preview.positions.length - 1];
-    if (!feld.matches('input') || !e.currentTarget.lastElementChild?.contains(feld) || istLeereZeile(letzte)) return;
+    // Auf der Sammelrechnung endet jede Baustelle für sich: ihre letzte Zeile steht vor ihrer Summe.
+    const danach = feld.closest('tr')?.nextElementSibling;
+    const block = bloeckeDerVorschau.find((b) => b.angabe.projectNumber === danach?.getAttribute('data-ende'));
+    const letzte = preview.positions[(block?.ende ?? preview.positions.length) - 1];
+    if (!feld.matches('input') || (danach && !block) || !istPreiszeile(letzte) || istLeereZeile(letzte)) return;
     e.preventDefault();
-    neueZeileFokus.current = true;
-    neuePos();
+    neueZeileFokus.current = block?.angabe.projectNumber ?? '';
+    neuePos('', 1, 'Stk', block?.angabe.projectNumber);
   }
+  const nachlaesse = useMemo(() => nachlassJe(bloeckeDerVorschau, rabatt), [bloeckeDerVorschau, rabatt]);
   const zeilenZahl = preview?.positions.length ?? 0;
   useEffect(() => {
-    if (!neueZeileFokus.current) return;
-    neueZeileFokus.current = false;
-    positionenRef.current?.lastElementChild?.querySelector('textarea')?.focus();
+    const nummer = neueZeileFokus.current;
+    if (nummer === null) return;
+    neueZeileFokus.current = null;
+    const zeilen = [...(positionenRef.current?.children ?? [])];
+    const ende = nummer ? zeilen.findIndex((z) => z.getAttribute('data-ende') === nummer) : zeilen.length;
+    zeilen[ende - 1]?.querySelector('textarea')?.focus();
   }, [zeilenZahl]);
 
   /*
@@ -1852,6 +1850,11 @@ export default function InvoicesView() {
     knoepfe[knoepfe.length - 1]?.click();
   }
 
+  /** Womit `./zusammenstellen` arbeitet — für jede Baustelle dasselbe. */
+  const zumZusammenstellen = (companyId: string, bis?: string) => ({
+    companyId, company, art, rates, satz, anzahlungProzent, bis, melde: setNebenFehler,
+  });
+
   /**
    * Positionen zusammenstellen und zur Kontrolle anzeigen — noch nichts schreiben.
    *
@@ -1864,362 +1867,130 @@ export default function InvoicesView() {
     setBusy(true);
     setError(null);
     setHinweis(null);
-    setPauschalAus(null);
-    setNachAufmass(false);
-    setStichtag(null);
-    setBelegDaten([]);
-    setVorschlaege([]);
-    setGutschriften([]);
-    setUebernommen([]);
-    setWartungVorschlaege([]);
-    setOhneBelege(null);
-    setAusgabenFehler(false);
-    setNachgetragen([]);
-    setEntwuerfe([]);
-    setSpaeterGetragen([]);
-    setSchonOhneSchein([]);
+    const dieses = ++zusammenstellung.current;
+    const gilt = () => dieses === zusammenstellung.current;
     try {
-      const {
-        nachgetrageneScheine, offeneEntwuerfe, schonOhneScheinVerrechnet,
-        einheitspreisVorschau, leistungNachAngebot, pauschalAngebot, pauschaleVerrechnetMit, pauschalVorschau,
-      } = await import('./zusammenstellen');
-      /*
-        EINE ANZAHLUNG KOMMT NICHT AUS DEN ZEITEINTRÄGEN — es gibt noch keine.
-
-        Sie ist Geld auf eine Leistung, die erst kommt; sie verbraucht deshalb
-        auch keine Belege. Genau daran hängt später der Abzug: nur eine
-        Rechnung, die nichts verbraucht hat, darf die Schlussrechnung kürzen.
-        Stünden hier Stunden drin, wären sie als verrechnet markiert, fielen
-        aus der Schlussrechnung heraus — und der Abzug zöge sie ein zweites
-        Mal ab.
-
-        Der Betrag steht auf null und ist in der Positionszeile zu setzen. Die
-        Null ist dort rot: sie sieht aus wie ein Preis, ist aber eine fehlende
-        Entscheidung.
-      */
-      if (art === 'anzahlung') {
-        /*
-          ALS ANTEIL VOM ANGEBOT (Testbericht 30.09.2026, M20): mit einem
-          angenommenen Angebot steht der Betrag schon da, und der
-          voraussichtliche Zeitraum kommt aus Beginn und Ende der Baustelle.
-          Ohne Angebot bleibt es bei der Null — siehe `anzahlung.ts`.
-        */
-        const baustelle = projects.find((x) => x.projectNumber === projectNumber);
-        /*
-          NACH DER SCHLUSSRECHNUNG KEINE ANZAHLUNG MEHR (Durchsicht
-          09.11.2026). Die Schlussrechnung ist schon gestellt und zieht ab,
-          was vor ihr kam; eine Anzahlung danach zöge niemand mehr ab, und
-          ihre Steuer stünde zweimal auf Belegen (§ 11 Abs 12 UStG). Kommt
-          die Abfrage nicht, entsteht keine Vorschau — wie bei den übrigen
-          Arten. Die Datenbank weist den Fall ebenso ab.
-        */
-        const [angebote, derBaustelle] = await Promise.all([
-          // Nur die angenommenen, aber alle (A-4): sie tragen den Betrag der Anzahlung.
-          baustelle?.id ? listAngenommeneFuerProjekt(user.companyId, baustelle.id) : Promise.resolve([]),
-          listInvoicesForProject(user.companyId, projectNumber).catch(() => null),
-        ]);
-        if (!derBaustelle) {
-          setPreview(null);
-          setError(
-            'Die bisherigen Rechnungen dieser Baustelle konnten nicht geladen werden. Ohne sie lässt '
-              + 'sich nicht ausschließen, dass die Schlussrechnung schon gestellt ist — bitte noch '
-              + 'einmal vorbereiten.',
-          );
-          return;
-        }
-        const schlussDavor = gueltigeSchlussrechnung(derBaustelle, projectNumber);
-        if (schlussDavor) {
-          setPreview(null);
-          setHinweis(nachSchlussrechnungText('anzahlung', schlussDavor.invoiceNumber));
-          return;
-        }
-        const angebot = pauschalAngebot(angebote);
-        setAnzahlungOhneAngebot(!angebot);
-        await vorschauUebernehmen(
-          anzahlungVorschau({ angebot, prozent: anzahlungProzent, baustelle, vatRate: satz }),
+      const mod = await import('./zusammenstellen');
+      setBausteine(mod);
+      if (weitere.length > 0) {
+        const ergebnis = await mod.sammelZusammenstellen(
+          [projectNumber, ...weitere.map((b) => b.projectNumber)], empfaengerKennung, zumZusammenstellen(user.companyId, bis || sammelBis || undefined),
         );
+        if (!gilt()) return;
+        if (!('bloecke' in ergebnis)) return nichtZusammengestellt(ergebnis);
+        await vorschauUebernehmen(mod.sammelVorschau(ergebnis.bloecke.flat(), ergebnis.staende), ergebnis.staende, gilt);
         return;
       }
-      /**
-       * Nur die Eintraege DIESER Baustelle.
-       *
-       * Vorher wurde jeder Zeiteintrag des Betriebs geladen, um eine einzige
-       * Baustelle abzurechnen — bei zwanzig Monteuren und drei Jahren rund
-       * 15.000 Dokumente fuer eine Rechnung ueber vielleicht vierzig
-       * Stunden. `listEntriesForProjects` sucht ausserdem nach mehreren
-       * Schreibweisen der Baustellennummer und findet damit auch Buchungen
-       * mit fuehrendem „PR-" aus Altbestaenden — dieselbe Angleichung, die
-       * `assembleInvoice` beim Filtern ohnehin vornimmt. Am Ergebnis der
-       * Rechnung aendert sich also nichts, nur an der Menge.
-       */
-      /*
-        Scheine und Katalog laufen NEBEN den Zeiteintraegen, nicht davor.
-
-        Sie liefern das Material. Schlaegt eines davon fehl, soll die Rechnung
-        trotzdem entstehen — mit den Stunden allein und einem Hinweis, statt
-        gar nicht. Ein Betrieb, der abrechnen will, wartet sonst auf eine
-        Abfrage, die mit seinen Stunden nichts zu tun hat.
-      */
-      /*
-        WAS SCHON VERRECHNET IST, KOMMT AUS ALLEN RECHNUNGEN DER BAUSTELLE
-        (Prüflauf 25.09.2026, P2-03) — nicht aus den fünfzig jüngsten, die
-        die Liste gerade zeigt. Stand ein Schein auf einer älteren Rechnung,
-        kam sein Material sonst ein zweites Mal auf die Rechnung. Kommt die
-        Abfrage nicht, entsteht keine Vorschau: eine, die doppelt verrechnen
-        könnte, ist schlechter als keine.
-      */
-      const baustelle = projects.find((x) => x.projectNumber === projectNumber);
-      const nachAngebot =
-        baustelle?.billingMode === 'Pauschal' || baustelle?.billingMode === 'Einheitspreis';
-      const [entries, scheine, derBaustelle, ausgabenAlle, wartungen] = await Promise.all([
-        istAn(company?.modules, 'zeiterfassung') ? listEntriesForProjects(user.companyId, [projectNumber]) : Promise.resolve([]),
-        listWorkSheetsForProject(user.companyId, projectNumber).catch(() => {
-          setNebenFehler('Die Handwerksscheine');
-          return [];
-        }),
-        listInvoicesForProject(user.companyId, projectNumber).catch(() => null),
-        /*
-          Was das Lager ausgegeben hat. Vorgeschlagen wird es nur bei Regie;
-          Pauschale und Einheitspreis rechnen nach dem Angebot ab — ihre
-          Schlussrechnung verknüpft es aber (M2), sonst stünde es nach einem
-          Wechsel auf Regie noch einmal im Vorschlag. Kommt es nicht, entsteht
-          die Rechnung trotzdem; eine Zeile sagt, was dabei gilt.
-        */
-        ausgegebenesMaterial(projectNumber).catch(() => {
-          setAusgabenFehler(true);
-          return [] as Ausgabe[];
-        }),
-        /*
-          Die Wartungen dieser Baustelle — für ihren vereinbarten Preis (M9).
-          Kommen sie nicht, entsteht die Rechnung trotzdem; die Zeile oben
-          sagt, was fehlt.
-        */
-        wartungenDerBaustelle(user.companyId, projectNumber).catch(() => {
-          setNebenFehler('Die Wartungen dieser Baustelle');
-          return [];
-        }),
-      ]);
-      /*
-        PREISE NUR FÜR DAS MATERIAL AUF DEN SCHEINEN (19.10.2026) — aus dem
-        ganzen Katalog, nicht aus den ersten tausend Artikeln. Vorher fand
-        ein Artikel hinter dieser Grenze (nach einem DATANORM-Import) seinen
-        Preis nicht und kam mit 0,00 € auf die Rechnung. Dazu die Artikel,
-        auf die eine Zeile über ihre Kennung zeigt (seit 24.10.2026): über sie
-        kommt der Preis auch nach einer Umbenennung.
-      */
-      const katalog = await Promise.all([
-        katalogNachNamen(
-          user.companyId,
-          [
-            ...scheine.flatMap((s) => (s.material ?? []).map((z) => z.name ?? '')),
-            ...ausgabenAlle.map((a) => a.name),
-          ],
-        ),
-        katalogNachIds(
-          user.companyId,
-          [
-            ...scheine.flatMap((s) => (s.material ?? []).flatMap((z) => (z.materialId ? [z.materialId] : []))),
-            ...ausgabenAlle.flatMap((a) => (a.materialId ? [a.materialId] : [])),
-          ],
-        ),
-      ])
-        .then(([nachName, nachId]) => [...new Map([...nachName, ...nachId].map((m) => [m.id, m])).values()])
-        .catch(() => {
-          setNebenFehler('Der Materialkatalog');
-          return [];
-        });
-      if (!derBaustelle) {
-        setPreview(null);
-        setError(
-          'Die bisherigen Rechnungen dieser Baustelle konnten nicht geladen werden. Ohne sie lässt '
-            + 'sich nicht ausschließen, dass Material ein zweites Mal verrechnet wird — bitte noch '
-            + 'einmal zusammenstellen.',
-        );
-        return;
-      }
-      /*
-        EINE BAUSTELLE HAT EINE SCHLUSSRECHNUNG (Testbericht Runde 6, M7).
-        Nach RE-2026-1510 stellte „Neue Rechnung“ wieder eine Schlussrechnung
-        über dieselbe Baustelle zusammen. Was nach der Schlussrechnung noch
-        geleistet wird, geht als „Rechnung“; soll die Schlussrechnung selbst
-        anders aussehen, wird sie storniert und neu ausgestellt. Die
-        Datenbank weist eine zweite gültige ebenso ab.
-      */
-      /*
-        Ebenso keine Teilrechnung danach (Durchsicht 09.11.2026): auf eine
-        Pauschale wäre sie ein Teilbetrag, den die Schlussrechnung nicht
-        mehr abzieht; nach Regie ist das, was nach der Endabrechnung kommt,
-        eine „Rechnung“.
-      */
-      const schonSchluss = art === 'schluss' || art === 'teil' ? gueltigeSchlussrechnung(derBaustelle, projectNumber) : null;
-      if (schonSchluss) {
-        setPreview(null);
-        setHinweis(
-          art === 'schluss'
-            ? `Für diese Baustelle gibt es schon die Schlussrechnung ${schonSchluss.invoiceNumber}. Eine zweite gibt es `
-              + 'nicht: Was danach noch geleistet wurde, bitte als „Rechnung“ zusammenstellen — oder '
-              + `${schonSchluss.invoiceNumber} stornieren und die Schlussrechnung neu ausstellen.`
-            : nachSchlussrechnungText('teil', schonSchluss.invoiceNumber),
-        );
-        return;
-      }
-      // Was auf einer bestehenden Rechnung steht, kommt nicht noch einmal.
-      // Ein STORNIERTER Beleg zaehlt dabei nicht — sein Material ist wieder
-      // offen.
-      /*
-        Dazu die Scheine ohne Material, deren Tag eine gültige Rechnung schon
-        abgerechnet hat (A1, 12.11.2026): bis dahin verknüpfte die Rechnung
-        sie nicht. Ohne diese Regel kämen sie auf die nächste Rechnung und
-        zögen deren Leistungszeitraum in einen schon abgerechneten zurück.
-      */
-      // Dazu die Ersatzscheine verrechneter Scheine (P4): sie erben die Verrechnung.
-      const bereitsVerrechnet = mitErsatz(scheine, [
-        ...verrechneteScheine(derBaustelle),
-        ...inAbgerechnetemZeitraum(scheine, derBaustelle),
-      ]);
-      const ausWartung = wartungsVorschlaege(wartungen, derBaustelle, projectNumber);
-      /*
-        DER STICHTAG GILT NUR BEI REGIE. Pauschale und Einheitspreis rechnen
-        nach dem Angebot ab; ihre Schlussrechnung verknüpft alle offenen
-        Belege, damit danach nichts als „nicht verrechnet“ übrig bleibt.
-      */
-      const assembled = assembleInvoice(projectNumber, entries, rates, {
-        scheine,
-        katalog,
-        bereitsVerrechnet,
-      }, nachtzeitVon(company), nachAngebot ? undefined : bis);
-      /*
-        PAUSCHALBAUSTELLE: das Angebot ist die Rechnung, nicht die Stunden
-        (Launch-Check, K3 — siehe `pauschale.ts`). Auch ohne eine einzige
-        gebuchte Stunde: eine Pauschale lässt sich verrechnen, bevor der
-        Monteur fertig gebucht hat.
-      */
-      if (nachAngebot) {
-        const einheitspreis = baustelle.billingMode === 'Einheitspreis';
-        const angebote = baustelle.id
-          // Alle angenommenen (A-4): vorher höchstens 20 Angebote, ein Nachtrag konnte still fehlen.
-          ? await listAngenommeneFuerProjekt(user.companyId, baustelle.id)
-          : [];
-        const schon = art === 'teil' ? null : pauschaleVerrechnetMit(derBaustelle, projectNumber);
-        if (schon) {
-          setPreview(null);
-          setHinweis(
-            // Derselbe Weg, den die Datenbank beim Ausstellen nennt: „eigene Rechnung nach Vereinbarung“ gab es nicht (Dezember 2026).
-            (einheitspreis
-              ? `Einheitspreisbaustelle: die Leistung ist mit ${schon} bereits verrechnet.`
-              : `Pauschalbaustelle: die Pauschale ist mit ${schon} bereits verrechnet. Stunden und Material danach sind darin enthalten.`)
-            + ` Mehrarbeit außerhalb des Angebots verrechnet, wer die Baustelle in der Akte auf „Regie“ stellt — oder ${schon} stornieren und neu ausstellen.`,
-          );
-          return;
-        }
-        const angebot = pauschalAngebot(angebote);
-        setPauschalAus(angebot ? `${angebot.quoteNumber} (${euro(angebot.totalNetto)} netto)` : '');
-        setNachAufmass(einheitspreis);
-        const vorschau = einheitspreis
-          ? einheitspreisVorschau(art, assembled, angebot, satz)
-          : pauschalVorschau(art, assembled, angebot, satz);
-        /*
-          BEGINN UND ENDE DER BAUSTELLE, wenn die Belege keinen Zeitraum
-          hergeben (Testbericht Runde 6, M8) — siehe `leistungNachAngebot`.
-        */
-        vorschau.leistung = leistungNachAngebot(vorschau.leistung, baustelle, todayStr());
-        /*
-          M2: die Pauschale enthält das ausgegebene Material — die Rechnung
-          über sie verknüpft es, wie ihre Stunden und Scheine. Die
-          Teilrechnung ist ein Teilbetrag und verbraucht nichts.
-        */
-        if (art !== 'teil') Object.assign(vorschau, ausgabenVerknuepfung(ausgabenAlle));
-        await vorschauUebernehmen(vorschau);
-        setWartungVorschlaege(ausWartung);
-        return;
-      }
-      /*
-        AUSGEGEBENES MATERIAL GEGEN DIE SCHEINE. Abgezogen wird, was auf den
-        Scheinen dieser Rechnung steht — und auf Entwürfen, die noch
-        unterschrieben werden: ihr Material kommt mit dem Schein. Die Tage
-        der Ausgaben gehören in den Leistungszeitraum, denn diese Rechnung
-        rechnet sie ab (verknüpft je Ausgabe, M2).
-      */
-      const ausgaben = bis ? ausgabenAlle.filter((a) => a.datum <= bis) : ausgabenAlle;
-      /*
-        VERRECHNET IST, WAS DIESE RECHNUNG SIEHT (M2): jede Ausgabe bis zum
-        Stichtag, übernommen oder nicht. Was danach ausgegeben wird — auch am
-        selben Tag, auch eine spät abgehakte Rüstliste —, bleibt offen.
-      */
-      Object.assign(assembled, ausgabenVerknuepfung(ausgaben));
-      /*
-        MIT STICHTAG ZÄHLEN AUCH DIE SPÄTEREN SCHEINE (Testbericht Runde 6,
-        M4): was sie über das danach Ausgegebene hinaus tragen, kommt mit
-        ihnen auf die nächste Rechnung und wird hier nicht vorgeschlagen.
-      */
-      const { vorschlaege: vorschlag, spaeterGetragen: spaeterAbgezogen, zurueckVerrechnet } = materialAbgleich(
-        ausgaben,
-        scheine.filter((s) =>
-          ((s.status === 'Unterschrieben' && !bereitsVerrechnet.has(s.id)) || s.status === 'Entwurf')
-          && (!bis || s.datum <= bis)),
-        katalog,
-        bis
-          ? {
-              ausgaben: ausgabenAlle.filter((a) => a.datum > bis),
-              scheine: scheine.filter((s) =>
-                s.status === 'Unterschrieben' && !bereitsVerrechnet.has(s.id) && s.datum > bis),
-            }
-          : undefined,
-      );
-      if (ausgaben.length > 0) {
-        assembled.leistung = leistungszeitraum([
-          assembled.leistung?.von, assembled.leistung?.bis, ...ausgaben.map((a) => a.datum),
-        ]);
-      }
-      /*
-        NICHTS OFFEN IST KEIN FEHLER (Testbericht Runde 6, M9). Vorher stand
-        hier eine Fehlermeldung und keine Vorschau — eine Wartung zum
-        Pauschalpreis oder eine vereinbarte Leistung ohne Buchung liess sich
-        so gar nicht verrechnen. Jetzt steht die leere Vorschau mit „Position
-        hinzufügen“ da. Eine leere Rechnung entsteht trotzdem nie: ohne
-        Position oder bei null Euro bleibt der Knopf gesperrt, und die
-        Datenbank weist beides ab (`rechnung_anlegen`).
-      */
-      const nichtsOffen = assembled.positions.length === 0 && vorschlag.length === 0;
-      await vorschauUebernehmen(assembled);
-      setOhneBelege(
-        nichtsOffen
-          ? bis
-            ? `Bis zum ${datumAT(bis)} gibt es keine offenen Stunden und kein offenes Material für diese Baustelle.`
-            : 'Keine offenen Stunden und kein offenes Material für diese Baustelle.'
-          : null,
-      );
-      setWartungVorschlaege(ausWartung);
-      setVorschlaege(vorschlag);
-      setGutschriften(zurueckVerrechnet);
-      setSpaeterGetragen(spaeterAbgezogen);
-      setVorschauScheine({
-        projectNumber,
-        scheine,
-        offen: new Set(scheine.filter((s) => s.status === 'Unterschrieben' && !bereitsVerrechnet.has(s.id)).map((s) => s.id)),
+      const ergebnis = await mod.baustelleZusammenstellen({
+        ...zumZusammenstellen(user.companyId, bis), projectNumber, baustelle: baustelleDerVorschau,
       });
-      const scheineDerRechnung = scheine.filter((s) => assembled.linkedWorkSheets.includes(s.id));
-      const nachgetrageneHier = nachgetrageneScheine(scheineDerRechnung, derBaustelle);
-      setNachgetragen(nachgetrageneHier);
-      setSchonOhneSchein(schonOhneScheinVerrechnet(scheineDerRechnung, derBaustelle, scheine, nachgetrageneHier));
-      setEntwuerfe(offeneEntwuerfe(scheine, ausgaben, bis));
-      setBelegDaten([
-        ...offeneBelegDaten(projectNumber, entries, scheine, bereitsVerrechnet),
-        ...ausgabenAlle.map((a) => a.datum),
-      ]);
-      if (bis) {
-        setStichtag(bis);
-        /*
-          Der gewählte Tag bleibt „Leistung bis“, auch wenn der letzte Beleg
-          davor liegt: der Betrieb hat diesen Zeitraum abgerechnet.
-        */
-        setLeistungBis(bis);
-      }
+      if (!gilt()) return;
+      if (!('stand' in ergebnis)) return nichtZusammengestellt(ergebnis);
+      await vorschauUebernehmen(ergebnis.vorschau, [ergebnis.stand], gilt);
+      /*
+        Der gewählte Tag bleibt „Leistung bis“, auch wenn der letzte Beleg
+        davor liegt: der Betrieb hat diesen Zeitraum abgerechnet.
+      */
+      if (gilt() && ergebnis.stand.stichtag) setLeistungBis(ergebnis.stand.stichtag);
     } catch {
-      setError('Die Positionen konnten nicht geladen werden.');
+      if (gilt()) setError('Die Positionen konnten nicht geladen werden.');
     } finally {
-      setBusy(false);
+      if (gilt()) setBusy(false);
     }
+  }
+
+  function nichtZusammengestellt(grund: { hinweis: string } | { fehler: string }) {
+    setPreview(null);
+    setStaende([]);
+    if ('fehler' in grund) setError(grund.fehler);
+    else setHinweis(grund.hinweis);
+  }
+
+  /** Auf der Sammelrechnung nur EINE Baustelle bis zu ihrem Tag neu zusammenstellen — die anderen bleiben, wie sie sind. */
+  async function blockNeu(nummer: string, bis: string) {
+    if (!user || !bausteine) return;
+    setBusy(true);
+    setError(null);
+    const dieses = ++zusammenstellung.current;
+    const gilt = () => dieses === zusammenstellung.current;
+    try {
+      const ergebnis = await bausteine.sammelZusammenstellen([nummer], empfaengerKennung, zumZusammenstellen(user.companyId, bis));
+      if (!gilt()) return;
+      if (!('bloecke' in ergebnis)) {
+        setError('fehler' in ergebnis ? ergebnis.fehler : ergebnis.hinweis);
+        return;
+      }
+      const mitNeuem = (liste: VorschauStand[]) => liste.map((s) => (s.projectNumber === nummer ? ergebnis.staende[0] : s));
+      const alle = mitNeuem(staende);
+      // Auf dem Stand von JETZT: ein inzwischen übernommener Vorschlag stünde sonst wieder da.
+      setStaende(mitNeuem);
+      setPreview((p) => (p
+        ? recalc({ ...p, ...bausteine.verknuepft(alle) }, bausteine.blockErsetzen(p.positions, nummer, ergebnis.bloecke[0]), satz, rabatt)
+        : p));
+    } catch {
+      if (gilt()) setError('Die Positionen konnten nicht geladen werden.');
+    } finally {
+      if (gilt()) setBusy(false);
+    }
+  }
+
+  const empfaengerJetzt = useRef(empfaengerKennung);
+  empfaengerJetzt.current = empfaengerKennung;
+  /** Die Auswahl der weiteren Baustellen öffnen — geladen wird vorher, das Fenster kommt fertig. */
+  async function weitereWaehlen() {
+    if (!empfaengerKennung) return;
+    setAuswahlLaedt(true);
+    try {
+      const [anfang] = await Promise.all([sammelrechnungAuswahl(empfaengerKennung), import('./SammelAuswahlFenster')]);
+      // Inzwischen eine Baustelle eines anderen Empfängers gewählt: seine Liste ist es nicht.
+      if (empfaengerJetzt.current === empfaengerKennung) setAuswahl({ offen: true, anfang });
+    } catch (e) {
+      toast.error(grundAus(e, 'Die Baustellen konnten nicht geladen werden.'));
+    } finally {
+      setAuswahlLaedt(false);
+    }
+  }
+
+  /** Andere Baustellen sind eine andere Rechnung: die Vorschau entsteht neu. */
+  function weitereSetzen(liste: SammelBaustelle[]) {
+    const nummern = (l: SammelBaustelle[]) => l.map((b) => b.projectNumber).sort().join('\n');
+    // „Übernehmen“ ohne Änderung ist keine: was an der Vorschau schon geändert ist, bleibt.
+    if (weitereFuer === empfaengerKennung && nummern(liste) === nummern(weitere)) return;
+    setWeitere(liste);
+    setWeitereFuer(empfaengerKennung);
+    vorschauLeeren();
+    setError(null);
+    setHinweis(null);
+  }
+
+  /**
+   * Eine Baustelle von der Rechnung nehmen; was an den übrigen geändert ist,
+   * bleibt. Bleibt nur die erste, ist es wieder eine gewöhnliche Rechnung —
+   * auch beim Ersatz (V6), dessen Belege sonst niemand mehr zusammenstellen
+   * könnte, solange die alte gilt.
+   */
+  function baustelleEntfernen(nummer: string) {
+    const rest = weitere.filter((b) => b.projectNumber !== nummer);
+    if (!sammel || !bausteine) {
+      weitereSetzen(rest);
+      return;
+    }
+    setWeitere(rest);
+    const alle = staende.filter((s) => s.projectNumber !== nummer);
+    setStaende(alle);
+    const uebrig = bausteine.blockErsetzen(preview.positions, nummer, []);
+    const letzte = rest.length === 0 ? bloecke(uebrig)[0] : undefined;
+    let gilt: InvoiceDiscount | null = rabatt;
+    if (letzte) {
+      setLeistungVon(letzte.angabe.von);
+      setLeistungBis(letzte.angabe.bis);
+      // Eine Pauschale trägt den Rabatt ihres Angebots, nicht den der übrigen Baustellen.
+      if (!letzte.angabe.nachAufwand) {
+        gilt = letzte.angabe.rabatt ?? null;
+        setDiscount(gilt ? { mode: gilt.mode, value: zahlAlsText(gilt.value), label: gilt.label ?? '' } : { mode: 'percent', value: '', label: '' });
+      }
+    }
+    setPreview(recalc({ ...preview, ...bausteine.verknuepft(alle) }, letzte ? letzte.zeilen : uebrig, satz, gilt));
   }
 
   /**
@@ -2230,7 +2001,7 @@ export default function InvoicesView() {
    * eine Anzahlung, die der Kunde längst bezahlt hat. Sie steht damit weder in
    * den offenen Posten noch verlässlich unter den jüngsten Rechnungen.
    */
-  async function vorschauUebernehmen(assembled: AssembledInvoice) {
+  async function vorschauUebernehmen(assembled: AssembledInvoice, neueStaende: VorschauStand[], nochGewollt: () => boolean) {
     /*
       STEUERSATZ UND RABATT GELTEN AUCH FÜR EINE NEU ZUSAMMENGESTELLTE
       VORSCHAU. `assembleInvoice` rechnet mit dem Satz des Betriebs; war
@@ -2271,6 +2042,7 @@ export default function InvoicesView() {
       // Scheitert es, sperrt der Befund den Knopf und nennt dieses Neu-Zusammenstellen als Weg.
       await kundenDazu(user.companyId, [ueber], []).then(([k]) => k && setZustellungPerson(k)).catch(() => undefined);
     }
+    if (!nochGewollt()) return;
     setKundeFehler(nichtGeladen);
     let gilt = assembled.discount ?? rabatt;
     /*
@@ -2280,7 +2052,7 @@ export default function InvoicesView() {
     */
     if (!assembled.discount) {
       const vomKunden = nachlassDesKunden(treffer);
-      const nachAufwand = art !== 'anzahlung' && (baustelle?.billingMode ?? 'Regie') === 'Regie';
+      const nachAufwand = giltNachAufwand(assembled.positions);
       if (nachAufwand && !rabatt && nachlassFuer.current !== projectNumber) gilt = vomKunden;
       else if (!nachAufwand && nachlassFuer.current === projectNumber && gleicherRabatt(rabatt, vomKunden)) gilt = null;
       if (gilt !== rabatt) nachlassFuer.current = gilt ? projectNumber : '';
@@ -2293,6 +2065,8 @@ export default function InvoicesView() {
         label: gilt?.label ?? '',
       });
     }
+    // Zusammen mit der Vorschau: aus den Ständen kommen die Belege der Sammelrechnung.
+    setStaende(neueStaende);
     setPreview(recalc(assembled, assembled.positions, satz, gilt));
     setLeistungVon(assembled.leistung?.von ?? '');
     setLeistungBis(assembled.leistung?.bis ?? '');
@@ -2300,6 +2074,7 @@ export default function InvoicesView() {
     if (!user) return;
     try {
       const derBaustelle = await listInvoicesForProject(user.companyId, projectNumber);
+      if (!nochGewollt()) return;
       const abziehbare = abziehbar(derBaustelle, projectNumber);
       setAbzugsfaehig(abziehbare);
       setTeileDerBaustelle(gueltigeTeile(derBaustelle, projectNumber));
@@ -2328,6 +2103,7 @@ export default function InvoicesView() {
       }
       setAbzugFehler(false);
     } catch {
+      if (!nochGewollt()) return;
       setAbzugsfaehig([]);
       setAbzugFehler(true);
     }
@@ -2355,7 +2131,7 @@ export default function InvoicesView() {
 
   /** Die Vorschau schließen und alles für die nächste Rechnung zurücksetzen. */
   function nachDemAusstellen() {
-    setPreview(null);
+    vorschauLeeren();
     setProjectNumber('');
     // Die nächste Rechnung beginnt mit den Sätzen und Vorgaben des Betriebs (G1, G-2).
     rechnungsangabenZuruecksetzen();
@@ -2374,6 +2150,7 @@ export default function InvoicesView() {
     if (!user) return;
     setError(null);
     setHinweis(null);
+    vorschauLeeren();
     erstellenOeffnen();
     setProjectNumber(alt.projectNumber);
     setArtWahl(alt.art ?? 'einzel');
@@ -2386,12 +2163,13 @@ export default function InvoicesView() {
       skontoProzent: alt.skontoProzent ?? 0,
       skontoTage: alt.skontoProzent ? tage(alt.invoiceDate, alt.skontoBis) : 0,
     });
+    const altRabatt = rabattDerAlten(alt);
     setReverseCharge(!!alt.reverseCharge);
     setSteuerbefreiung(alt.steuerbefreiung ?? company?.steuerbefreiungVorgabe ?? '');
     // Auch „kein Rabatt“ der alten Rechnung ist ihre Angabe.
     nachlassFuer.current = alt.projectNumber;
-    setDiscount(alt.discount
-      ? { mode: alt.discount.mode, value: zahlAlsText(alt.discount.value), label: alt.discount.label ?? '' }
+    setDiscount(altRabatt
+      ? { mode: altRabatt.mode, value: zahlAlsText(altRabatt.value), label: altRabatt.label ?? '' }
       : { mode: 'percent', value: '', label: '' });
     setKundenUid(alt.customerVatId ?? '');
     // Auch „an den Kunden der Baustelle“ und „ohne Zustellung“ sind Angaben der alten Rechnung.
@@ -2419,14 +2197,28 @@ export default function InvoicesView() {
     if (!alt.leistungsnachweis && (alt.linkedEntries?.length ?? 0) > 0) {
       try {
         const ids = new Set(alt.linkedEntries);
-        eintraege = (await listEntriesForProjects(user.companyId, [alt.projectNumber])).filter((e) => ids.has(e.id));
+        eintraege = (await listEntriesForProjects(user.companyId, alt.baustellen?.map((b) => b.projectNumber) ?? [alt.projectNumber])).filter((e) => ids.has(e.id));
       } catch {
         eintraege = [];
       }
     }
     setErsatzNachweis(alt.leistungsnachweis ?? null);
+    const positionen = positionenDerAlten(alt);
+    // Eine Sammelrechnung (E-F5): ihre Baustellen mit den Belegen, die sie schon trägt.
+    let teile: VorschauStand[] = [];
+    if (alt.baustellen) {
+      const mod = await import('./zusammenstellen');
+      setBausteine(mod);
+      teile = alt.baustellen.map((b) => ({
+        ...mod.leererStand(b.projectNumber), belege: b.belege ?? {},
+        entries: eintraege.filter((e) => gleicheBaustelle(e.projectNumber, b.projectNumber)),
+      }));
+      setWeitere(alt.baustellen.slice(1).map((b) => ({ ...LEERE_BAUSTELLE, id: b.projectId ?? b.projectNumber, projectNumber: b.projectNumber })));
+      setWeitereFuer(alt.customerId);
+    } else setWeitere([]);
+    setStaende(teile);
     setPreview(recalc({
-      positions: alt.positions ?? [],
+      positions: positionen,
       subtotalNetto: alt.subtotalNetto ?? alt.totalNetto,
       discount: alt.discount ?? null,
       discountAmount: alt.discountAmount ?? 0,
@@ -2439,7 +2231,7 @@ export default function InvoicesView() {
       leistung: zeitraum,
       materialOhnePreis: [],
       entries: eintraege,
-    }, alt.positions ?? [], satzDerAlten, alt.discount ?? null));
+    }, positionen, satzDerAlten, altRabatt));
     setErsatz({ alt, grund });
     /*
       DIE ABZÜGE DER ALTEN — die Anzahlungen, die sie abzog, sind nach ihrem
@@ -2559,6 +2351,10 @@ export default function InvoicesView() {
         : '„Leistung bis“ liegt vor „Leistung von“ — bitte den Zeitraum berichtigen.');
       return;
     }
+    if (sammelSperre) {
+      setError(sammelSperre);
+      return;
+    }
     // Runde 3, M9/M10 und H3: dieselben Sperren wie am Knopf, falls er doch erreicht wird.
     if (empfaengerBefund) {
       setError(empfaengerBefund.text);
@@ -2668,7 +2464,14 @@ export default function InvoicesView() {
       const anschrift = kunde?.address?.trim() || project?.address || '';
       const baustellenOrt = project?.address?.trim();
       const leistungsort =
-        baustellenOrt && baustellenOrt !== anschrift.trim() ? baustellenOrt : undefined;
+        // Auf der Sammelrechnung steht der Ort bei jeder Baustelle, nicht einer für alle.
+        !sammel && baustellenOrt && baustellenOrt !== anschrift.trim() ? baustellenOrt : undefined;
+      const baustellen = sammel
+        ? teileAus(beleg.positions, rabatt).map((teil, i) => ({
+            ...teil,
+            belege: belegeDesBlocks(staende.find((s) => s.projectNumber === teil.projectNumber)?.belege, bloecke(beleg.positions)[i].zeilen),
+          }))
+        : undefined;
       /*
         JEDER VERSUCH TRÄGT EINE KENNUNG (G2). Bricht die Antwort ab, klärt
         die Ansicht mit ihr, ob die Rechnung entstanden ist — statt das
@@ -2682,7 +2485,7 @@ export default function InvoicesView() {
         Buchung später ändert. Ohne Haken oder ohne Buchungen: keiner.
       */
       // Beim Ersatz der festgehaltene Nachweis der alten Rechnung (V6), sonst aus den Buchungen.
-      const nachweis = appendDetail ? (ersatz && ersatzNachweis ? ersatzNachweis : leistungsnachweisZeilen(beleg)) : [];
+      const nachweis = appendDetail ? (ersatz && ersatzNachweis ? nachweisOhneEntfernte(ersatzNachweis, [projectNumber, ...weitere.map((b) => b.projectNumber)]) : leistungsnachweisZeilen(beleg)) : [];
       const leistungsnachweis = nachweis.length > 0 ? nachweis : null;
       const neueRechnung = {
         projectNumber,
@@ -2695,6 +2498,7 @@ export default function InvoicesView() {
         zahlungszielTage: rates.dueDays,
         // Die Kennung der Wartung gehört in die Abdeckung, nicht auf die Zeile.
         positions: ohneWartungskennung(beleg.positions),
+        ...(baustellen ? { baustellen } : {}),
         vatRate: satz,
         reverseCharge,
         // Leerstring statt undefined: ein fehlendes Feld und ein leeres sind
@@ -2718,7 +2522,8 @@ export default function InvoicesView() {
         subtotalNetto: beleg.subtotalNetto,
         // null statt undefined: „kein Rabatt" soll als bewusster Wert in der
         // Zeile stehen, nicht als fehlendes Feld.
-        discount: rabatt,
+        // Auf der Sammelrechnung die Summe der Nachlässe; woraus sie entstand, steht je Baustelle.
+        discount: sammel ? beleg.discount ?? null : rabatt,
         discountAmount: beleg.discountAmount,
         /*
           DIE FORDERUNG IST DER REST, nicht die volle Leistung. Daran hängen
@@ -2752,7 +2557,8 @@ export default function InvoicesView() {
         // verbraucht — bis diese Rechnung storniert wird.
         linkedWorkSheets: beleg.linkedWorkSheets,
         // Die Wartungen, deren Zeile noch in der Vorschau steht (M01e) — beim Ersatz die der alten (V6).
-        linkedWartungen: ersatz ? (ersatz.alt.linkedWartungen ?? []) : wartungenDerPositionen(beleg.positions),
+        linkedWartungen: !ersatz ? wartungenDerPositionen(beleg.positions)
+          : ersatz.alt.baustellen ? staende.flatMap((s) => s.belege.wartung ?? []) : ersatz.alt.linkedWartungen ?? [],
         leistungsnachweis,
       } satisfies Parameters<typeof rechnungAusstellen>[1];
       /*
@@ -2794,6 +2600,7 @@ export default function InvoicesView() {
           },
           zustellung,
           leistungsort,
+          baustellen,
           invoiceNumber: reserved,
           invoiceDate: ausgestellt.invoiceDate ?? '',
           dueDate: ausgestellt.dueDate ?? '',
@@ -3494,6 +3301,16 @@ export default function InvoicesView() {
   const zeitraumVerdreht = !!leistungVon && !!leistungBis && leistungBis < leistungVon;
 
   /*
+    WAS NUR DIE SAMMELRECHNUNG SPERRT (E-F5): eine Baustelle ohne Zeitraum
+    oder ohne Betrag, und weitere Baustellen, deren Rechnungen an jemand
+    anderen gehen als diese. Die Datenbank sperrt dasselbe
+    (`app.sammelrechnung_teile`).
+  */
+  const sammelSperre = !sammel ? null : weitereFuer !== empfaengerKennung
+    ? 'Die weiteren Baustellen gehören zu einem anderen Empfänger — ihn lassen, oder sie von der Rechnung nehmen.'
+    : sammelFehler(preview.positions, rabatt);
+
+  /*
     TAUGT DIE ANSCHRIFT FÜR DIE E-RECHNUNG? (Testbericht Runde 6, M6) Mit
     derselben Zerlegung wie die E-Rechnung selbst (`anschriftZerlegen`) — nicht
     mit einer zweiten Regel. Eine Warnung, keine Sperre: das PDF ist mit
@@ -3528,7 +3345,7 @@ export default function InvoicesView() {
   /** Wie die Auswahl der Art: neu zusammenstellen, weil die Art bestimmt, woraus die Positionen entstehen. */
   function alsSchlussrechnung() {
     setArtWahl('schluss');
-    setPreview(null);
+    vorschauLeeren();
     setGewaehlteAbzuege([]);
     setError(null);
     setHinweis(null);
@@ -3536,44 +3353,6 @@ export default function InvoicesView() {
     auswahl?.scrollIntoView?.({ block: 'center' });
     auswahl?.focus();
   }
-
-  /*
-    Der Abgleich hängt an der Vorschau, nicht an der Liste: verglichen wird,
-    was DIESE Rechnung nehmen würde, gegen die Scheine derselben Baustelle.
-
-    NICHT BEI DER ANZAHLUNG (Testbericht Runde 6, G17): sie verrechnet keine
-    Stunden. „Ein noch nicht verrechneter Schein bestätigt 08:00 Std,
-    verrechnet werden 00:00 Std … Meist ist die Zeit noch nicht gebucht“
-    stand dort, obwohl die Zeit gebucht war — sie kommt mit der nächsten
-    Rechnung.
-  */
-  const abgleich = useMemo(
-    () =>
-      preview && art !== 'anzahlung'
-        ? scheinAbgleich(
-            projectNumber,
-            preview.entries,
-            vorschauScheine?.projectNumber === projectNumber ? vorschauScheine.scheine : [],
-            vorschauScheine?.projectNumber === projectNumber ? vorschauScheine.offen : new Set<string>(),
-            // Mit Stichtag zählt jede Zeitzeile nach ihrem Tag; Späteres kommt auf die nächste.
-            stichtag ?? undefined,
-          )
-        : {
-            verrechnetMin: 0, bestaetigtMin: 0, scheine: 0, mehrMin: 0, auffaellig: false,
-            wenigerMin: 0, zuWenig: false, fehlend: [], ohneSchein: [],
-          },
-    [preview, art, projectNumber, vorschauScheine, stichtag],
-  );
-
-  /*
-    Passt „Leistung bis“ noch zu dem, was die Vorschau enthält? Nur bei
-    Regie gefüllt (`belegDaten`); beim verdrehten Zeitraum meldet das schon
-    der Hinweis darüber.
-  */
-  const stichtagFolge =
-    preview && leistungBis && !(leistungVon && leistungBis < leistungVon)
-      ? stichtagAbweichung(belegDaten, stichtag, leistungBis)
-      : { zuViel: 0, fehlt: 0 };
 
   if (!user) return null;
 
@@ -3742,6 +3521,7 @@ export default function InvoicesView() {
           „Frist 08.10." in Gelb sah aus, als sei noch etwas zu tun
           (Prüflauf 24.09.2026, F14).
         */}
+        {inv.weitereBaustellen && <span className="rechnung-angabe">Baustellen <Nummer>{baustellenKurz(inv)}</Nummer></span>}
         {/* Gemindert (G-10): sonst passte der offene Rest nicht zum Betrag daneben. */}
         {(inv.korrekturBrutto ?? 0) > 0 && (
           <span className="rechnung-angabe">
@@ -4410,7 +4190,7 @@ export default function InvoicesView() {
                     variant="secondary"
                     onClick={() => {
                       baustelleWaehlen(nummer);
-                      setPreview(null);
+                      vorschauLeeren();
                       erstellenOeffnen();
                     }}
                   >
@@ -4525,7 +4305,9 @@ export default function InvoicesView() {
               const rueckmeldung = !!ersatz && nr === ersatz.alt.projectNumber;
               if (!rueckmeldung) {
                 baustelleWaehlen(nr);
-                setPreview(null);
+                // Dieselbe Nummer ist die Rückmeldung von oben, kein Wechsel: was gerade entsteht, läuft weiter.
+                if (nr === projectNumber) setPreview(null);
+                else vorschauLeeren();
                 setError(null);
                 setHinweis(null);
               }
@@ -4547,7 +4329,9 @@ export default function InvoicesView() {
               value={art}
               onChange={(e) => {
                 setArtWahl(e.target.value as RechnungsArt);
-                setPreview(null);
+                // Mehrere Baustellen trägt nur die gewöhnliche Rechnung: ein Abzug gehört zu einer (§ 11 Abs 1 Z 4 UStG).
+                setWeitere([]);
+                vorschauLeeren();
                 setGewaehlteAbzuege([]);
                 setError(null);
                 setHinweis(null);
@@ -4558,6 +4342,13 @@ export default function InvoicesView() {
               <option value="teil">Teilrechnung (Bauabschnitt)</option>
               <option value="schluss">Schlussrechnung (zieht Anzahlungen ab)</option>
             </SelectField>
+          )}
+          {/* Beim Ersatz (V6) stehen die Baustellen der alten Rechnung fest; wegnehmen geht, dazunehmen wäre eine neue. */}
+          {art === 'einzel' && !!projectNumber && !!empfaengerKennung && (!ersatz || weitere.length > 0) && (
+            <WeitereBaustellen
+              liste={weitere} fest={!!ersatz} bis={sammelBis} laedt={auswahlLaedt} laeuft={busy} onWaehlen={() => { void weitereWaehlen(); }}
+              onEntfernen={baustelleEntfernen} onBis={(tag) => { setSammelBis(tag); vorschauLeeren(); }}
+            />
           )}
           {art === 'anzahlung' && (
             <div>
@@ -4724,7 +4515,7 @@ export default function InvoicesView() {
             soll den Zeitraum nicht verschieben, den der Betrieb dem Kunden
             gegenüber nennen will.
           */}
-          <div className="mb-4">
+          {!sammel && <div className="mb-4">
             <FormGrid>
             <InputField
               id="leistung-von"
@@ -4741,14 +4532,14 @@ export default function InvoicesView() {
               onChange={(e) => setLeistungBis(e.target.value)}
             />
             </FormGrid>
-          </div>
+          </div>}
           {/*
             BEI EINER ANZAHLUNG IST DER LEERE ZEITRAUM KEIN MANGEL, sondern
             die Wahrheit: die Leistung ist noch nicht erbracht. Die Warnung
             stünde hier gegen den Beleg — und wer sie befolgt, trägt ein
             Datum ein, das es nicht gibt.
           */}
-          {zeitraumFehlt && (
+          {zeitraumFehlt && !sammel && (
             <div className="mb-3">
               <Hinweiszeile stufe="warn" einzelheiten={<p>
                 § 11 UStG verlangt Tag oder Zeitraum der Leistung, sonst wackelt beim Kunden der
@@ -4772,7 +4563,7 @@ export default function InvoicesView() {
             Knopf — der verdrehte deshalb ebenso: zwei verschiedene Maßstäbe
             in derselben Maske wären für niemanden nachvollziehbar.
           */}
-          {zeitraumVerdreht && (
+          {zeitraumVerdreht && !sammel && (
             <div className="mb-3">
               <Hinweiszeile stufe="warn" einzelheiten={<p>
                 So stünde der Zeitraum verdreht auf der Rechnung, und zurückzunehmen wäre das nur noch
@@ -4782,214 +4573,16 @@ export default function InvoicesView() {
               </Hinweiszeile>
             </div>
           )}
-          {/*
-            „LEISTUNG BIS“ IST DER STICHTAG (23.10.2026). Eine Baustelle über
-            Wochen hat nicht für jede Buchung einen Schein; verrechnet wird in
-            Etappen. Wer den Tag ändert, bekommt hier das passende neue
-            Zusammenstellen angeboten — nicht stillschweigend, weil es eigene
-            Änderungen an den Positionen ersetzt. Ohne Klick bleibt es bei der
-            Meldung, wie beim verdrehten Zeitraum darüber.
-          */}
-          {(stichtagFolge.zuViel > 0 || stichtagFolge.fehlt > 0) && (
-            <div className="mb-3">
-              <Hinweiszeile stufe="warn">
-                <p>
-                  {stichtagFolge.zuViel > 0
-                    ? `${stichtagFolge.zuViel === 1 ? 'Ein Beleg' : `${stichtagFolge.zuViel} Belege`} (Stunden, Scheine oder Material) in dieser Vorschau ${stichtagFolge.zuViel === 1 ? 'liegt' : 'liegen'} nach dem ${datumAT(leistungBis)}.`
-                    : `Bis zum ${datumAT(leistungBis)} ${stichtagFolge.fehlt === 1 ? 'ist noch ein Beleg' : `sind noch ${stichtagFolge.fehlt} Belege`} (Stunden, Scheine oder Material) offen, die diese Vorschau nicht enthält.`}{' '}
-                  Neu zusammengestellt kommt genau das bis zu diesem Tag auf die Rechnung, Späteres
-                  bleibt für die nächste offen. Eigene Änderungen an den Positionen gehen dabei
-                  verloren.
-                </p>
-                <div className="mt-2">
-                  <Button variant="secondary" loading={busy} onClick={() => buildPreview(leistungBis)}>
-                    Bis {datumAT(leistungBis)} neu zusammenstellen
-                  </Button>
-                </div>
-              </Hinweiszeile>
-            </div>
-          )}
-          {/*
-            WAS DER KUNDE UNTERSCHRIEBEN HAT, NEBEN DEM, WAS VERRECHNET WIRD.
-
-            Die Rechnung nimmt alle unverrechneten Stunden der Baustelle; der
-            Kunde hat einen Schein über die Zeit BEI IHM in der Hand — ohne
-            Anfahrt, ohne Vorbereitung in der Werkstatt. Beides darf
-            auseinandergehen, und zwar zu Recht. Nur sagte es niemandem, wenn
-            die Rechnung deutlich darüber liegt, und die Reklamation kommt
-            erst, wenn sie schon draussen ist.
-
-            GEKAPPT WIRD NICHTS. Die Zahl steht da, entschieden wird im Büro.
-
-            NUR BEI REGIE (Testbericht Runde 5, G11). Bei Pauschale und
-            Einheitspreis kommen die Stunden nicht als Zeilen auf die
-            Rechnung — „verrechnet werden 27:55 Std … mehr, als der Kunde
-            unterschrieben hat“ stand dort über „werden nicht einzeln
-            verrechnet“. Ob mehr gearbeitet wurde, zeigt die Nachkalkulation.
-          */}
-          {pauschalAus === null && (abgleich.scheine > 0 || abgleich.ohneSchein.length > 0) && (
-            <div className="mb-3">
-              <Hinweiszeile
-                offenWeil="Abgleich Scheine gegen Buchungen vor dem Erstellen: die Zahlen je Person und Tag sind die Auskunft selbst (U9)"
-                stufe={
-                  abgleich.auffaellig || abgleich.zuWenig || abgleich.fehlend.length > 0 ||
-                  abgleich.ohneSchein.length > 0
-                    ? 'warn'
-                    : undefined
-                }
-              >
-                <p>
-                  {abgleich.scheine > 0 && (
-                  <>
-                  {abgleich.scheine === 1
-                    ? 'Ein noch nicht verrechneter Schein bestätigt'
-                    : `${abgleich.scheine} noch nicht verrechnete Scheine bestätigen`}{' '}
-                  <strong>{fmtDauer(abgleich.bestaetigtMin)}</strong>, verrechnet werden{' '}
-                  <strong>{fmtDauer(abgleich.verrechnetMin)}</strong>
-                  {abgleich.auffaellig ? (
-                    <>
-                      {' '}
-                      — <strong>{fmtDauer(abgleich.mehrMin)} mehr, als der Kunde unterschrieben hat.</strong>{' '}
-                      Das kann stimmen: Vorfertigung in der Werkstatt und der Weg zum Großhändler
-                      zählen auf die Baustelle, stehen aber auf keinem Schein. Nur wird der Kunde
-                      danach fragen — besser jetzt als nach dem Versand.
-                    </>
-                  ) : abgleich.zuWenig ? (
-                    <>
-                      {' '}
-                      — <strong>{fmtDauer(abgleich.wenigerMin)} weniger, als auf noch nicht verrechneten
-                      Scheinen unterschrieben ist.</strong>{' '}
-                      Meist ist die Zeit noch nicht gebucht: der Nachtrag steht beim Monteur in der
-                      Zeiterfassung offen. Gebucht kommt sie auf die nächste Rechnung dieser Baustelle —
-                      dann bekommt der Kunde für einen Einsatz zwei.
-                    </>
-                  ) : abgleich.fehlend.length > 0 ? (
-                    ' — aber nicht jede unterschriebene Stunde steht darauf:'
-                  ) : (
-                    '.'
-                  )}
-                  {/*
-                    JE PERSON, TAG UND SATZ. Die Summe oben kann stimmen und trotzdem
-                    einen Verlust verdecken: fehlen die Facharbeiterstunden vom 24.,
-                    während Helferstunden vom 21. gebucht sind, ist sie gleich —
-                    und der Kunde hat für die einen unterschrieben, nicht für die
-                    anderen (Prüflauf 24.09.2026).
-                  */}
-                  {abgleich.fehlend.length > 0 && (
-                    <span className="mt-1 block">
-                      {abgleich.fehlend.map((f) => (
-                        <span key={`${f.datum}|${f.name}|${f.helfer}`} className="block">
-                          {datumKurz(f.datum)} {f.name}, {satzName(f.satz)}: unterschrieben{' '}
-                          <strong>{fmtDauer(f.bestaetigtMin)}</strong>, verrechnet{' '}
-                          <strong>{fmtDauer(f.verrechnetMin)}</strong>
-                          {f.andererSatzMin > 0 &&
-                            ` (als ${f.helfer ? 'Facharbeiter' : 'Helfer'} ${fmtDauer(f.andererSatzMin)})`}
-                        </span>
-                      ))}
-                      <span className="mt-1 block">
-                        Meist ist die Zeit noch nicht oder zum anderen Satz gebucht. Nachbuchen oder
-                        berichtigen, dann die Positionen neu zusammenstellen.
-                      </span>
-                    </span>
-                  )}
-                  </>
-                  )}
-                  {/*
-                    GEBUCHT, ABER OHNE UNTERSCHRIEBENEN SCHEIN (Testbericht
-                    30.09.2026, H2) — je Person, Tag und Satz. Verrechnet
-                    werden darf das; der Kunde hat es nur nirgends bestätigt.
-                  */}
-                  {abgleich.ohneSchein.length > 0 && (
-                    <span className={`block ${abgleich.scheine > 0 ? 'mt-2' : ''}`}>
-                      Gebucht, aber ohne unterschriebenen Schein:
-                      {abgleich.ohneSchein.map((o) => (
-                        <span key={`${o.datum}|${o.name}|${o.helfer}`} className="block">
-                          {/* Die Einstufung der Buchung, beim Lehrling mit Lehrjahr (G16). */}
-                          {datumKurz(o.datum)} {o.name}, {satzName(o.satz)}: <strong>{fmtDauer(o.verrechnetMin)}</strong>
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                </p>
-              </Hinweiszeile>
-            </div>
-          )}
-          {pauschalAus !== null && (
-            <div className="mb-3">
-              <Hinweiszeile einzelheiten={nachAufmass && art !== 'teil'
-                ? <p>{pauschalAus && 'Vorbelegt sind die Mengen des Angebots. '}Stunden und Material der Scheine werden nicht einzeln verrechnet.</p>
-                : undefined}>
-                <p>
-                  {nachAufmass
-                    ? art === 'teil'
-                      ? `Einheitspreisbaustelle: die Mengen des bisherigen Aufmaßes bitte eintragen${pauschalAus ? ` — Positionen und Preise aus dem Angebot ${pauschalAus}` : ''}. Die Schlussrechnung zieht diese Teilrechnung ab.`
-                      : pauschalAus
-                        ? `Einheitspreisbaustelle: Positionen und Einheitspreise kommen aus dem Angebot ${pauschalAus}. Die Mengen bitte nach Aufmaß eintragen.`
-                        : 'Einheitspreisbaustelle ohne angenommenes Angebot: Positionen, Mengen nach Aufmaß und Einheitspreise bitte eintragen.'
-                    : art === 'teil'
-                    ? 'Pauschalbaustelle: den Teilbetrag legt die Vereinbarung fest — die Schlussrechnung zieht ihn ab.'
-                    : pauschalAus
-                      ? `Pauschalbaustelle: die Positionen kommen aus dem Angebot ${pauschalAus}. Stunden und Material der Scheine sind darin enthalten und werden nicht einzeln verrechnet.`
-                      : 'Pauschalbaustelle ohne angenommenes Angebot: den vereinbarten Betrag bitte in der Zeile eintragen. Stunden und Material der Scheine sind darin enthalten.'}
-                </p>
-              </Hinweiszeile>
-            </div>
-          )}
-          {art === 'anzahlung' && anzahlungOhneAngebot && (
-            <div className="mb-3">
-              <Hinweiszeile>
-                <p>
-                  Zu dieser Baustelle gibt es kein angenommenes Angebot: den vereinbarten Betrag
-                  bitte in der Zeile eintragen.
-                </p>
-              </Hinweiszeile>
-            </div>
-          )}
-          {/*
-            EIN SCHEIN IM SCHON ABGERECHNETEN ZEITRAUM (24.10.2026), dessen
-            Material jene Rechnung schon trägt — etwa aus dem Lager
-            übernommen. Abgezogen wird nichts: ob es zweimal hingehört, weiß
-            nur, wer die Baustelle kennt.
-          */}
-          {nachgetragen.map((n) => (
-            <div key={n.scheinId} className="mb-3">
-              <Hinweiszeile stufe="warn" einzelheiten={<p>
-                {n.rechnung} trägt bereits {n.artikel.join(', ')}. Bitte prüfen, ob es hier ein zweites Mal
-                hingehört — sonst die Zeile anpassen oder entfernen.
-              </p>}>
-                <p>Der Schein vom {datumAT(n.datum)} liegt im Zeitraum, den {n.rechnung} schon abgerechnet hat.</p>
-              </Hinweiszeile>
-            </div>
-          ))}
-          {/*
-            MATERIAL, DAS EINE FRÜHERE RECHNUNG SCHON OHNE SCHEIN TRÄGT
-            (Testbericht Runde 6, M4) — gleich welcher Zeitraum. Der Fall aus
-            dem Bericht: Teilrechnung mit 6 Pressfittings aus dem Lager, der
-            Schein vom 22.10. in der Schlussrechnung brachte 5 noch einmal.
-          */}
-          {schonOhneSchein.map((n) => (
-            <div key={`${n.scheinId}|${n.rechnung}`} className="mb-3">
-              <Hinweiszeile stufe="warn" einzelheiten={<p>
-                Er bringt {n.artikel.map((a) => `${a.name} ${menge(a.aufSchein, a.einheit)}`).join(', ')} —{' '}
-                {n.rechnung} trägt davon schon{' '}
-                {n.artikel.map((a) => menge(a.aufRechnung, a.einheit)).join(', ')} ohne Schein
-                (aus dem Lager übernommen oder von Hand eingesetzt). Bitte prüfen, ob es hier ein zweites Mal
-                hingehört — sonst die Zeile anpassen oder entfernen.
-              </p>}>
-                <p>Material vom Schein vom {datumAT(n.datum)} steht womöglich schon auf {n.rechnung}.</p>
-              </Hinweiszeile>
-            </div>
-          ))}
-          {preview.materialOhnePreis.length > 0 && (
-            <div className="mb-3">
-              <Hinweiszeile stufe="warn" einzelheiten={<p>
-                {preview.materialOhnePreis.join(', ')}. Preis hier eintragen oder die Zeile entfernen —
-                im Lager gepflegt, kommt er beim nächsten Mal von selbst.
-              </p>}>
-                <p>Ohne Preis im Katalog und deshalb mit € 0,00 eingesetzt: {preview.materialOhnePreis.length === 1 ? '1 Position' : `${preview.materialOhnePreis.length} Positionen`}.</p>
-              </Hinweiszeile>
-            </div>
-          )}
+          {bausteine && staende.map((s) => {
+            const angabe = sammel ? bloeckeDerVorschau.find((b) => b.angabe.projectNumber === s.projectNumber)?.angabe : undefined;
+            return (
+              <bausteine.HinweiseDavor
+                key={s.projectNumber} stand={s} art={art} laeuft={busy}
+                von={angabe?.von ?? leistungVon} bis={angabe?.bis ?? leistungBis} titel={sammel ? s.projectNumber : undefined}
+                onNeuBis={(bis) => { void (sammel ? blockNeu(s.projectNumber, bis) : buildPreview(bis)); }}
+              />
+            );
+          })}
           {/* Positionen sind bearbeitbar, nicht nur ansehbar.
               Eine Rechnung ist selten genau das, was die Zeiterfassung
               hergibt: eine Anfahrt kommt dazu, eine Stunde wird dem Kunden
@@ -4997,16 +4590,6 @@ export default function InvoicesView() {
               hier tun kann, tut es danach von Hand in Word — und dann stimmt
               die Rechnung im System nicht mehr mit der ueberein, die der
               Kunde bekommen hat. */}
-          {ohneBelege && (
-            <div className="mb-3">
-              <Hinweiszeile>
-                <p>
-                  {ohneBelege} Was verrechnet werden soll — etwa eine vereinbarte Pauschale —, mit
-                  „Position hinzufügen“ eintragen.
-                </p>
-              </Hinweiszeile>
-            </div>
-          )}
           {/*
             BIS 1.199 PX GESTAPELT (D3-1, Durchsicht 23.11.2026): die sechs
             Spalten brauchen 675 px — am Handy und am Tablet lagen Preis,
@@ -5028,12 +4611,17 @@ export default function InvoicesView() {
                 </tr>
               </thead>
               <tbody ref={positionenRef} onKeyDown={naechstePosition}>
-                {preview.positions.map((p, i) => !istPreiszeile(p) ? (
+                {preview.positions.map((p, i) => <Fragment key={i}>{p.baustelle && bausteine ? (
+                  <bausteine.BaustellenAnfang
+                    zeile={p} angabe={p.baustelle} erste={i === 0} laeuft={busy} onAendern={(patch) => setPos(i, patch)}
+                    onEntfernen={() => baustelleEntfernen(p.baustelle!.projectNumber)}
+                  />
+                ) : !istPreiszeile(p) ? (
                   /*
                     TITEL UND TEXT AUS DEM ANGEBOT (M18): nur die Bezeichnung,
                     keine Menge und kein Preis — sie zählen nie zur Summe.
                   */
-                  <tr key={i} className="pos-zeile-text">
+                  <tr className="pos-zeile-text">
                     <td colSpan={5}>
                       <WachsendesTextfeld
                         aria-label={`${p.art === 'titel' ? 'Titel' : 'Text'} ${i + 1}`}
@@ -5059,7 +4647,7 @@ export default function InvoicesView() {
                     steht oben bündig, damit Menge und Preis neben dem Anfang
                     der Bezeichnung bleiben.
                   */
-                  <tr key={i}>
+                  <tr>
                     <td className="pos-name">
                       <WachsendesTextfeld
                         aria-label={`Bezeichnung Position ${i + 1}`}
@@ -5121,7 +4709,14 @@ export default function InvoicesView() {
                       </IconButton>
                     </td>
                   </tr>
+                )}
+                {bausteine && bloeckeDerVorschau.map((b, nr) => b.ende === i + 1 && (
+                  <bausteine.BaustellenEnde
+                    key={b.angabe.projectNumber} angabe={b.angabe} summe={b.summe} nachlass={nachlaesse[nr]}
+                    onNeu={(label, qty, unit) => neuePos(label, qty, unit, b.angabe.projectNumber)}
+                  />
                 ))}
+                </Fragment>)}
               </tbody>
               <tfoot>
                 <tr className="pos-summen-anfang">
@@ -5235,85 +4830,16 @@ export default function InvoicesView() {
             </section>
           )}
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          {/* Auf der Sammelrechnung stehen sie am Ende jeder Baustelle. */}
+          {!sammel && <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => neuePos()}>
               Position hinzufügen
             </Button>
             <Button variant="ghost" onClick={() => neuePos('Anfahrt', 1, 'Pauschale')}>
               Anfahrt
             </Button>
-          </div>
+          </div>}
 
-          {/*
-            AUS DER WARTUNG (Testbericht Runde 6, M9): der vereinbarte Preis je
-            Wartung als Vorschlag. Übernommen wird auf Klick — ob daneben noch
-            Stunden oder Material verrechnet werden, steht im Vertrag, nicht
-            hier. Steht die Wartung schon auf einer gültigen Rechnung dieser
-            Baustelle, sagt es der Vorschlag. „übernommen“ liest die Zeilen
-            der Vorschau (M01e): wer die Zeile entfernt, kann sie wieder
-            übernehmen, statt dass der Vorschlag gesperrt bliebe.
-          */}
-          {wartungVorschlaege.length > 0 && (
-            <div className="mt-4 border-t border-line pt-4">
-              <div className="mb-2">
-                <span className="teil-titel">Aus der Wartung</span>
-              </div>
-              <List>
-                {wartungVorschlaege.map((v) => (
-                  <ListRow
-                    key={v.schluessel}
-                    title={v.label}
-                    subtitle={<Angaben teile={[
-                      'Preis je Wartung laut Vereinbarung',
-                      v.am ? `gewartet am ${datumAT(v.am)}` : 'noch nicht als erledigt eingetragen',
-                    ]} />}
-                    wert={euro(v.preis)}
-                  >
-                    {v.schonAuf ? (
-                      <span className="text-meta text-ink-muted">auf {v.schonAuf}</span>
-                    ) : preview.positions.some((p) => p.wartungId === wartungsKennung(v)) ? (
-                      <span className="text-meta text-ink-muted">übernommen</span>
-                    ) : (
-                      <Button variant="secondary" onClick={() => wartungUebernehmen(v)}>
-                        Übernehmen
-                      </Button>
-                    )}
-                  </ListRow>
-                ))}
-              </List>
-            </div>
-          )}
-
-          {/*
-            AUSGEGEBEN, NICHT AUF EINEM SCHEIN (23.10.2026). Was das Lager
-            für die Baustelle ausgegeben hat — abgeholt, eingeladen, minus
-            Retouren und minus dem, was die Scheine schon tragen. Nur ein
-            Vorschlag: übernommen wird auf Klick, zum Katalogpreis, und die
-            Zeile bleibt änderbar. Was die Vorschau zeigt, verknüpft die
-            Rechnung (M2) — übernommen oder nicht; so kommt nichts zweimal,
-            und später Ausgegebenes fällt nicht heraus.
-          */}
-          {/*
-            ENTWÜRFE, DEREN MATERIAL ABGEZOGEN IST (24.10.2026). Es kommt mit
-            dem Schein — wird der Entwurf nach dieser Rechnung verworfen,
-            fehlt es. Gesagt wird es jetzt, solange es sich noch ändern lässt.
-          */}
-          {entwuerfe.length > 0 && (
-            <div className="mt-4">
-              <Hinweiszeile stufe="warn" einzelheiten={<p>
-                {entwuerfe.length === 1 ? 'Sein' : 'Ihr'} Material
-                ({[...new Set(entwuerfe.flatMap((e) => e.artikel))].join(', ')}) ist vom Ausgegebenen
-                abgezogen, weil es mit dem Schein kommt. Vor der Rechnung unterschreiben oder verwerfen —
-                wird ein Entwurf danach verworfen, fehlt sein Material.
-              </p>}>
-                <p>
-                  {entwuerfe.length === 1
-                    ? `Der Schein vom ${datumAT(entwuerfe[0].datum)} ist noch Entwurf.`
-                    : `${entwuerfe.length} Scheine dieser Baustelle sind noch Entwurf (${entwuerfe.map((e) => datumAT(e.datum)).join(', ')}).`}
-                </p>
-              </Hinweiszeile>
-            </div>
-          )}
           {kundeFehler && (
             <div className="mt-4">
               <Hinweiszeile stufe="warn" einzelheiten={<p>
@@ -5324,106 +4850,13 @@ export default function InvoicesView() {
               </Hinweiszeile>
             </div>
           )}
-          {ausgabenFehler && (
-            <div className="mt-4">
-              <Hinweiszeile stufe="warn" einzelheiten={<p>
-                Diese Rechnung verknüpft deshalb kein Material — es bleibt offen und steht im Vorschlag
-                der nächsten. Wer es auf dieser haben will, stellt neu zusammen.
-              </p>}>
-                <p>Was das Lager für diese Baustelle ausgegeben hat, konnte nicht geladen werden.</p>
-              </Hinweiszeile>
-            </div>
-          )}
-          {/*
-            SPÄTERE SCHEINE TRAGEN AUSGEGEBENES (Testbericht Runde 6, M4): es
-            kommt mit ihnen auf die nächste Rechnung und ist hier abgezogen —
-            mit Tag und Menge, damit es nachvollziehbar bleibt.
-          */}
-          {spaeterGetragen.length > 0 && (
-            <div className="mt-4">
-              <Hinweiszeile>
-                <p>
-                  Nicht vorgeschlagen, weil es ein späterer Schein dieser Baustelle trägt und mit ihm auf die
-                  nächste Rechnung kommt:{' '}
-                  {spaeterGetragen.map((v) =>
-                    `${v.name} ${menge(v.spaeterAbgezogen ?? 0, v.einheit)} (Schein vom ${(v.spaetereScheine ?? [])
-                      .map((x) => `${datumAT(x.datum)}: ${menge(x.menge, v.einheit)}`).join(', ')})`).join('; ')}.
-                </p>
-              </Hinweiszeile>
-            </div>
-          )}
-          {vorschlaege.length > 0 && (
-            <div className="mt-4 border-t border-line pt-4">
-              <div className="mb-2">
-                <span className="teil-titel">Ausgegeben, nicht auf einem Schein</span>
-              </div>
-              <List>
-                {vorschlaege.map((v) => {
-                  const schon = uebernommen.includes(v.schluessel);
-                  return (
-                    <ListRow
-                      key={v.schluessel}
-                      title={v.name}
-                      subtitle={<Angaben teile={[
-                        [
-                          `ausgegeben ${menge(v.ausgegeben, v.einheit)}`,
-                          v.zurueck > 0 ? `zurück ${menge(v.zurueck)}` : '',
-                          v.aufScheinen > 0 ? `auf Scheinen ${menge(v.aufScheinen)}` : '',
-                          v.spaeterAbgezogen ? `auf späteren Scheinen ${menge(v.spaeterAbgezogen)}` : '',
-                        ].filter(Boolean).join(', '),
-                        jeEinheit(v),
-                      ]} />}
-                      wert={menge(v.offen, v.einheit)}
-                    >
-                      {schon ? (
-                        <span className="text-meta text-ink-muted">übernommen</span>
-                      ) : (
-                        <Button variant="secondary" onClick={() => vorschlagUebernehmen(v)}>
-                          Übernehmen
-                        </Button>
-                      )}
-                    </ListRow>
-                  );
-                })}
-              </List>
-            </div>
-          )}
-
-          {/*
-            ZURÜCK, ABER SCHON VERRECHNET (M7, 16.11.2026): eine Retoure nach
-            der Rechnung, die die Ware enthielt. Bisher fiel sie aus der
-            Vorschau (nur Offenes über null) — der Kunde bekam keine Gutschrift,
-            und niemand erfuhr davon. Eine Position mit Minusmenge kennt die
-            Rechnung nicht (Menge und Preis sind nie negativ); gemindert wird die
-            frühere, mit einer Rechnungskorrektur (G-10). Mit dem Anlegen verknüpft diese Rechnung die
-            Retoure (M2) — gesagt wird es hier, beim Zusammenstellen; danach
-            bleibt sie an der Rechnung und auf der Startseite stehen (G-10).
-          */}
-          {gutschriften.length > 0 && (
-            <div className="mt-4 border-t border-line pt-4">
-              <Hinweiszeile stufe="warn" einzelheiten={<p>
-                Der Kunde hat diese Ware schon verrechnet bekommen. An der Rechnung mit der Ware führt
-                „Rückgaben nach der Rechnung“ zur Rechnungskorrektur — oder sie wird mit ihm auf dieser
-                Rechnung vereinbart (etwa als Nachlass). Nach dem Anlegen steht die Rückgabe weiter an
-                der Rechnung mit der Ware und auf der Startseite, bis dort vermerkt ist, wie sie geklärt wurde.
-              </p>}>
-                <p>Zurückgegeben, aber schon verrechnet.</p>
-              </Hinweiszeile>
-              <List>
-                {gutschriften.map((v) => (
-                  <ListRow
-                    key={v.schluessel}
-                    title={v.name}
-                    subtitle={<Angaben teile={[`zurück ${menge(v.zurueck, v.einheit)}`, jeEinheit(v)]} />}
-                    wert={<Angaben teile={[
-                      <Nummer key="m">{menge(v.offen, v.einheit)}</Nummer>,
-                      v.preis > 0 && <Nummer key="b">{euro(v.offen * v.preis)}</Nummer>,
-                    ]} />}
-                  />
-                ))}
-              </List>
-            </div>
-          )}
+          {bausteine && staende.map((s) => (
+            <bausteine.HinweiseDanach
+              key={s.projectNumber} stand={s} titel={sammel ? s.projectNumber : undefined}
+              positionen={sammel ? bloeckeDerVorschau.find((b) => b.angabe.projectNumber === s.projectNumber)?.zeilen ?? [] : preview.positions}
+              onWartung={(v) => wartungUebernehmen(v, s.projectNumber)} onMaterial={(v) => vorschlagUebernehmen(v, s.projectNumber)}
+            />
+          ))}
 
           {/*
             DER ABZUG DER VORRECHNUNGEN — § 11 Abs 12 UStG.
@@ -5629,7 +5062,7 @@ export default function InvoicesView() {
                   leer={baustelleDerVorschau.customerName || 'den Kunden der Baustelle'} zurueck="An den Kunden"
                   nicht={baustelleDerVorschau.customerId}
                   value={andererEmpfaenger ? empfaengerId! : ''} kunde={kundeDerVorschau}
-                  hinweis={andererEmpfaenger ? `Leistung für ${baustelleDerVorschau.customerName}` : undefined}
+                  hinweis={andererEmpfaenger && !sammel ? `Leistung für ${baustelleDerVorschau.customerName}` : undefined}
                   onChange={empfaengerWaehlen}
                 />
                 {empfaengerVorschlag && empfaengerWahl === undefined && (
@@ -5943,7 +5376,8 @@ export default function InvoicesView() {
                 )}
               </p>
             )}
-            {(zeitraumFehlt || zeitraumVerdreht) && (
+            {sammelSperre && <p className="text-meta text-warning" role="alert">{sammelSperre}</p>}
+            {(zeitraumFehlt || zeitraumVerdreht) && !sammel && (
               <p className="text-meta text-warning" role="alert">
                 {zeitraumFehlt
                   ? 'Leistung von und bis fehlen — ohne sie wird die Rechnung nicht erstellt (oben bei der Vorschau eintragen).'
@@ -6009,6 +5443,7 @@ export default function InvoicesView() {
                   || !!uidFormFehler
                   || !!summen?.gutschrift
                   || leer
+                  || !!sammelSperre
                   || zeitraumFehlt
                   || zeitraumVerdreht
                   || firmaSperrtRechnung(company).length > 0
@@ -6026,6 +5461,15 @@ export default function InvoicesView() {
       </fieldset>
       </div>
       )}
+
+      <Suspense fallback={null}>
+        {auswahl && empfaengerKennung && (
+          <SammelAuswahlFenster
+            open={auswahl.offen} empfaenger={empfaengerKennung} empfaengerName={nameDesEmpfaengers || 'denselben Empfänger'} ohne={projectNumber}
+            anfang={auswahl.anfang} gewaehlt={weitere} onUebernehmen={weitereSetzen} onClose={() => setAuswahl((a) => a && { ...a, offen: false })}
+          />
+        )}
+      </Suspense>
 
       {basisBereit ? (
       <Card
@@ -6344,7 +5788,7 @@ export default function InvoicesView() {
             // Was der Kunde zahlen soll: die Forderung dieses Belegs (bei Schlussrechnung nach Abzug).
             betrag: euro(mailFuer.totalBrutto),
             faellig: datumAT(mailFuer.dueDate),
-            baustelle: mailFuer.projectNumber,
+            baustelle: baustellenKurz(mailFuer),
           }}
           pdfErzeugen={() => rechnungPdfBlob(company, mailFuer)}
           pdfLaden={() => void redownload(mailFuer)}

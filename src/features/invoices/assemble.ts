@@ -4,6 +4,7 @@ import { aufStellen } from '@/lib/betrag';
 import { NACHTZEIT_VORGABE, nachtArbeitMin, type Nachtzeit } from '@/lib/lohnregeln';
 import { calcTotals, cent, positionNetto, zeilenNetto, type InvoicePosition } from './totals';
 import { leistungszeitraum, materialPositionen } from './materialPositionen';
+import { istSammel, sammelRabatt } from './sammelrechnung';
 import {
   SATZKLASSEN, istLehrlingssatz, satzklasse, verrechnungssatz, type Satzklasse,
 } from '@/lib/einstufung';
@@ -109,7 +110,9 @@ export function recalc(
   discount?: InvoiceDiscount | null,
 ): AssembledInvoice {
   const gerundet = positions.map((p) => ({ ...p, netto: zeilenNetto(p) }));
-  return { ...base, positions: gerundet, discount: discount ?? null, ...calcTotals(gerundet, vatRate, discount) };
+  // Auf einer Sammelrechnung gilt der Rabatt je Baustelle (E-F5); der Beleg trägt ihre Summe.
+  const rabatt = istSammel(gerundet) ? sammelRabatt(gerundet, discount) : discount;
+  return { ...base, positions: gerundet, discount: rabatt ?? null, ...calcTotals(gerundet, vatRate, rabatt) };
 }
 
 /**

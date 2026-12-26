@@ -224,6 +224,13 @@ export function mahnkostenOffen(companyId: string): Promise<pg.MahnkostenOffen[]
   return pg.mahnkostenOffen(companyId);
 }
 
+export type { SammelBaustelle } from './pg/invoices';
+
+/** Welche Baustellen auf eine Sammelrechnung an diesen Empfänger können (E-F5). */
+export function sammelrechnungAuswahl(empfaenger: string, suche?: string): Promise<pg.SammelBaustelle[]> {
+  return pg.sammelrechnungAuswahl(empfaenger, suche);
+}
+
 export type { RueckgabeNachRechnung } from './pg/invoices';
 
 export function rueckgabenNachRechnung(rechnungId?: string): Promise<pg.RueckgabeNachRechnung[]> {

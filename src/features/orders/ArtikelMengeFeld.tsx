@@ -1,5 +1,5 @@
 import { InputField } from '@/components/Field';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { artikelMengeFehler } from './teilmengeWahl';
 
 /**

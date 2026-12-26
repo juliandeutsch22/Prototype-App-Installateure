@@ -19,7 +19,7 @@ export function num(v: string): number {
 
 export interface ZeilenEingabe {
   /** Position, Titel oder Text (M18). Titel und Text tragen nur die Bezeichnung. */
-  art: PositionsArt;
+  art: Exclude<PositionsArt, 'baustelle'>;
   label: string;
   qty: string;
   unit: string;
@@ -121,11 +121,14 @@ export const istLeereZeile = (z: ZeilenEingabe): boolean =>
 export const zeilenNetto = (z: ZeilenEingabe): number =>
   positionNetto(num(z.qty), cent(num(z.unitPrice)), rabattAnteil(num(z.rabatt)));
 
+/** Eine Baustellenzeile gibt es nur auf der Sammelrechnung — ein Angebot gilt einer Baustelle. */
+type Angebotsposition = Omit<InvoicePosition, 'art' | 'baustelle'> & { art?: ZeilenEingabe['art'] };
+
 /** Die gespeicherten Positionen — Titel und Text zählen mit ihrer Bezeichnung, eine Position braucht eine Menge. */
-export function positionenAus(zeilen: ZeilenEingabe[]): InvoicePosition[] {
+export function positionenAus(zeilen: ZeilenEingabe[]): Angebotsposition[] {
   return zeilen
     .filter((z) => z.label.trim() && (z.art !== 'position' || num(z.qty) > 0))
-    .map((z): InvoicePosition & { istArbeitszeit: boolean } => {
+    .map((z): Angebotsposition & { istArbeitszeit: boolean } => {
       if (z.art !== 'position') {
         return { art: z.art, label: z.label.trim(), qty: 0, unit: '', unitPrice: 0, netto: 0, istArbeitszeit: false };
       }

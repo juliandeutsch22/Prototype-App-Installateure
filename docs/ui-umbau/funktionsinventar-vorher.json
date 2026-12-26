@@ -3741,7 +3741,7 @@
   "text": "Baustelle wählen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/VorschauHinweise.tsx",
   "art": "knopf",
   "text": "Bis {…} neu zusammenstellen"
  },
@@ -3816,12 +3816,12 @@
   "text": "Suche zurücksetzen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/VorschauHinweise.tsx",
   "art": "knopf",
   "text": "Übernehmen"
  },
  {
-  "datei": "src/features/invoices/InvoicesView.tsx",
+  "datei": "src/features/invoices/VorschauHinweise.tsx",
   "art": "knopf",
   "text": "Übernehmen"
  },

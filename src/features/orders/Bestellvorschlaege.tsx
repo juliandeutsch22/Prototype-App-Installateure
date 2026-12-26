@@ -11,7 +11,7 @@ import { List, ListRow } from '@/components/ListRow';
 import { ZahlWertFeld } from '@/components/ZahlFeld';
 import { ErrorState } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { mengeFehler } from '@/lib/einheit';
 import { grundAus } from '@/lib/fehlerGrund';
 import { vorschlagGruppen, vorschlagGrund } from './bestellvorschlag';

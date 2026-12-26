@@ -20,7 +20,7 @@ import {
 } from '@/lib/db/materials';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { grundAus } from '@/lib/fehlerGrund';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { bestandBeobachten, bestandDesArtikels } from '@/lib/db/lagerorte';
 import type { WithId } from '@/lib/db/core';
 import type { Material } from '@/types';

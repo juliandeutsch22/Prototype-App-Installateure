@@ -15,6 +15,7 @@ import {
 import { ibanAnzeige } from '@shared/iban';
 import { TEXTE, mahnforderungRechnen, mahnkosten, type Mahnstufe, type Verzugszinsen } from './mahnung';
 import { mahnbar, ruecklassFaelligAm, zahlstand } from './zahlstand';
+import { baustellenKurz } from './sammelrechnung';
 import type { Company, Invoice, Mahnung, MahnungInhalt } from '@/types';
 import { cent, euroBetrag } from '@/lib/betrag';
 
@@ -196,7 +197,7 @@ export function mahnungInhalt(o: MahnungOptionen): MahnungInhalt {
       ...(o.kundenUid ? { uid: o.kundenUid } : {}),
       ...(o.zustellung ? { zustellung: o.zustellung } : {}),
     },
-    rechnung: { nummer: o.invoice.invoiceNumber, baustelle: o.invoice.projectNumber },
+    rechnung: { nummer: o.invoice.invoiceNumber, baustelle: baustellenKurz(o.invoice) },
     zeilen,
     offen: cent(gefordert + mk.offen),
     kosten: mk.kosten,

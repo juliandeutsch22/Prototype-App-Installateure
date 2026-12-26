@@ -23,6 +23,7 @@ export function druckAngaben(company: Company, inv: Invoice): DruckAngaben {
       address: inv.address,
       projectNumber: inv.projectNumber,
     },
+    baustellen: inv.baustellen,
     invoiceNumber: inv.invoiceNumber,
     invoiceDate: inv.invoiceDate,
     dueDate: inv.dueDate,

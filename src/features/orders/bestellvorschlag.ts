@@ -1,5 +1,5 @@
 import type { Bestellvorschlag } from '@/lib/db/materialdeckung';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 import { mengeFehler } from '@/lib/einheit';
 import { leseZahl } from '@/lib/zahl';
 

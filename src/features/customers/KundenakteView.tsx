@@ -67,6 +67,7 @@ import { rechnungFuer } from './rechnungFuer';
 import ObjektVerlauf from '@/features/verlauf/ObjektVerlauf';
 import KundenLiegenschaften from '@/features/liegenschaften/KundenLiegenschaften';
 import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
+import { baustellenKurz } from '@/features/invoices/sammelrechnung';
 
 /**
  * Die Akte eines Kunden — alles, was der Betrieb über ihn weiss.
@@ -525,7 +526,7 @@ export default function KundenakteView() {
         {/* Dieselbe Belegzeile wie in Übersicht und Baustellenakte (E99, D2-A7) — die Art steht schon im Kartentitel. */}
         <ul className="akten-belege">
           {(alleRechnungen ? rechnungen.daten : rechnungen.daten.slice(0, RECHNUNGEN_KURZ)).map((r) => (
-            <AktenBelegZeile key={r.id} datum={r.invoiceDate} nummer={r.invoiceNumber} zusatz={<Angaben teile={[<Nummer>{r.projectNumber}</Nummer>, rechnungFuer(r, k.id)]} />}
+            <AktenBelegZeile key={r.id} datum={r.invoiceDate} nummer={r.invoiceNumber} zusatz={<Angaben teile={[<Nummer>{baustellenKurz(r)}</Nummer>, rechnungFuer(r, k.id)]} />}
               betrag={r.totalBrutto} einheit="brutto" onOeffnen={() => setOffeneRechnung(r.id)} offen={offeneRechnung === r.id}
               stand={<>
                 <StatusBadge status={zahlstandWort(r, todayStr())} />

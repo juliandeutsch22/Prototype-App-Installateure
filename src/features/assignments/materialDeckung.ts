@@ -1,5 +1,5 @@
 import type { AnforderungsStand, DeckungsDaten, ZulaufEintrag } from '@/lib/db/materialdeckung';
-import { fmtMenge } from '@/lib/belegLayout';
+import { menge as fmtMenge } from '@/lib/menge';
 
 /*
   DIE DECKUNGSRECHNUNG (M04b, E13; Befund 7 der Bestandsmatrix) — EINE

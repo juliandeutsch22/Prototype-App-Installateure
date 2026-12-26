@@ -110,7 +110,7 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Zeitfelder: Aufteilen und Einfügen kopieren keine Werte, der abgetrennte Teil zeigt „Nachpflege“ | Fachlich: kopierte Kilometer oder Mengen stünden doppelt da |
 | Zeitfelder: Freitext in einem Feld wird bei der Löschung eines Kunden nicht gefunden | Datenschutz: über den Namen allein träfe es Namensvettern — wie beim Kommentar der Buchung |
 | Liegenschaften (Stand 59, E62): freie Beteiligte (ohne Kundenstamm) haben keine eigene Datenauskunft | Datenschutz: über den Namen allein träfe es Namensvettern; sie lassen sich entfernen (echte Löschung, Journal geleert) oder zum Kunden machen |
-| Liegenschaften: keine Sammelrechnung über mehrere Baustellen | **In Arbeit** (E-B9, Auftrag 26.12.2026). Die abweichende Rechnungsanschrift ist gebaut (Stand §142) |
+| Liegenschaften: keine Sammelrechnung über mehrere Baustellen | **Gebaut** (E-B9, E-F5, 26.12.2026): Rechnungsempfänger (Stand §142) und Sammelrechnung (Stand §143) |
 | Nachrichten (Stand 61, E64): keine Ende-zu-Ende-Verschlüsselung | Sicherheit/Technik: Schlüssel über mehrere Geräte, Vormerkung ohne Netz, Push-Vorschau, Meldeweg und Löschfristen schlössen sie aus; vertraulich ist das Gespräch gegenüber Betrieb, Kollegen, Support und Plattform, die App behauptet nirgends mehr |
 | Nachrichten: ein Rücklauf aus der Sicherung bringt keine privaten Gespräche zurück | Datenschutz: die Führung lädt Sicherung und Auszug herunter; private Gespräche gehören den Teilnehmern. Die Sicherung der Datenbank durch den Betreiber bleibt unberührt |
 | Nachrichten: ob eine Betriebsvereinbarung nötig ist | Liegt beim Betrieb (Betriebsrat, Kanzlei; ArbVG §§ 96, 96a); die App weist beim Einschalten darauf hin und verzichtet auf Lesebestätigung, Online-Status und Auswertung |
@@ -1553,3 +1553,22 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   Anzahlung steht auf der Rechnung eines anderen (§ 11 Abs 12 UStG). Der Weg: Anzahlung stornieren und neu ausstellen.
 - **ebInterface nennt die Zustellung nur im Kommentar.** Grund: liegt bei jemand anderem — die Norm sieht
   beim Rechnungsempfänger nur eine Anschrift vor.
+
+### Neu mit der Sammelrechnung (26.12.2026)
+
+- **Eine Baustelle mit offener Anzahlung oder Teilrechnung kommt nicht auf eine Sammelrechnung**; Anzahlung, Teil- und
+  Schlussrechnung gibt es weiter nur je Baustelle. Grund: rechtlich — die Endrechnung zieht die Teilentgelte **dieser**
+  Leistung samt Steuer ab (§ 11 Abs 1 Z 4 UStG). Der Weg: eine eigene Schlussrechnung für diese Baustelle.
+- **Nur Baustellen, deren Rechnungen an denselben Empfänger gehen.** Grund: rechtlich — auf der Rechnung steht der
+  Empfänger der Leistung (§ 11 Abs 1 Z 3 lit b UStG). „Rechnung geht an“ an der Baustelle ändert ihn.
+- **Ein Steuersatz für die ganze Rechnung, und Reverse Charge gilt für alles oder nichts** — wie auf jeder Rechnung
+  (oben, „genau einen Steuersatz“). Grund: rechtlich — eine Baustelle mit anderer Steuer bekommt ihre eigene Rechnung,
+  damit Steuer und Hinweis auf dem Beleg eindeutig sind.
+- **Zahlungsziel, Skonto und Rücklass gelten für die ganze Rechnung.** Grund: fachlich — bezahlt wird eine Rechnung,
+  nicht ihr Teil. Die Akte jeder Baustelle zeigt ihren Anteil am offenen Betrag.
+- **Wer als Projektleitung Rechnungen lesen darf, sieht die ganze Rechnung, auch wenn nur eine Baustelle die eigene
+  ist.** Grund: fachlich — ein Beleg mit geschwärzten Zeilen ist nicht der, den der Kunde hat.
+- **Beim Neuausstellen lassen sich Baustellen wegnehmen, nicht dazunehmen.** Grund: fachlich — was nicht auf der alten
+  Rechnung stand, ist keine Berichtigung; es bekommt eine eigene Rechnung.
+- **Höchstens 200 Baustellen auf einer Rechnung.** Grund: Gerät — mehr Zeilen lassen sich in der Vorschau nicht mehr
+  prüfen.

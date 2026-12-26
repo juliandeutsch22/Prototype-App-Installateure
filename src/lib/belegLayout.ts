@@ -261,7 +261,11 @@ export const TABELLENSTIL: Partial<UserOptions> = {
   rowPageBreak: 'avoid',
 };
 
-/** Deutsche Zahl ohne erzwungene Nachkommastellen: 8,5 statt „8.5". */
+/**
+ * Deutsche Zahl ohne erzwungene Nachkommastellen: 8,5 statt „8.5". Nur für
+ * Belege: die Ansichten nehmen `menge` aus `lib/menge.ts` — wer von hier
+ * importiert, lädt die ganze Belegzeichnung mit (26.12.2026, Startseite).
+ */
 export function fmtMenge(n: number): string {
   return new Intl.NumberFormat('de-AT', { maximumFractionDigits: 3 }).format(n);
 }
@@ -274,7 +278,9 @@ export interface BelegPosition {
   unitPrice: number;
   netto: number;
   /** Titel und Text tragen keine Beträge (M18); ohne Angabe eine Position. */
-  art?: 'position' | 'titel' | 'text';
+  art?: 'position' | 'titel' | 'text' | 'baustelle';
+  /** An der Zeile einer Baustelle: was unter ihrem Block steht (Sammelrechnung, E-F5). */
+  teil?: { nummer: string; nachlass: { text: string; betrag: number } | null; netto: number };
   /** Nachlass auf diese Position in Prozent; `netto` ist schon nach Abzug. */
   rabattProzent?: number | null;
 }
@@ -290,6 +296,8 @@ export type BelegZelle = string | { content: string; colSpan?: number; styles?: 
  *     Position folgt „Summe <Titel>“ mit dem Netto seiner Positionen — wie
  *     auf jedem gegliederten Angebot im Baugewerbe.
  *   - Ein Text steht über die ganze Breite, ohne Beträge.
+ *   - Eine Baustelle (Sammelrechnung) steht wie ein Titel; darunter folgen ihr
+ *     Nachlass und ihre Summe, damit der Empfänger je Objekt verrechnen kann.
  *   - Eine Position mit Rabatt nennt ihn unter der Bezeichnung; der
  *     Einzelpreis bleibt der Listenpreis, das Netto steht nach Abzug.
  */
@@ -305,9 +313,24 @@ export function belegZeilen(positionen: BelegPosition[]): BelegZelle[][] {
     }
     titel = null;
   };
+  let baustelle: BelegPosition['teil'];
+  const unterDemBlock = (wort: string, betrag: string, fett: boolean) => {
+    const styles = { halign: 'right' as const, ...(fett ? { fontStyle: 'bold' as const } : {}) };
+    zeilen.push([{ content: wort, colSpan: 4, styles }, { content: betrag, styles }]);
+  };
+  const baustelleSchliessen = () => {
+    titelSchliessen();
+    if (baustelle?.nachlass) unterDemBlock(baustelle.nachlass.text, `- ${euroBetrag(baustelle.nachlass.betrag)}`, false);
+    if (baustelle) unterDemBlock(`Summe Baustelle ${baustelle.nummer}`, euroBetrag(baustelle.netto), true);
+    baustelle = undefined;
+  };
   for (const p of positionen) {
     const art = p.art ?? 'position';
-    if (art === 'titel') {
+    if (art === 'baustelle') {
+      baustelleSchliessen();
+      baustelle = p.teil;
+      zeilen.push([{ content: p.label, colSpan: 5, styles: { fontStyle: 'bold' } }]);
+    } else if (art === 'titel') {
       titelSchliessen();
       titel = { name: p.label, summe: 0, positionen: 0 };
       zeilen.push([{ content: p.label, colSpan: 5, styles: { fontStyle: 'bold' } }]);
@@ -324,7 +347,7 @@ export function belegZeilen(positionen: BelegPosition[]): BelegZelle[][] {
       }
     }
   }
-  titelSchliessen();
+  baustelleSchliessen();
   return zeilen;
 }
 

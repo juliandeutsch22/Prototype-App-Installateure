@@ -56,6 +56,8 @@ export function abziehbar<T extends Invoice>(alle: T[], projectNumber: string): 
   return alle.filter(
     (i) =>
       norm(i.projectNumber) === pn &&
+      // Eine Sammelrechnung enthält auch die Leistung anderer Baustellen — sie wird nie abgezogen (E-F5).
+      !i.baustellen &&
       i.paymentStatus !== 'Storniert' &&
       !schonAbgezogen.has(i.id) &&
       (i.linkedEntries?.length ?? 0) === 0 &&

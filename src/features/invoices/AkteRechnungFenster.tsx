@@ -4,6 +4,7 @@ import RechnungDetail, { mahnungZeile, type RechnungAktion } from '@/features/in
 import { mahnungPdfLaden, rechnungPdfLaden, stornorechnungPdfLaden } from '@/features/invoices/belegeLaden';
 import { mahnkostenRest } from '@/features/invoices/mahnung';
 import { mitBeleg } from '@/features/invoices/mitBeleg';
+import { ganzeRechnung } from '@/features/invoices/sammelrechnung';
 import { listInvoicesByIds, listMahnungenZurRechnung } from '@/lib/db/invoices';
 import { useToast } from '@/components/Toast';
 import { grundAus } from '@/lib/fehlerGrund';
@@ -33,7 +34,7 @@ import { verlaufSichtbar } from '@/features/verlauf/verlaufSichtbar';
  * und an ihrem Platz: das PDF wartet, wenn nötig, auf den Beleg.
  */
 export default function AkteRechnungFenster({
-  inv: kopf,
+  inv: ausDerAkte,
   companyId,
   company,
   onClose,
@@ -43,6 +44,7 @@ export default function AkteRechnungFenster({
   company: Company | null;
   onClose: () => void;
 }) {
+  const kopf = ausDerAkte && ganzeRechnung(ausDerAkte);
   const toast = useToast();
   const navigate = useNavigate();
   const { user, einblick } = useAuth();

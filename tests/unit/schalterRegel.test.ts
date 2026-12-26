@@ -90,6 +90,7 @@ const KAESTCHEN: Record<string, { anzahl: number; art: 'Auswahl' | 'Abhaken' | '
   'src/features/invoices/InvoicesView.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Teilrechnungen wählen, die von der Schlussrechnung abgehen' },
   'src/features/invoices/KontoauszugView.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Buchungen des Kontoauszugs zum Verbuchen wählen' },
   'src/features/invoices/RuecklassFaelligDialog.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Teilrechnungen wählen, deren Deckungsrücklass die Schlussrechnung fällig macht' },
+  'src/features/invoices/SammelAuswahlFenster.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Baustellen wählen, die auf dieselbe Rechnung kommen' },
   'src/features/invoices/UebergabeAbschnitt.tsx': { anzahl: 1, art: 'Auswahl', grund: 'aus den Dateien des Exports die wählen, die an die Kanzlei gingen' },
   'src/features/materials/VerkaufspreiseNachziehen.tsx': { anzahl: 1, art: 'Auswahl', grund: 'Artikel wählen, deren Verkaufspreis nachgezogen wird' },
   'src/features/muster/MusterSchalter.tsx': { anzahl: 1, art: 'Baustein', grund: 'die Musterseite zeigt das Kästchen neben dem Schalter' },

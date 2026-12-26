@@ -1,5 +1,6 @@
 import type { LeistungsnachweisZeile, TimeEntry } from '@/types';
 import type { AssembledInvoice } from './assemble';
+import { gleicheBaustelle } from './sammelrechnung';
 import { calcWorkMin } from '@/lib/time';
 import { istLehrlingssatz, satzklasse } from '@/lib/einstufung';
 
@@ -29,10 +30,13 @@ export function typAufDemNachweis(e: Pick<TimeEntry, 'satz' | 'isHelper'>): stri
  * Nachdruck druckt es von dort, ohne neu zu rechnen.
  */
 export function leistungsnachweisZeilen(
-  assembled: Pick<AssembledInvoice, 'entries' | 'taetigkeiten'>,
+  assembled: Pick<AssembledInvoice, 'entries' | 'taetigkeiten'> & { positions?: AssembledInvoice['positions'] },
 ): LeistungsnachweisZeile[] {
+  // Auf einer Sammelrechnung nach Baustellen, in der Reihenfolge des Belegs.
+  const nummern = (assembled.positions ?? []).flatMap((p) => (p.baustelle ? [p.baustelle.projectNumber] : []));
+  const stelle = (e: TimeEntry) => nummern.findIndex((n) => gleicheBaustelle(n, e.projectNumber));
   return [...assembled.entries]
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .sort((a, b) => stelle(a) - stelle(b) || a.date.localeCompare(b.date))
     .map((e) => ({
       uid: e.userId ?? null,
       datum: e.date,
@@ -43,5 +47,6 @@ export function leistungsnachweisZeilen(
       // Tätigkeit aus dem Schein (G17).
       taetigkeit: e.comment?.trim() || assembled.taetigkeiten?.[e.id] || '',
       minuten: calcWorkMin(e),
+      ...(nummern.length ? { baustelle: nummern[stelle(e)] } : {}),
     }));
 }

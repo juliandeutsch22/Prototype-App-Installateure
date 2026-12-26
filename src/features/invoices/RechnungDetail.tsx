@@ -18,6 +18,7 @@ import { euro, euroBetrag } from '@/lib/betrag';
 import { datumAT, datumAusMs } from '@/lib/datum';
 import { menge, prozent } from '@/lib/menge';
 import type { Invoice, Mahnung, Rechnungskorrektur } from '@/types';
+import { belegPositionen, gleicheBaustelle } from './sammelrechnung';
 import { zahlstand, zahlstandWort } from './zahlstand';
 import { ruecklassGrundlageText } from './ruecklass';
 import { todayStr } from '@/lib/time';
@@ -89,7 +90,7 @@ export interface RechnungAktion {
  */
 /** Die laufende Nummer einer Position — Titel- und Textzeilen zählen nicht mit, wie auf dem PDF. */
 function positionsNummer(positionen: { art?: string }[], index: number): number {
-  return positionen.slice(0, index + 1).filter((p) => p.art !== 'titel' && p.art !== 'text').length;
+  return positionen.slice(0, index + 1).filter((p) => (p.art ?? 'position') === 'position').length;
 }
 
 /** Die Suche nach dem Namen findet auch „Familie Anna Huber“; verlinkt wird nur der gleiche Name. */
@@ -107,36 +108,37 @@ const namensSchluessel = (s: string) => s.trim().toLowerCase().replace(/\s+/g, '
 function useAktenZiele(inv: Invoice | null) {
   const { user, company } = useAuth();
   const { pathname } = useLocation();
-  const [akten, setAkten] = useState<{ fuer: string; baustelle?: string; kunde?: string } | null>(null);
+  const [akten, setAkten] = useState<{ fuer: string; baustellen: (string | undefined)[]; kunde?: string } | null>(null);
   const kennung = inv?.customerId;
   const companyId = inv?.companyId;
-  const nummer = inv?.projectNumber ?? '';
+  // Eine Sammelrechnung nennt mehrere, die im Kopf zuerst.
+  const nummern = inv?.baustellen?.length ? inv.baustellen.map((b) => b.projectNumber).join('\n') : inv?.projectNumber ?? '';
   const name = inv?.customerName ?? '';
-  const fuer = `${companyId}|${nummer}|${name}|${kennung ?? ''}`;
+  const fuer = `${companyId}|${nummern}|${name}|${kennung ?? ''}`;
   const darfBaustelle = !!user && canAccess(user.role, '/admin-projects', company?.modules);
   const darfKunde = !!user && canAccess(user.role, '/customers', company?.modules);
   useEffect(() => {
     if (!companyId || (!darfBaustelle && !darfKunde)) return;
     let weg = false;
     void Promise.all([
-      nummer ? listProjectsByNumbers(companyId, [nummer]).catch(() => []) : [],
+      nummern ? listProjectsByNumbers(companyId, nummern.split('\n')).catch(() => []) : [],
       darfKunde && name && !kennung ? kundenNachNamen(companyId, [name]).catch(() => []) : [],
     ]).then(([baustellen, namensgleiche]) => {
       if (weg) return;
-      const baustelle = baustellen[0];
+      const zu = nummern.split('\n').map((n) => baustellen.find((b) => gleicheBaustelle(b.projectNumber, n)));
       // Seit E-B9 trägt die Rechnung die Kennung ihres Empfängers. Davor zählt der Name auf ihr; die Baustelle entscheidet bei Namensgleichen — und nach einer Umbenennung.
       const gleich = namensgleiche.filter((k) => namensSchluessel(k.name) === namensSchluessel(name));
-      const kunde = kennung ?? (gleich.length === 1 ? gleich[0].id : baustelle?.customerId);
-      setAkten({ fuer, baustelle: baustelle?.id, kunde });
+      const kunde = kennung ?? (gleich.length === 1 ? gleich[0].id : zu[0]?.customerId);
+      setAkten({ fuer, baustellen: zu.map((b) => b?.id), kunde });
     });
     return () => { weg = true; };
-  }, [companyId, nummer, name, kennung, fuer, darfBaustelle, darfKunde]);
+  }, [companyId, nummern, name, kennung, fuer, darfBaustelle, darfKunde]);
   const ziel = (darf: boolean, pfad: string, id?: string) =>
     (darf && id && akten?.fuer === fuer && pathname !== `${pfad}/${id}` ? `${pfad}/${id}` : undefined);
   return {
     kundeZiel: ziel(darfKunde, '/customers', akten?.kunde),
     zustellungZiel: ziel(darfKunde, '/customers', inv?.zustellungCustomerId),
-    baustelleZiel: ziel(darfBaustelle, '/admin-projects', akten?.baustelle),
+    baustellenZiele: (akten?.baustellen ?? []).map((id) => ziel(darfBaustelle, '/admin-projects', id)),
   };
 }
 
@@ -235,7 +237,7 @@ export default function RechnungDetail({
    */
   verlauf?: React.ReactNode;
 }) {
-  const { kundeZiel, baustelleZiel, zustellungZiel } = useAktenZiele(inv);
+  const { kundeZiel, baustellenZiele, zustellungZiel } = useAktenZiele(inv);
   const rueckgaben = useRueckgaben(inv?.id, inv?.korrekturNummern);
   const { korrekturen, erneut: korrekturenErneut } = useKorrekturen(inv);
   const { company } = useAuth();
@@ -323,7 +325,11 @@ export default function RechnungDetail({
           <dl className="divide-y divide-line">
             {zeile('Rechnungsdatum', datumAT(inv.invoiceDate), true)}
             {zeile('Fällig', datumAT(inv.dueDate), true)}
-            {zeile('Baustelle', inv.projectNumber && verweis(inv.projectNumber, baustelleZiel), true)}
+            {inv.baustellen?.length
+              ? zeile('Baustellen', inv.baustellen.map((b, i) => (
+                  <span key={b.projectNumber} className="block">{verweis(b.projectNumber, baustellenZiele[i])}</span>
+                )), true)
+              : zeile('Baustelle', inv.projectNumber && verweis(inv.projectNumber, baustellenZiele[0]), true)}
             {zeile('Leistungszeitraum', inv.leistungVon && inv.leistungBis
               ? `${datumAT(inv.leistungVon)} – ${datumAT(inv.leistungBis)}` : null, true)}
             {zeile('Zustellung p. A.', inv.zustellungName && <>
@@ -377,9 +383,21 @@ export default function RechnungDetail({
                 </tr>
               </thead>
               <tbody>
-                {inv.positions.map((p, i) =>
-                  // Titel und Text ohne Beträge, wie auf dem PDF (M18).
-                  p.art === 'titel' || p.art === 'text' ? (
+                {belegPositionen(inv.positions, inv.baustellen).map((p, i) =>
+                  p.art === 'baustelle' ? (
+                    // Sammelrechnung (E-F5): Zeitraum und Netto der Baustelle stehen an ihrer Zeile.
+                    <tr key={i}>
+                      <td className="pos" />
+                      <td colSpan={2} className="whitespace-pre-line teil-titel">
+                        {p.label}
+                        {p.teil?.nachlass && (
+                          <span className="block text-meta font-normal text-ink-muted">{p.teil.nachlass.text}: −{euro(p.teil.nachlass.betrag)}</span>
+                        )}
+                      </td>
+                      <td className="r whitespace-nowrap stueck-betrag">{p.teil && euroBetrag(p.teil.netto)}</td>
+                    </tr>
+                  ) : p.art === 'titel' || p.art === 'text' ? (
+                    // Titel und Text ohne Beträge, wie auf dem PDF (M18).
                     <tr key={i}>
                       <td className="pos" />
                       <td colSpan={3} className={p.art === 'titel' ? 'font-semibold' : 'text-ink-muted'}>{p.label}</td>

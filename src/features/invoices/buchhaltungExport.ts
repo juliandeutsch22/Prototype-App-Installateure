@@ -5,6 +5,7 @@ import { zahlstand } from './zahlstand';
 import { csvZelle as cell } from '@/lib/csvZelle';
 import { cent } from '@/lib/betrag';
 import { nummernTeile } from '@/lib/praefixe';
+import { alleBaustellen } from './sammelrechnung';
 
 /**
  * Rechnungsausgangsbuch für den Steuerberater.
@@ -260,7 +261,7 @@ export function buildInvoiceCsv(
           '',
           i.customerName,
           uid,
-          i.projectNumber,
+          alleBaustellen(i),
           num(k.netto),
           prozent(i.reverseCharge ? i.vatRate : k.vatRate),
           num(k.vat),
@@ -301,7 +302,7 @@ export function buildInvoiceCsv(
           '',
           i.customerName,
           uid,
-          i.projectNumber,
+          alleBaustellen(i),
           num(-(i.totalNetto ?? 0)),
           prozent(i.vatRate),
           num(-(i.totalVat ?? 0)),
@@ -339,7 +340,7 @@ export function buildInvoiceCsv(
         // dem Beleg, den der Kunde bekommen hat. Die Stammdaten koennen sich
         // seither geaendert haben.
         uid,
-        i.projectNumber,
+        alleBaustellen(i),
         num(i.totalNetto),
         prozent(i.vatRate),
         num(i.totalVat),

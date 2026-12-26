@@ -106,7 +106,7 @@ nacheinander auf dem Arbeitsbranch, ein Paket nach dem anderen.
 | M10 | Monteur-Arbeitstag, Kommunikation, Abnahme | B01, B09–B13, B15 | teilweise: B09 mit Direktnachrichten (E64, M10/B09; zweite Fassung E65); offen: B01, B10–B13, B15 |
 | M11 | Eingangsrechnungen, Dreiwege-Abgleich | R06–R09, E15, G09 | offen |
 | M12 | Bank/CAMT, Fristen | R04, R05, G07, G08 | offen |
-| M13 | Abrechnung, Sammelrechnung, Prognose | G01, G02, G04, G05, A10, B14, R11 | offen; vorgemerkt: Storno-Aufheben gegen gleichzeitiges Anlegen sperren (E55) |
+| M13 | Abrechnung, Sammelrechnung, Prognose | G01, G02, G04, G05, A10, B14, R11 | teilweise: A10 erledigt (E107, Stand §143), übrige offen; vorgemerkt: Storno-Aufheben gegen gleichzeitiges Anlegen sperren (E55) |
 | M14 | Versandadapter, Mahnversand, Versandnachweis, Wochenbericht | R12, U05, U03 | offen |
 | M15 | Persönliche Einstiege | U01, U02 | offen |
 | M16 | Gesamtabnahme | alle | offen |
