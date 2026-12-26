@@ -2389,5 +2389,45 @@
     "ziel": "ConfirmDialog",
     "seit": "2026-11-29",
     "grund": "Paket 16 (25.12.2026), §9.1a: die Suche steht im Blatt (BottomSheet) statt in einem Dialog."
+  },
+  {
+    "datei": "src/features/assignments/EinsatzFormular.tsx",
+    "art": "beschriftung",
+    "text": "Beginn (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Kleinreste (26.12.2026), D3-B9: „(optional)“ heißt „(freiwillig)“ — Beginn (freiwillig)."
+  },
+  {
+    "datei": "src/features/assignments/EinsatzFormular.tsx",
+    "art": "beschriftung",
+    "text": "Ende (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Kleinreste (26.12.2026), D3-B9: „(optional)“ heißt „(freiwillig)“ — Ende (freiwillig)."
+  },
+  {
+    "datei": "src/features/settings/ZeitfelderView.tsx",
+    "art": "beschriftung",
+    "text": "Einheit (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Kleinreste (26.12.2026), D3-B9: „(optional)“ heißt „(freiwillig)“ — Einheit (freiwillig)."
+  },
+  {
+    "datei": "src/features/settings/ZeitfelderView.tsx",
+    "art": "beschriftung",
+    "text": "Höchstens (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Kleinreste (26.12.2026), D3-B9: „(optional)“ heißt „(freiwillig)“ — Höchstens (freiwillig)."
+  },
+  {
+    "datei": "src/features/settings/ZeitfelderView.tsx",
+    "art": "beschriftung",
+    "text": "Mindestens (optional)",
+    "ziel": "InputField",
+    "seit": "2026-11-29",
+    "grund": "Kleinreste (26.12.2026), D3-B9: „(optional)“ heißt „(freiwillig)“ — Mindestens (freiwillig)."
   }
 ]

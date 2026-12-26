@@ -507,7 +507,7 @@ export default function EingangView() {
         mehr={menue.length > 0 ? <RowMenu about={`Eingang ${e.nummer}`} items={menue} /> : undefined}
       />
 
-      {ziel.zustand === 'fehler' && <TeilFehler was="wohin der Eingang führte" onRetry={neuLaden} />}
+      {ziel.zustand === 'fehler' && <TeilFehler was="Wohin der Eingang führte," onRetry={neuLaden} />}
       {fehler && <ErrorState message={fehler} />}
       {offen && neuerKunde && besichtigungMoeglich && (
         <Hinweiszeile>

@@ -2300,7 +2300,7 @@ describe('V10 Planung: nicht geladene Abwesenheiten sehen nicht wie freie Kapazi
     });
     try {
       zeige();
-      expect(await screen.findByText(/Die Abwesenheiten konnte nicht geladen werden/)).toBeInTheDocument();
+      expect(await screen.findByText(/Die Abwesenheiten konnten nicht geladen werden/)).toBeInTheDocument();
       await screen.findByRole('row', { name: /Max Mustermann/ });
       const mittwoch = kopf(/Mittwoch 02\.09\./);
       expect(mittwoch).toHaveTextContent('frei unklar');
@@ -2315,7 +2315,7 @@ describe('V10 Planung: nicht geladene Abwesenheiten sehen nicht wie freie Kapazi
       await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
       await waitFor(() => expect(kopf(/Mittwoch 02\.09\./)).toHaveTextContent('2 frei'));
       expect(kopf(/Mittwoch 02\.09\./)).not.toHaveTextContent('frei unklar');
-      expect(screen.queryByText(/Die Abwesenheiten konnte nicht geladen werden/)).toBeNull();
+      expect(screen.queryByText(/Die Abwesenheiten konnten nicht geladen werden/)).toBeNull();
     } finally {
       vi.mocked(urlaubDb.listAbwesendInRange).mockImplementation(async () => abwesend as never);
     }

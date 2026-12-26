@@ -383,15 +383,15 @@ export default function ZeitfelderView() {
             )}
             {entwurf.typ === 'zahl' && (
               <FormGrid>
-                <InputField id="zeitfeld-min" label="Mindestens (optional)" inputMode="decimal" value={entwurf.min}
+                <InputField id="zeitfeld-min" label="Mindestens (freiwillig)" inputMode="decimal" value={entwurf.min}
                   onChange={(e) => setEntwurf({ ...entwurf, min: e.target.value })} />
-                <InputField id="zeitfeld-max" label="Höchstens (optional)" inputMode="decimal" value={entwurf.max}
+                <InputField id="zeitfeld-max" label="Höchstens (freiwillig)" inputMode="decimal" value={entwurf.max}
                   onChange={(e) => setEntwurf({ ...entwurf, max: e.target.value })} />
                 <SelectField id="zeitfeld-stellen" label="Nachkommastellen" value={entwurf.stellen}
                   onChange={(e) => setEntwurf({ ...entwurf, stellen: e.target.value })}>
                   {['0', '1', '2', '3', '4'].map((s) => <option key={s} value={s}>{s}</option>)}
                 </SelectField>
-                <InputField id="zeitfeld-einheit" label="Einheit (optional)" maxLength={20} placeholder="z. B. km"
+                <InputField id="zeitfeld-einheit" label="Einheit (freiwillig)" maxLength={20} placeholder="z. B. km"
                   value={entwurf.einheit} onChange={(e) => setEntwurf({ ...entwurf, einheit: e.target.value })} />
               </FormGrid>
             )}

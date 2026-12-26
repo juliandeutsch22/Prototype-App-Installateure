@@ -86,9 +86,9 @@ describe('Die Seite „Zeitfelder“', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Feld anlegen' }));
     await userEvent.type(screen.getByLabelText(/^Name/), 'Kilometer Firmenauto');
     await userEvent.selectOptions(screen.getByLabelText('Typ'), 'zahl');
-    await userEvent.type(screen.getByLabelText('Mindestens (optional)'), '0');
+    await userEvent.type(screen.getByLabelText('Mindestens (freiwillig)'), '0');
     await userEvent.selectOptions(screen.getByLabelText('Nachkommastellen'), '1');
-    await userEvent.type(screen.getByLabelText('Einheit (optional)'), 'km');
+    await userEvent.type(screen.getByLabelText('Einheit (freiwillig)'), 'km');
     await userEvent.click(screen.getByLabelText('Zeitausgleich'));
     await userEvent.click(screen.getByLabelText('Verwaltung'));
     await userEvent.selectOptions(screen.getByLabelText('Pflicht'), 'nur_buero');

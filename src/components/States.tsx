@@ -4,6 +4,7 @@ import Hinweiszeile from './Hinweiszeile';
 import LotZeichnung, { type LotMotiv } from './LotZeichnung';
 import ProduktMarke from './ProduktMarke';
 import { LotZeichen } from './Planlinie';
+import { inMehrzahl } from './mehrzahl';
 
 /**
  * Ladezustand — sichtbar, kein stiller Abbruch. Erst nach 200 ms
@@ -158,11 +159,11 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
  * Kundenliste fehlt, ist die Rechnungsliste deswegen nicht weg — sie
  * unsichtbar zu machen wäre eine größere Störung als die, die gemeldet wird.
  */
-export function TeilFehler({ was, mehrzahl = false, onRetry }: { was: string; /** „Die Tops konnten …“ */ mehrzahl?: boolean; onRetry?: () => void }) {
+export function TeilFehler({ was, onRetry }: { was: string; onRetry?: () => void }) {
   return (
     <Hinweiszeile stufe="warn" role="alert">
       <p>
-        {was[0].toUpperCase() + was.slice(1)} {mehrzahl ? 'konnten' : 'konnte'} nicht geladen werden.{' '}
+        {was[0].toUpperCase() + was.slice(1)} {inMehrzahl(was) ? 'konnten' : 'konnte'} nicht geladen werden.{' '}
         {onRetry && (
           /*
             Das Ziel bleibt 44 px hoch, nimmt der Zeile aber keine Höhe: als

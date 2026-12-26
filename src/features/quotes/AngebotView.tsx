@@ -920,7 +920,7 @@ export default function AngebotView() {
         />
       )}
       {links.zustand === 'fehler' && (
-        <TeilFehler was="die Annahme-Links" mehrzahl onRetry={() => setLinksVersuch((v) => v + 1)} />
+        <TeilFehler was="die Annahme-Links" onRetry={() => setLinksVersuch((v) => v + 1)} />
       )}
       {fehler && <ErrorState message={fehler} />}
 

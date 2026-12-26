@@ -237,7 +237,7 @@ export default function BaustellenPlaene({
       {stand.zustand === 'laedt' ? (
         <SkeletonList rows={1} />
       ) : stand.zustand === 'fehler' ? (
-        <TeilFehler was="Die Pläne" mehrzahl onRetry={neuLaden} />
+        <TeilFehler was="Die Pläne" onRetry={neuLaden} />
       ) : dokumente.length === 0 ? (
         <EmptyState zeichnung="plan" titel="Noch keine Pläne oder Dokumente." action={darfAendern ? hinzufuegen('primary') : undefined}>
           {darfAendern

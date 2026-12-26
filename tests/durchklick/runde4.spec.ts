@@ -395,8 +395,8 @@ test.describe('Einsatzplanung', () => {
       await einsatz.getByRole('button', { name: `${BAUSTELLE.kunde} (${BAUSTELLE.nummer}) bearbeiten` }).click();
 
       const fenster = page.getByRole('dialog', { name: 'Einsatz bearbeiten' });
-      await fenster.getByLabel('Beginn (optional)').fill('07:00');
-      await fenster.getByLabel('Ende (optional)').fill('15:00');
+      await fenster.getByLabel('Beginn (freiwillig)').fill('07:00');
+      await fenster.getByLabel('Ende (freiwillig)').fill('15:00');
       await fenster.getByRole('button', { name: 'Speichern' }).click();
       await expect(fenster).toBeHidden({ timeout: 20_000 });
 
