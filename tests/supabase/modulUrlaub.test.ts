@@ -9,6 +9,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
+import { inPortionen } from './portionen';
 import * as urlaub from '@/lib/db/pg/vacations';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 
@@ -310,10 +311,9 @@ describe('600 Anträge', () => {
       // Jeder sechste wartet noch, jeder sechste ist abgelehnt.
       status: i % 6 === 0 ? 'Beantragt' : i % 6 === 1 ? 'Abgelehnt' : 'Genehmigt',
     }));
-    const { error } = await admin.from('vacations').insert(zeilen);
-    if (error) throw new Error(error.message);
+    await inPortionen('vacations', zeilen);
     clientEinreichen(anton.client);
-  }, 60_000);
+  }, 120_000);
 
   afterAll(leeren);
 

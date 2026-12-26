@@ -12,13 +12,12 @@
  * `ausgegebenes_material`, die mit und ohne grün ist.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { Client } from 'pg';
 import { admin, betriebAnlegen, konto, type Konto } from './helfer';
+import { inPortionen } from './portionen';
 import * as anforderungen from '@/lib/db/pg/materialOrders';
 import { clientEinreichen } from '@/lib/db/pg/kern';
 import { scheinEinkaufspreise } from '@/lib/db/pg/workSheets';
 
-const DB = process.env.SUPABASE_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
 const A = 'ausg-ges-a';
 const B = 'ausg-ges-b';
 
@@ -121,47 +120,6 @@ describe('Mehr als 1.000 Zeilen (L-1, M-2, N-L-1)', () => {
   let monteur: Konto;
   const schein = crypto.randomUUID();
   const artikel = crypto.randomUUID();
-
-  /*
-    IN PORTIONEN, UND JEDE ERST AUSKLINGEN LASSEN (30.11.2026). Jede neue
-    Anforderung stößt über `material_orders_push` die Edge Function
-    `push-melden` an. 1.200 Zeilen auf einmal waren rund 1.200 Aufrufe in
-    Sekunden — mehr Verbindungen, als Kong im Prüfstapel hält (512): er warf
-    dann Verbindungen hinaus, und die Dateien danach scheiterten in der CI
-    („fetch failed“ in `ruecklass`, verlorener Betrieb in `zeitAufteilen`).
-    In der App entstehen Anforderungen einzeln. Hier deshalb 100 je Portion,
-    und weiter erst, wenn deren Meldungen beantwortet sind — die Auslöser
-    laufen alle, wie in der App; nur nicht 1.200 auf einmal.
-  */
-  async function inPortionen(tabelle: string, zeilen: Record<string, unknown>[]) {
-    const db = new Client({ connectionString: DB });
-    await db.connect();
-    try {
-      for (let i = 0; i < zeilen.length; i += 100) {
-        const { rows: [{ bis }] } = await db.query<{ bis: string }>('select coalesce(max(anfrage), 0) as bis from app.anstoss_wache');
-        const { error } = await admin.from(tabelle).insert(zeilen.slice(i, i + 100));
-        if (error) throw new Error(error.message);
-        await meldungenAbwarten(db, Number(bis));
-      }
-    } finally {
-      await db.end();
-    }
-  }
-
-  /** Warten, bis jede seit `bis` angestoßene Meldung eine Antwort hat (pg_net). */
-  async function meldungenAbwarten(db: Client, bis: number) {
-    const ende = Date.now() + 60_000;
-    for (;;) {
-      const { rows: [{ offen }] } = await db.query<{ offen: number }>(
-        `select count(*)::int as offen from app.anstoss_wache w
-          where w.anfrage > $1 and not exists (select 1 from net._http_response r where r.id = w.anfrage)`,
-        [bis],
-      );
-      if (offen === 0) return;
-      if (Date.now() > ende) throw new Error(`Nach 60 s noch ${offen} Meldungen ohne Antwort`);
-      await new Promise((weiter) => setTimeout(weiter, 200));
-    }
-  }
 
   beforeAll(async () => {
     await betriebAnlegen(C);
