@@ -119,7 +119,8 @@ Einsatzplanung und „ohne Projektleiter“ — nicht Teil dieses Auftrags),
 424 → 403 KB, bereit 4,7 → 5,3 s (alle Seiten in diesem Lauf 5–15 % langsamer).
 
 **Noch über dem Budget** auf den Seiten dieses Auftrags danach: die
-Belegschaft auf der Baustellenseite (51 Konten, Grenze: Betriebsgröße).
+Belegschaft auf der Baustellenseite (51 Konten; Grenze: jede Zeile wird für
+Namen und Auswahl gebraucht, und sie wächst nicht mit der Zeit).
 
 <!-- messung-monteur:anfang (erzeugt von scripts/ui-umbau/messung.mjs) -->
 Gemessen am 15.11.2026 · 3 Läufe je Seite, Median · Handy 390 × 844, langsames 4G (150 ms, 1,6 Mbit/s), CPU ×4, erster Besuch ohne Zwischenspeicher · ausgeliefert wie draussen (HTTP/2, gepackt, `auslieferung.mjs`) · angemeldet als Monteur (`monteur2`) des Testbetriebs `ui-testbestand`.

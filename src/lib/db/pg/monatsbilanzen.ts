@@ -10,9 +10,11 @@
  *
  * `monthly_stats` ist eine Sicht über `time_entries`. Sie kann nicht
  * unvollständig sein: sie IST die direkte Rechnung, nur in der Datenbank
- * statt im Browser. Der Marker bleibt trotzdem stehen — die Ansicht fragt
- * ihn, und eine Weiche, die unter der einen Datenquelle etwas anderes
- * antwortet als unter der anderen, wäre schlimmer als eine Zeile Code.
+ * statt im Browser.
+ *
+ * DIE APP LIEST SIE NICHT MEHR (L-14): der Saldo kommt seit L1 fertig aus
+ * `zeitkonto_salden`. Die Sicht bleibt, weil Datenauskunft und Löschung einer
+ * Person sie lesen; diese Abfragen rufen nur noch die Datenbankprüfungen.
  *
  * Der Zeilenschutz greift durch: die Sicht trägt `security_invoker = on`,
  * also sieht ein Monteur seine eigenen Buchungen und die Buchhaltung alle.
@@ -37,29 +39,6 @@ export interface Monatsbilanz {
   /** Schultage mit Unterrichtszeit und der Arbeit des Tages (Runde 6, M1) — siehe `schultagGutschriftMin`. */
   schultage: Array<{ tag: string; unterrichtMin: number; arbeitMin: number }>;
   tage: string[];
-}
-
-/** 'YYYY-MM' aus einem ISO-Datum. */
-export function monatVon(datum: string): string {
-  return datum.slice(0, 7);
-}
-
-/**
- * Ab welchem Monat die Bilanzen dieses Mitarbeiters lückenlos vorliegen.
- *
- * IMMER. Eine Sicht rechnet bei jeder Abfrage neu; es gibt keinen Lauf, der
- * ausfallen könnte, und keine Lücke, die entstehen könnte. Der Monat `0000-01`
- * liegt vor jedem echten — die Prüfung der Ansicht („deckt der Marker den
- * Eintrittsmonat ab?") geht damit auf, ohne dass sie etwas von der
- * Datenquelle wissen muss.
- */
-export async function bilanzMarker(
-  companyId: string,
-  uid: string,
-): Promise<{ vollstaendigAb: string } | null> {
-  void companyId;
-  void uid;
-  return { vollstaendigAb: '0000-01' };
 }
 
 /**

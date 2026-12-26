@@ -13,7 +13,7 @@ import { artikelZuordnung, normName } from './materialPositionen';
  * fällt niemandem auf. Gezeigt wird deshalb, was zusammengehört, zum
  * Zeitpunkt der Entscheidung.
  *
- * Verglichen wird wie in `materialOhneSchein`: über die Katalogkennung, wo
+ * Verglichen wird wie in `materialAbgleich`: über die Katalogkennung, wo
  * beide Seiten eine tragen, sonst über den Namen.
  */
 
@@ -67,7 +67,7 @@ export interface OffenerEntwurf {
 
 /**
  * Entwürfe dieser Baustelle, deren Material das Ausgegebene mindert
- * (`materialOhneSchein` zieht es ab, weil es mit dem Schein kommt). Wird
+ * (`materialAbgleich` zieht es ab, weil es mit dem Schein kommt). Wird
  * ein solcher Entwurf nach der Rechnung verworfen, fehlt sein Material —
  * also vorher unterschreiben oder verwerfen.
  */

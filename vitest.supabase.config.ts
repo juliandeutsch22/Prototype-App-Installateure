@@ -43,6 +43,8 @@ export default defineConfig({
     },
     // Leert die lokale Datenbank vor dem Lauf — siehe tests/supabase/aufraeumen.ts.
     globalSetup: ['tests/supabase/aufraeumen.ts'],
+    // Vor jeder Datei: Realtime hat die großen Züge der Datei davor hinter sich.
+    setupFiles: ['tests/supabase/echtzeitAufholen.ts'],
     environment: 'node',
     /*
       DIE ANMELDUNG BRAUCHT EINEN BROWSER. Sie legt die Sitzung im

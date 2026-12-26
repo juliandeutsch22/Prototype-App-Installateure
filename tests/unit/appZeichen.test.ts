@@ -134,11 +134,14 @@ describe('Einheitliche Senklot-Zeichen', () => {
     for (let y=0;y<hoehe;y++) for (let x=0;x<breite;x++) fehlend+=(255-pixel(x,y)[3])/255;
     expect(fehlend/(breite*hoehe)).toBeCloseTo(4*(1-Math.PI/4)*(12/64)**2, 2);
     // Innerhalb der Rundung ist nichts durchsichtig.
+    // Gezählt, dann einmal geprüft: ein `expect` je Bildpunkt kostete bei 512 px über eine Sekunde.
     const r = breite*12/64;
+    const loecher: string[]=[];
     for (let y=0;y<hoehe;y++) for (let x=0;x<breite;x++) {
       const dx=Math.max(0, r-(x+.5), (x+.5)-(breite-r)), dy=Math.max(0, r-(y+.5), (y+.5)-(hoehe-r));
-      if (Math.hypot(dx,dy) < r-1.5) expect(pixel(x,y)[3], `${x},${y}`).toBe(255);
+      if (Math.hypot(dx,dy) < r-1.5 && pixel(x,y)[3]!==255) loecher.push(`${x},${y}`);
     }
+    expect(loecher.slice(0,20)).toEqual([]);
   });
 
   it('hält das gesamte Zeichen im sicheren Android-Kreis', () => {

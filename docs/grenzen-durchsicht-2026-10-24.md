@@ -40,7 +40,7 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Arbeitszeitgrenzen: eine Lücke gilt als Pause; ein Tag ohne Uhrzeit wird auf die Pause nicht geprüft; vor dem ersten Buchungstag zählt die Woche mit null (Stand 15.3) | Die Angabe fehlt in den Daten; geschätzt wird nichts |
 | Jugendschutz: die Datenbank sperrt nur über 8 Std. und in der Nachtruhe, der Rest ist Rückfrage und Fall (Stand 12.3) | Fachlich: Ausnahmen sind zulässig, aber begründet – sperren hieße, sie zu verhindern |
 | Jugendschutz: ohne Geburtsdatum ist niemand jugendlich (Stand 12.3) | Ohne die Angabe lässt sich nichts prüfen; A7 sorgt dafür, dass sie da ist |
-| Teilzeit: ob Mehrarbeit im Quartal ausgeglichen wird, entscheidet die Lohnverrechnung; abweichende Regeln anderer Kollektivverträge kennt Senklot nicht (T-1) | Fachlich bzw. Umfang: Senklot rechnet nach KV Metallgewerbe; ein anderer KV ist ein eigener Auftrag |
+| Teilzeit: ob Mehrarbeit im Quartal ausgeglichen wird, entscheidet die Lohnverrechnung; abweichende Regeln anderer Kollektivverträge kennt Senklot nicht (T-1) | Fachlich: Senklot rechnet nach dem Kollektivvertrag Metallgewerbe, der für Installationsbetriebe gilt; ob für Angestellte abweichende Regeln nötig sind, klärt die WKO |
 | Sonderurlaub: Pflegestunden über dem Kontingent warnen statt zu sperren; stundenweise nur bei Vorladung, Musterung und Pflege (Stand 10.3), seit Z-9 auch bei eigenen Anlässen ohne feste Tage und bei der bezahlten Freistellung | Rechtlich bzw. fachlich |
 | Zeit teilen: verrechnete Buchungen nicht teilbar; Pause bleibt als Zahl am längeren Teil (Stand 15.6, 15.10) | Verrechnet ist ein Beleg; die Pause hat keine Uhrzeit in den Daten |
 | Teilen und Einfügen nur mit Verbindung (Stand 15.6, 15.10) | Beide ändern mehrere Buchungen in einem Zug; offline könnte ein zweites Gerät dazwischen schreiben |
@@ -90,10 +90,9 @@ Alle drei erbracht (24.10.2026, T-45 bis T-47); sie stehen unter E.
 | Der Support löscht Angebotsentwürfe nicht endgültig (E54) | Sicherheit: Löschen ist endgültig; wie beim Schein (E42) |
 | Wartung auf der Rechnung (Stand 52, E55): Rechnungen von vor dem 06.11.2026 tragen keine Wartungsabdeckung; die Vorschau erkennt sie am Text, die Datenbank zählt sie nicht | Altdaten: nachtragen hieße, Belege in der Produktion umzuschreiben |
 | Wartung: ein schon verrechneter, eingeplanter Durchgang, der beim „Erledigt“ bewusst auf eine andere Baustelle eingetragen wird, wird dort wieder vorgeschlagen | Fachlich: welchen Durchgang eine Rechnung der ersten Baustelle meinte, steht nirgends; die Entscheidung trifft das Büro beim Eintragen |
-| Annahme per Link (Stand 53, E56): kein QR-Code | Der Link ist kopierbar und mailbar; ein QR-Baustein hieße eine neue Bibliothek nur dafür, ohne dass ein Ablauf fehlt |
+| Annahme per Link (Stand 53, E56): kein QR-Code | **Kein Bedarf gemeldet** (E-B14, 29.11.2026: bleibt Idee). Der Link geht aus der App per Mail an den Kunden und lässt sich kopieren; es fehlt kein Schritt im Ablauf |
 | Annahme per Link: Rate-Limit je Link, nicht je Abrufer | Sicherheit: die Adresse des Abrufers ist hinter dem Netzwerk nicht verlässlich bestimmbar; ein Zähler je falschem Schlüssel schriebe bei jedem Rateversuch eine Zeile |
 | Annahme per Link: Öffnungen nur gezählt (erstes, letztes, Anzahl), ohne IP und Gerät | Datenschutz (U05, Datensparsamkeit) |
-| Annahme per Link: Versand aus der App erst mit M14 | Liegt beim Betreiber: SMTP-Zugang als Secret der Edge Function; bis dahin Kopieren und Mail-Programm |
 | Kataloge mehrerer Großhändler (Stand 54, E57): EAN und Preiseinheit aus DATANORM sind nicht gegen echte Dateien geprüft | Liegt beim Pilotbetrieb: DATANORM-Dateien realer Großhändler (Nachweisregister) |
 | Kataloge: ein Artikel ohne Preiszeile bekommt keinen Lieferantenartikel | Altdaten: von welchem Großhändler er stammt, wurde nie gespeichert; geraten wird nichts |
 | Kataloge: von den Entscheidungen zu einem Lieferantenartikel steht nur die jüngste (wer, wann) | Fachlich: der Katalog ist Stammdatum ohne Akte, das Änderungsjournal führt Geschäftsobjekte; die gültige Zuordnung ist belegt |
@@ -690,9 +689,6 @@ hier, sondern am Ende unter „Mit Welle 2 entfallen“.
   Anmeldedienst beim Setzen eines Passworts alle Sitzungen des Kontos
   (beim eigenen Wechsel alle außer der laufenden). Die Annahme stand in
   Akte, „Passwort ändern“, Handbuch und Function; berichtigt.
-- **Die alte App nutzt bis zum Neuladen `betrieb_auszug` mit der 8-MB-Grenze
-  und meldet ohne Push-Abmeldung global ab** (K4, K2). Grund liegt beim
-  Gerät: Telefone laden die neue Fassung erst beim nächsten Öffnen.
 - **Hat die gelöschte Person das Konto eines anderen umgestellt, bleibt die
   Zeile ohne ihre Kennung und ihren Namen stehen** (K9). Grund fachlich: die
   Umstellung gehört zum Verlauf des anderen Kontos; die Angaben zur
@@ -1000,9 +996,9 @@ Aus den vier Befunden der Nacharbeit (Stand §111).
     Filter der Startseite aus der Adresse, „Nur meine“, Suche), dazu das
     Schriftfeld; `baustellen_budget_lage` den Budgetstand über alle aktiven.
     Es bleibt die Belegschaft (gewachsener Bestand: 51 Konten) für Namen und
-    Auswahl im Formular — **Grenze (fachlich):** sie wächst mit dem einen
-    Betrieb, nicht mit dem Bestand, und Senklot ist für Betriebe bis etwa 30
-    Mitarbeiter gedacht (Auftraggeber, 20.10.2026).
+    Auswahl im Formular — **Grenze (fachlich):** jede Zeile wird für Namen und
+    Auswahl gebraucht, und die Belegschaft wächst mit dem Betrieb, nicht mit
+    der Zeit. Eine Größe des Betriebs setzt Senklot nicht voraus (L-5).
   - *Offene Rechnungen der Startseite* — **erledigt** (Nacharbeit, Teil 3):
     die Regeln (Zahlstand, Rücklass, „darf gemahnt werden“, Mahnkosten,
     Mahnlauf) stehen in `shared/forderungen.ts`, `src/features/invoices`
@@ -1534,3 +1530,15 @@ ohne Abwesenheiten“ — gemerkt wird nur ein vollständiger.
   Bestätigung; Einkaufspreise sieht nicht jeder, der bestellt.
 - **Der Bestellbeleg selbst lässt sich nicht ändern** (M-9). Grund: fachlich — er ist, was hinausging. Eine Zeile
   wird mit Grund storniert und neu bestellt; der Beleg vermerkt das.
+
+### Neu mit Paket 28, bisher unbenannt (25.12.2026)
+
+- **Arbeitstage sind feste Wochentage; wechselnde Wochen (etwa eine lange und eine kurze) führt das Zeitkonto als
+  Durchschnitt** (`plan.md` 4.10 Nr. 10). Grund: fachlich — welche Woche die lange ist, steht in der Vereinbarung des
+  Betriebs, nicht in den Daten; der Saldo stimmt über beide Wochen zusammen.
+- **Der Kundenimport nimmt höchstens 5.000 Zeilen je Datei** (Nr. 57). Grund: Sicherheit — Schutz vor einer falschen
+  Datei. Ein größerer Kundenstamm kommt in mehreren Dateien; die Meldung nennt diesen Weg.
+- **Katalog höchstens 1.000 Artikel, Kunden höchstens 500 je Abfrage** (Nr. 56). Grund: Gerät — längere Listen machen
+  das Telefon träge. Wo eine Grenze greift, sagt es die Ansicht; die Suche geht immer über den ganzen Bestand.
+- *Behoben statt benannt* (Nr. 45): Die Großhändler (200) und die offenen eigenen Bestellposten (500) schnitten still
+  ab und kommen jetzt vollständig; mehr als 500 Bestellvorschläge auf einmal gehen in mehreren Schritten.

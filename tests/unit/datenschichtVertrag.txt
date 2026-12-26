@@ -60,9 +60,6 @@ src/lib/db/materials.ts#listMaterials: (companyId: string, max?: number) => Prom
 src/lib/db/materials.ts#subscribeMaterials: (companyId: string, cb: (rows: WithId<Material>[]) => void, onError: (e: Error) => void, max?: number) => () => void
 src/lib/db/materials.ts#updateMaterial: (id: string, data: Partial<Material>) => Promise<void>
 src/lib/db/meldungsvorgaben.ts#PREFS_DEFAULTS: NotifyPrefs
-src/lib/db/monatsbilanzen.ts#bilanzMarker: (companyId: string, uid: string) => Promise<{ vollstaendigAb: string; } | null>
-src/lib/db/monatsbilanzen.ts#listBilanzen: (companyId: string, uid: string, abMonat: string) => Promise<Monatsbilanz[]>
-src/lib/db/monatsbilanzen.ts#monatVon: (datum: string) => string
 src/lib/db/offenePosten.ts#ladeOffenePosten: (heute: string) => Promise<pg.OffenePosten | undefined>
 src/lib/db/plattform.ts#betriebAnlegen: (daten: { name: string; companyId: string; adminEmail: string; adminName: string; }) => Promise<pg.BetriebAngelegt>
 src/lib/db/prefs.ts#PREFS_DEFAULTS: NotifyPrefs

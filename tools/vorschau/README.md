@@ -45,6 +45,10 @@ dort am schlimmsten oder ausschliesslich dort. Telefon (keine Seitenleiste) und
 Schreibtisch (viel Platz) sind beide gutmütig. 375 px misst die kleinste
 iPhone-Breite mit, an der sich Zeilenformen zuerst umbrechen.
 
+Dieselbe Messung läuft in der CI: `tests/links/ueberlauf.spec.ts` geht dieselben
+Routen und Breiten und verlangt eine leere Liste. Routen, Breiten, `HARMLOS`
+und die Messung stehen deshalb einmal, in `ueberlauf.mjs`.
+
 ## Was NICHT stimmt und auch nicht stimmen soll
 
 Die Stubs liefern Beispieldaten, keine echte Logik. Was hier „0 Einträge"
@@ -52,7 +56,7 @@ zeigt oder eine Zahl anders rechnet, ist kein Befund über die App. Geprüft
 wird die **Form**, nicht der Inhalt.
 
 Falschmeldungen der Messung, die keine Fehler sind (alle in `HARMLOS` in
-`messen.mjs`; die mit „23.11.2026“ kamen mit der Durchsicht dazu, V-16):
+`ueberlauf.mjs`; die mit „23.11.2026“ kamen mit der Durchsicht dazu, V-16):
 
 | Meldung | Warum sie kommt |
 |---|---|
@@ -69,6 +73,10 @@ Falschmeldungen der Messung, die keine Fehler sind (alle in `HARMLOS` in
 | 23.11.2026: `span.zeit-kurz-name` abgeschnitten (`/time`, Handy) | Gewollt: Kurzbezeichnung mit Auslassungspunkten (E91) |
 | 23.11.2026: `span.zeile-zustand` läuft über (`/admin-projects`, Handy) | Die feste Breite (10,5 rem) ist schmaler als der umbrechende Inhalt; zu sehen ist nichts (Bild der Vermessung) |
 | 23.11.2026: `ol.lot`, `li.lot-punkt`, `masskette-pause-text` bis 12 px (`/time`) | Innerhalb des Blatts, nicht sichtbar (Vermessung und Bericht 8) |
+| 25.12.2026: `button.lot-knopf` läuft über (Handy) | Das runde Plus zeigt am Handy nur das Zeichen; sein Text bleibt für den Vorleser im Knopf |
+| 25.12.2026: `span.stand` läuft über (`/invoices`, Handy) | Neben „seit 103 Tagen“ steht vom Stand nur das Zeichen |
+| 25.12.2026: `einsatz-klappzeile-ort`, `baustelle-kurz`, `tagesleiste-wo`, `tagesleiste-wann` abgeschnitten | Eine Zeile, gewollt mit Auslassungspunkten; der ganze Text steht in der geöffneten Zeile oder im Einsatz |
+| 25.12.2026: `div.tagesleiste-feld` bis 12 px (`/`, ab Tablet, am späten Nachmittag) | Die Uhrzeit steht mittig auf ihrer Linie und ragt am Tagesende in den leeren Rand des Blatts |
 
 **Messskripte kürzen keine Übergänge.** Der erste Lauf der Vermessung vom
 23.11.2026 setzte alle Übergänge auf 1 ms; der Taktgeber (`src/lib/takt.ts`)
@@ -219,6 +227,7 @@ node tools/vorschau/messungen.mjs --seite /time --rolle Mitarbeiter --breiten 39
 | `AuthStub.tsx` | Ersetzt `AuthContext`. Gibt ein **stabiles** Objekt zurück — sonst laufen die Abos endlos neu auf. |
 | `leer.ts` | Ersatz für Firebase, Supabase und Push. Nur Namen, keine Wirkung. |
 | `messen.mjs` | Der Durchgang über seine Routen (Überlauf, Abschneiden, JS-Fehler). |
+| `ueberlauf.mjs` | Routen, Breiten, `HARMLOS` und die Messung selbst — für `messen.mjs` und `ueberlauf.spec.ts`. |
 | `schnell.mjs` | Eine Route auf einen Blick: ganzseitiges Bild und Breite der Seite, Fehler beim Rendern (`node tools/vorschau/schnell.mjs /time Mitarbeiter 390 /tmp/zeit.png`). |
 | `ausschnitt.mjs` | Ein Element fotografieren, wahlweise nach einem Klick (`… ausschnitt.mjs <pfad> <rolle> <breite> <datei> <selektor> [höhe] [klick-selektor]`) — für Vorher/Nachher eines Bausteins. |
 | `schriften.mjs` | Misst die Schrift jeder Seite je Rolle, Breite und Reiter (Größe, Schriftart, Gewicht, Klassen) und zählt die Größen je Schriftart (`… schriften.mjs <ziel.json> [filter]`). Für E97 entstanden: die Skala hält `tests/links/schriftskala.spec.ts` fest, hiermit sieht man, wo welche Größe steht. |

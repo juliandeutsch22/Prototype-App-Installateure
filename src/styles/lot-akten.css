@@ -160,7 +160,8 @@
   .schein-dauer { display: inline-block; min-width: 10ch; }
   .akten-belegstand { color: var(--text-muted); font-size: var(--groesse-begleit); }
   .akten-belegbetrag { font-family: var(--schrift-zahl); font-size: var(--groesse-inhalt); font-weight: var(--gewicht-zahl); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .akten-belegbetrag small { display: block; font-family: var(--schrift-text); color: var(--text-muted); font-size: var(--groesse-klein); font-weight: 400; }
+  /* Umbrechen darf nur das Kleine: „noch ohne Positionen“ in einer Zeile nahm am Tablet der Belegnummer links den Platz. */
+  .akten-belegbetrag small { display: block; max-width: 5.5rem; margin-left: auto; white-space: normal; font-family: var(--schrift-text); color: var(--text-muted); font-size: var(--groesse-klein); font-weight: 400; }
   @media (min-width: 760px) {
     .akten-rahmen { grid-template-columns: minmax(0, 1fr) 15rem; gap: 1.5rem; }
     .akten-kontext { padding-left: 1.375rem; border-left: 1px solid var(--border); }

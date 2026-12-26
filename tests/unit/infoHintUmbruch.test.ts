@@ -65,5 +65,6 @@ function funde(datei: string): string[] {
 describe('„i“ in einer Zeile', () => {
   it('steht nie in einer Flex-Zeile ohne Umbruch', () => {
     expect(dateien('src').flatMap(funde)).toEqual([]);
-  });
+    // Ein Syntaxbaum je Datei unter `src/`: allein 1,3 s, unter Last ein Mehrfaches (wie `bedienregeln`).
+  }, 60_000);
 });

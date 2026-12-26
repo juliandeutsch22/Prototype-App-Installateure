@@ -112,12 +112,6 @@ vi.mock('@/lib/db/users', () => ({
   }),
 }));
 
-vi.mock('@/lib/db/monatsbilanzen', () => ({
-  monatVon: (d: string) => d.slice(0, 7),
-  bilanzMarker: vi.fn(async () => { rohdaten('marker'); return null; }),
-  listBilanzen: vi.fn(async () => { rohdaten('bilanzen'); return []; }),
-}));
-
 /*
   DER SALDO AUS DER DATENBANK (Durchsicht 15.11.2026, L1): eine Zeile. Die
   Attrappe rechnet ihn wie die Datenbank aus den Buchungen — dass beide
