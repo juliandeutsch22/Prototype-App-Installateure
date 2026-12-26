@@ -4,6 +4,7 @@ import Hinweiszeile from './Hinweiszeile';
 import LotZeichnung, { type LotMotiv } from './LotZeichnung';
 import ProduktMarke from './ProduktMarke';
 import { LotZeichen } from './Planlinie';
+import { inMehrzahl } from './mehrzahl';
 
 /**
  * Ladezustand — sichtbar, kein stiller Abbruch. Erst nach 200 ms
@@ -140,16 +141,6 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       )}
     </Hinweiszeile>
   );
-}
-
-/**
- * „Die Baustellen konnten“, aber „Die Belegschaft konnte“. Viele Ansichten
- * merken sich nur den Text; an der Aufrufstelle wurde die Mehrzahl dann
- * vergessen („Die Abwesenheiten konnte nicht …“). Die weiblichen Einzahlen sind
- * wenige und stehen hier; `teilFehlerTexte.test.ts` kennt jeden Text der App.
- */
-export function inMehrzahl(was: string): boolean {
-  return /^(die|deine|weitere|offene) /i.test(was) && !/^die (belegschaft|liste|anschrift|materialbereitschaft)\b/i.test(was);
 }
 
 /**

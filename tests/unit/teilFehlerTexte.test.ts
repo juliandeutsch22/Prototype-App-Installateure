@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { inMehrzahl } from '@/components/States';
+import { inMehrzahl } from '@/components/mehrzahl';
 
 /**
  * „Die Abwesenheiten konnte nicht geladen werden“ stand bis 26.12.2026 an gut
